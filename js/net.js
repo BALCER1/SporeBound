@@ -739,7 +739,7 @@ const Net = {
         if (!this.isHost || !this.allReady()) {
             return null;
         }
-        const seed = Rng.fresh();
+        const seed = DevArena.typed() ? DevArena.SEED : Rng.fresh();  // the DEV seed: every client builds the test arena
         this.started = true;
         this.broadcast({ t: 'start', seed });
         this.beat();

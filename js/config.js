@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 18,
+    netVersion: 19,
     coopEnemyCount: 0.3,
     coopEnemyDamage: 0.3,
     coopEnemyHealth: 0,
@@ -26,7 +26,12 @@ const CONFIG = {
     intro: { time: 2.6, fade: 0.6, settle: 0.6 },
     // Interface sounds (js/sfx.js): overall level, shortest gap between repeats of a sound, the
     // low-pass that keeps them warm (Hz), and the room reverb (wet level, length in seconds).
-    sfx: { level: 1, gap: { any: 0.04, hover: 0.06 }, warmth: 3200, reverb: 0.22, room: 1.1 },
+    // `world`: gameplay sounds placed in the room (`Sfx.at`): full volume within `near` m of the
+    // camera, silent at `far`, and the low-pass falls from `bright` to `dull` Hz with distance.
+    sfx: {
+        level: 1, gap: { any: 0.04, hover: 0.06 }, warmth: 3200, reverb: 0.22, room: 1.1,
+        world: { near: 6, far: 70, bright: 2600, dull: 450 }
+    },
     // Crosshair base size in px per style, at Settings > Interface > Size 100% (js/crosshair.js).
     crosshair: { dot: 6, cross: 16, gap: 20, circle: 18 },
     maxPlayers: 4,
@@ -139,6 +144,81 @@ const CONFIG = {
         healBelow: 0.85,        // it only keeps a healing mushroom below this share of HP (else digs on)
         swipeRange: 4,          // a player this close gets backhanded
         caplingCap: 10          // live thrown Caplings per Hoardmane; it never throws past this
+    },
+    // Thumpcap, the rare mortar gunner (js/enemies/thumpcap.js). Its senses are in the enemy def.
+    thumpcap: {
+        // Chance a room has one: `base` on stage 2, plus `perStage` for every stage deeper, at most
+        // `max` (RoomKit.rare), then a second one with chance `second` from stage `secondFrom`.
+        // Each one takes the place of `weight` Shellcaps in the room.
+        combat: { base: 0.14, perStage: 0.04, max: 0.4, second: 0.3, secondFrom: 4 },  // combat rooms
+        elite: { base: 0.22, perStage: 0.05, max: 0.55, second: 0.4, secondFrom: 3 },  // elite rooms
+        weight: 2,              // Shellcaps it replaces (it is worth two armoured Shellcaps)
+        maxCount: 3,            // never more than this in one room, co-op included
+        spawnBack: 26,          // spawns at least this far from the room's entrance (metres)
+        hp: 250,                // no weak point; its chest plate and pauldron take 60% (TC.armour)
+        // One shell's blast: `damage` at the centre (and on a direct hit), down to damage x
+        // (1 - falloff) at the edge of `radius`; knockback `knock` at the centre, x `knockEdge` at
+        // the edge; `stun` seconds of lost control at the centre. All through Players.hurt.
+        blast: { radius: 4, damage: 20, falloff: 0.75, knock: 9, knockEdge: 0.35, stun: 0.3 },  // normal shell
+        // The heavy single: all three barrels at once as one big shell.
+        heavy: { radius: 5.5, damage: 30, falloff: 0.7, knock: 13, knockEdge: 0.35, stun: 0.5 },  // heavy single
+        // Panic: a player within `range` m makes it swing round (`swing` s, the warning) and fire
+        // point blank at `speed` m/s; it then needs `recover` s, and `cooldown` s before it can again.
+        // With empty barrels it first reloads one pod by hand at the breech (`hastyLoad` s more).
+        panic: { range: 6, swing: 0.65, hastyLoad: 0.75, recover: 0.7, cooldown: 4, speed: 26, radius: 3.5, damage: 16, falloff: 0.5, knock: 17, knockEdge: 0.6, stun: 0.5 },  // point blank
+        // Shell flight: `speed` (m/s across the floor) sets the flight time, kept within `tMin`..`tMax`
+        // seconds (shorter under a low ceiling); `gravity` x normal (lower = floatier lobs);
+        // `spread` m of aim error; `lead` = share of the target's predicted movement it leads by.
+        shell: { speed: 10, tMin: 1.3, tMax: 2.4, gravity: 0.6, spread: 1, lead: 0.9 },  // flight and aim
+        // Backs off inside `min`, prefers `keep`, moves up past `max`: once braced only past
+        // max + `slack`, and walking up it closes to max - `slack` before it sets up.
+        range: { min: 12, keep: 20, max: 32, slack: 2.5 },  // metres from its target
+        walk: 3.4,              // m/s scuttling with the mortar on its shoulder
+        retreat: 4.2,           // m/s backing away from a player (they walk at 6)
+        plantTime: 0.8,         // s to brace (feet stamped wide) before it can fire
+        unplantTime: 0.6,       // s to heft the mortar and get moving
+        // Reloading from the top, the window to punish it: `loadDown` s to stand the mortar on its
+        // breech and climb up it, `loadShell` s per pod stuffed down a muzzle, `loadUp` s to hop down
+        // and heave it back onto its shoulder (a full reload of 3 is 0.55 + 1.26 + 0.45 = 2.26 s).
+        loadDown: 0.55,         // s to stand the mortar up and climb it
+        loadShell: 0.42,        // s to stuff one pod down a muzzle
+        loadUp: 0.45,           // s to hop down and shoulder the mortar again
+        aimTime: 0.6,           // s from starting a salvo to the first shell
+        gap: 0.4,               // s between shells in a salvo
+        creepGap: 0.55,         // ...in a creeping barrage (so the impacts visibly walk in)
+        salvoRest: 0.5,         // s after the last shell before it starts reloading
+        firstSalvo: 1.2,        // s after it engages before its first salvo
+        // Salvo pattern weights (Rng.ai): predictive volley, cut-off / bracket, heavy single,
+        // creeping barrage. Cut-off needs a moving target, the barrage favours a player closing in.
+        patterns: { volley: 4, cutoff: 3, heavy: 2, creep: 2 },  // relative weights
+        maxRepeat: 2,           // the same pattern at most this many times in a row
+        cutAhead: 3,            // cut-off: metres ahead of the target's predicted spot
+        cutSide: 3.5,           // ...and either side of it
+        creepStep: 3.5,         // creeping barrage: metres between impacts
+        landMarker: 0,          // s before impact a faint ring marks where a shell lands (0 = none: only the launch thump and the arc warn you)
+        comm: 24,               // trades sightings with fighting enemies of any type within this (m)
+        sharedMemory: 4,        // fires at a player nobody sees if a sighting is this fresh (s)
+        moveMax: 16,            // how far a new firing spot may be (high spots up to twice this)
+        stay: 3,                // salvos from one spot before it looks for a better one
+        relocateGain: 8,        // ...and then moves only if a spot scores this much better
+        spread: 8,              // metres it keeps from other Thumpcaps' spots
+        // Spot preferences: per metre above the target's floor (up to 4 m), for the back of the
+        // room (full at the far end), per ally standing between it and the target (up to 3).
+        prefer: { high: 2.5, back: 4, screen: 2 }  // spot score bonuses
+    },
+    // The DEV seed's test arena (js/rooms/devarena.js): type DEV in Settings > Dev > Run seed.
+    // One huge open room; walking onto a pressure plate summons enemies onto the platform at the
+    // far end (host only, through Enemies.spawnLive).
+    devArena: {
+        size: 70,               // metres across (square, with a ring painted on the floor)
+        height: 16,             // ceiling height
+        // The platform enemies appear on: centre z (the door is at -size/2), width, depth, height.
+        platform: { z: -20, width: 30, depth: 12, height: 2.8 },
+        plates: { z: 24, gap: 4.5, size: 2 },  // row of plates near the player's spawn
+        // One plate per entry: [enemy type, how many]. 'clear' kills every enemy in the room.
+        summons: [['shellcap', 1], ['capling', 3], ['hoardmane', 1], ['thumpcap', 1], ['clear', 0]],
+        maxLive: 30,            // plates do nothing while this many enemies are alive
+        alert: true             // summoned enemies hear whoever pressed the plate and come for them
     },
     targeting: {
         hold: 3,

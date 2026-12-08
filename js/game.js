@@ -169,12 +169,16 @@ const Game = {
         Vitals.reset();
         Life.reset();
         if (seed === undefined && Settings.values.devMode) {
-            seed = Rng.parse(document.getElementById('setSeed').value);
+            seed = DevArena.typed() ? DevArena.SEED : Rng.parse(document.getElementById('setSeed').value);
         }
         Rng.start(seed === undefined || seed === null ? Rng.fresh() : seed);
         RunStats.start(Rng.seed);
         Rng.use('map');
-        RunMap.generate(CONFIG.stages);
+        if (DevArena.is(Rng.seed)) {
+            RunMap.single('devarena');
+        } else {
+            RunMap.generate(CONFIG.stages);
+        }
         this.openMap();
     },
 

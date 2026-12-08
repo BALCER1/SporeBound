@@ -21,5 +21,8 @@ Rooms.register('elite', {
         if (n) {
             b.enemies.push({ type: 'hoardmane', count: n, max: H.maxCount, clusters: [1] });
         }
+        // Rare Thumpcaps (mortar gunners), rolled after everything else for the same reason. Each
+        // takes the place of two Shellcaps.
+        RoomKit.thumpcaps(b, CONFIG.thumpcap.elite, node);
     }
 });

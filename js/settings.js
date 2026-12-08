@@ -263,7 +263,7 @@ const Settings = {
         root.classList.toggle('q-low', v.quality === 'low');
         root.style.setProperty('--ui-scale', v.uiScale);
         Crosshair.apply(v);
-        Sfx.setVolumes(v.volMaster, v.volUi);
+        Sfx.setVolumes(v.volMaster, v.volUi, v.volSfx);
 
         CONFIG.fov = v.fov;
         camera.fov = v.fov;
@@ -283,6 +283,9 @@ const Settings = {
             }
             if (typeof HoardmaneKit !== 'undefined') {
                 HoardmaneKit.setDetail(P.enemies);
+            }
+            if (typeof ThumpcapKit !== 'undefined') {
+                ThumpcapKit.setDetail(P.enemies);
             }
         }
         const relight = DETAIL.lighting !== P.lighting;

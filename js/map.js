@@ -32,6 +32,12 @@ const RunMap = {
         this.current = null;
     },
 
+    // A one-room map (the DEV seed's test arena).
+    single(type) {
+        this.layers = [[{ layer: 0, index: 0, type, next: [], visited: false, x: 0, y: this.HEIGHT / 2 }]];
+        this.current = null;
+    },
+
     pickType(layer, stages) {
         if (layer === 0) {
             return 'start';
@@ -151,7 +157,7 @@ const MapView = {
         this.ctx = this.canvas.getContext('2d');
         this.info = document.getElementById('mapInfo');
         this.hint = document.getElementById('mapHint');
-        document.getElementById('legend').innerHTML = Rooms.all()
+        document.getElementById('legend').innerHTML = Rooms.all().filter(d => !d.hidden)
             .map(d => `<span>${this.iconSvg(d.type)}${d.name}</span>`)
             .join('');
         this.paths = {};

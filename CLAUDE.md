@@ -71,6 +71,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/settings.js`, `js/perf.js` | Settings screen (`Settings`, saved as `sporebound.settings`; pages and fields under "Menus, settings and audio"), FPS counter (`Perf`: Off / Basic one line / Detailed monitor with graph; colour white, black or inverted; position. `Arsenal.render` calls `Perf.pass()` after each render pass for draw calls and triangles. A counter in a top corner sets `--perf-l` / `--perf-r`, which push the stage label, party list and dev panel down) |
 | `js/rooms/room-kit.js` | `Rooms` registry, `Door`, `RoomKit` (procedural room pieces) |
 | `js/rooms/*.js` | One `Rooms.register(type, { build(b, node) })` per room type |
+| `js/rooms/devarena.js` | `DevArena` and the `devarena` room: the DEV seed's test arena (see "DEV seed test arena"). Tunables in `CONFIG.devArena` |
 | `js/weapons/weapon-kit.js` | `WeaponKit`, `WeaponBuilder`, `SporeFX`, `SporeProjectiles`, `Weapon`, `WeaponView`, `ScopeOverlay`, `Weapons` registry |
 | `js/weapons/ground-fx.js` | `GroundFX`: slam effects (purple shockwave, radius flash and edge ring, sparks, floor-coloured debris, dust, crack decal with glowing cracks), floor colour sampling |
 | `js/weapons/{shotgun,rifle,sniper,pistols,spear,hammer}.js` | One `Weapons.register(id, def)` each: model, pose, hand pose, effects (pistols: revolvers and the root-caught throw; spear: grapnel throw and trail; see below) |
@@ -84,6 +85,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/enemies/shellcap.js` | `ShellcapKit`, `Shellcap` (model, damage, animation), `ShellcapMind` (AI) |
 | `js/enemies/capling.js` | `CaplingKit` (geometry, helmet styles, mycelium), `Capling` (armoured fungal colony worker minion), `CaplingMind` (one shared colony brain) |
 | `js/enemies/hoardmane.js` | `HoardmaneKit` (body, mane, trash pile, items), `Hoardmane` (rare hoarding brute, mini-boss), `HoardmaneMind` (its own brain: predictive aim, positioning, fleeing, digs items out of its pile), its `EnemyShots` / `Hazards` kinds, `HOARDMANE_DEF` |
+| `js/enemies/thumpcap.js` | `ThumpcapKit` (fungal body on six tentacles with cap, goggles and backpack, three-barrel mushroom mortar, pods, smoke puffs, landing marker), `Thumpcap` (rare mortar gunner: model, springs, poses, death), `ThumpcapMind` (extends `HoardmaneMind`: spots, shared vision, salvo patterns, panic), its `EnemyShots` / `Hazards` kinds, `THUMPCAP_DEF`. See "Thumpcap (mortar gunner)" |
 | `js/map.js` | `RunMap` (run graph), `MapView` (2D map screen: `themes` per light/dark, `nodeColors` per room type, `ICONS` drawn with `Path2D` on nodes and as SVG in the legend) |
 | `js/net.js` | `Net`: PeerJS connection, host and guest roles, roster, lobby heartbeat, message handlers |
 | `js/lobby.js` | `Lobby`: Multiplayer, Host, Join and Lobby screens (Ready, Start, Kick), invite links |
@@ -103,8 +105,10 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 - Global names are shared across files. Already taken: `rand`, `randInt` (map.js), `GRAV`,
   `clamp01`, `clampN`, `wrapAngle`, and scratch objects `_ev`, `_ev2`, `_sv`, `_sv2`, `_wv`, `_wq`,
   `_hp`, `_hq`, `_hs`, `_hm`, `_bm`, `_bn`, `_bv`, `_ik`, `_qa`, `_qb`, `_qf`, `_eu`, `_gfv`, `_gfv2`,
-  `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js). A new file that declares one of these
-  with `const` breaks the page.
+  `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
+  `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_COLOR`, `_tcv`,
+  `_tcv2`, `_tcv3`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcm2`, `_tce`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. A new
+  file that declares one of these with `const` breaks the page.
 - `Game.state` is both "which screen is showing" and "is the simulation running". In singleplayer
   the sim only ticks in `'playing'`, and losing pointer lock sets `'paused'`. While `Coop.running`
   it also ticks in `Game.liveStates` (paused, options, mapview, entering, map), with `Input.keys`
@@ -307,7 +311,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `f` / `x` enemy projectile fired / hit (`EnemyShots`), `z` area effect and `q` trap sprung (`Hazards`). The host records
   them with `Enemies.emit` (only while `Enemies.record`).
 - `Enemies.INTENTS` is sent by index: only ever add to the end (`sit`, `hold`, `dig`, `throw`, `rage`
-  were added for the Hoardmane).
+  were added for the Hoardmane, `plant`, `load`, `fire`, `panic` for the Thumpcap).
 - Actions: the host sends the whole action object when it is created or when a non-volatile field
   changes (`Enemies.VOLATILE` lists fields the puppet works out itself). Vector3 values survive the
   trip. The puppet advances `action.t` locally and is corrected from the snapshot.
@@ -544,6 +548,150 @@ spawning, hide, pile, rage, heal and swipe range in `CONFIG.hoardmane`.
   (who and why), the attacks left in this round's deck and the Capling cooldown, current action with
   item, count and time, next dig, sight, swipe cooldown.
 
+## Thumpcap (mortar gunner)
+
+`js/enemies/thumpcap.js`, an uncommon ranged enemy: a small, wiry fungal creature (about 1.7 m with
+its cap, 250 HP, no weak point; the whole model, mortar included, is scaled by `TC.scale` 1.15, and
+`THUMPCAP_DEF` height, eye and cull follow it) scuttling on six stubby tentacles with pale suckers:
+a slim warty violet puffball body (no skirt), an egg-shaped head of the same flesh (sour slit of a
+mouth), a broad plum mushroom cap worn tipped forward (`TC.capR`, `TC.capTip`; spores puff from the
+gills under it), a watch tinkerer's big magnifying goggles (`TC.lens*`, `loupe*`, `flipR`): brass
+lens cups with knurled rims (`specs`), a leather `strap` round the back of the head, see-through
+glass (`lens`, `ThumpcapKit.mat.lens`, transparent, so MeshBatch draws it on its own: one extra draw
+call; `flashMesh` skips it), a jeweller's loupe on the right eye (that eye is modelled bigger so it
+looks magnified), two small magnifiers stacked on hinged arms in front of the left and one swung out
+beside the right cup (six pieces of glass). On its back a woven backpack of spare pods (`TC.pack`,
+noses up, on straps over the shoulders); reloads take pods from it (`TC.pods`, `packPoint`). Only
+the proportions are humanlike. A little
+armour of hoof fungus: a chest plate and a domed pauldron on the right shoulder (zone `armour`,
+`mult` `TC.armour` 0.6, hit kind `shell`, never breaks). On the pauldron, held with both hands,
+sits a mortar bigger than itself (`TC.size` 1.15, about 2.4 m): three hollow mushroom-stalk barrels touching in a triangle like a gatling (the bundle
+turns one barrel up per shot, driving a brass ring gear, `cogs`, and a `pinion` with a crank on its
+own joint, spun at `TC.pinionRatio`), glowing spore lines down the grooves (`veins`), a chanterelle
+muzzle shroud (`shroud`), a long telescopic sight on a ring mount and a bearing collar, a cup band,
+the breech hinge and latch and a clamp rack of two spare pods (`fittings`, `spare`), a bolete cap
+for a breech (it swings aside on its top hinge for a hasty reload), mossy lashings with sprouts, a stalk
+foregrip, a root handle and a bracket-fungus sight. Every number is in `CONFIG.thumpcap` (each line
+commented); senses in `THUMPCAP_DEF.brain`. To rename it, change the file, the `thumpcap` type id,
+`CONFIG.thumpcap`, the `tc-*` kinds and the `TC*` / `Thumpcap*` globals.
+
+- Spawning: `RoomKit.thumpcaps(b, CONFIG.thumpcap.combat | elite, node)` in combat.js and elite.js,
+  rolled after the Hoardmane's roll (so every earlier roll is unchanged): a `rare` roll (0, 1 or 2;
+  chance by stage, a second one from `secondFrom`), and each one takes the place of `weight` (2)
+  Shellcaps in the room's list (the Shellcap spec is cut, and dropped if it reaches 0). At most
+  `maxCount` (3) after co-op scaling. Over 60 seeded runs about a third of combat and elite rooms
+  have one, a tenth two. `spawnFits` wants open floor round it and at least `spawnBack` m from the
+  entrance.
+  Dev console: `ThumpcapKit.spawnNear(20)` (host or singleplayer, in a room) spawns one 20 m ahead
+  through `Enemies.spawnLive`. The DEV seed's arena has a plate for it too.
+- Brain (`ThumpcapMind extends HoardmaneMind`): reuses its motion tracking, `predict`, `threat`, the
+  wide nav grid (`grid()`, stairs onto ledges and balconies) and `ballistic`. It never joins a pack.
+  - Senses: its own sight and hearing, plus `shareVision`: every fighting enemy of any type within
+    `comm` m, both ways (it `absorb`s their pack or own `Memory`, and pushes its sightings in with
+    `Pack.share` / `mem.saw`). Allies fighting nearby engage it. `knows(e, T)` = it sees the target
+    or someone saw them within `sharedMemory` s, so it can fire at a player only an ally can see,
+    aimed at the shared memory's prediction. Targets come from the normal `retarget`.
+  - Spots (`pickSpot` / `spotScore`): range (`keep`, steeper inside it, heavy inside `min`), sight,
+    distance from every player, height above the target's floor (`prefer.high`), the back of the room
+    (`prefer.back`), allies between it and the target (`prefer.screen`), room for the mortar ahead,
+    walking cost. Far high spots (`highCells`, up to twice `moveMax`) are taken only if `routeOk`: the
+    A* walk is not too long and never passes within `range.min` of a player.
+  - `think`: backs off (urgent, `retreat` speed, facing the player) from a player inside `min` who
+    closes in; moves up past `range.max` (hysteresis `range.slack`); moves for a view after
+    `lostMove` s without a fix; after every `stay`-th reload in the same spot (`afterReload`,
+    `e.stayN`) moves, loaded, if a spot scores `relocateGain` better. Otherwise it braces where it
+    stands. `spotScore` keeps several Thumpcaps `spread` m apart (their positions and goals).
+  - `act`: carry (walk), `plant` (brace: feet stamped wide) / `unplant` (heft) actions, `load`
+    (`{ lead, per, up }` from `loadDown`, `loadShell` x pods, `loadUp`; `dropped(a)` and
+    `loadStep(a)` work out the pods from `a.t`), `fire`. `pickPattern` (`Rng.ai`, weights `patterns`,
+    at most `maxRepeat` in a row): `volley` (all three at where the target will be when they land,
+    `shell.spread` m of error), `cutoff` (ahead of the target and either side; weighted down for a
+    still target), `heavy` (all three barrels at once at the current position: one `tc-heavy`
+    shell from `bore()`, bigger blast), `creep` (a barrage walking in toward the target, `creepStep`
+    apart; weighted up when the target closes in). Shot `k` leaves from `mouth(k)` (barrel `k` is on
+    top by then). Each shell is re-aimed as it leaves (`plan`, `ballistic` with `shell`).
+  - Warning: deliberately little. The launch thump, the lean back and the arc are the tells. With
+    `landMarker` > 0 a faint `tc-mark` hazard (no damage) shows the blast ring only that many seconds
+    before impact; it is 0 (off) by default.
+  - Panic (`tryPanic`, before anything else): a player within `panic.range` and within 2.5 m height
+    makes it swing round (`swing` s, the warning), hunch forward to level the barrels from its
+    shoulder and fire every loaded pod (at least one) point blank from `mouth(0)` (`tc-point`, nearly
+    flat, `away` knockback along the shot), then `recover` s and a `cooldown`. With empty barrels
+    the action is `hasty` and starts with a hand reload of `load` (`panic.hastyLoad`) s, added to
+    `swing` and `fire`: `portTarget` slides the mortar forward on the shoulder and tips it up so
+    the breech comes within reach, `capTarget` swings the bolete cap aside, `hastyHand` pulls a pod
+    from the backpack, holds it behind the breech and shoves it in at `TC.port` (in at 0.75 of
+    `load`, `hastyAt`), and the cap is slapped shut (`beats`). Actions from a host without `load`
+    fall back to the first 60% of the swing.
+- Shells: `EnemyShots` kinds `tc-shell`, `tc-heavy`, `tc-point`, registered with `spin: 0`. The pod
+  (`pod()` in `makeGeo`: `shellBody` matte, `shellGlow` band) is cartoonishly fat, wider than the
+  bore: a cream body, a big glossy red nose with a highlight, red fins, a glowing band; loaded ones
+  show as red noses bulging out of the muzzles (`load0-2`, matte). Flight scales 1.2 / 1.9 / 1.25.
+  `trail` turns the finned pod nose-first along its velocity and rolls it, and leaves soft spore smoke
+  (`ThumpcapKit.puff`, GroundFX dust with its own drag) and embers. `burst` on every client: a
+  `GroundFX` flash, shock ring and glowing crack on the floor (`sample` for colour and footprint, only
+  when the floor is within 1.2 m), floor chunks, a spore mushroom (a column of haze rolling up into a
+  cap, a skirt rushing out along the floor), sparks, shake and the `Sfx.at` boom. The host's `hit`
+  runs `blast`: every target within the radius with line of sight takes
+  `damage x (1 - falloff x d / radius)` and knockback `knock` to `knock x knockEdge` and `stun`
+  through `Players.hurt` (a direct hit counts as the centre). Launch sounds come from `muzzle`.
+- Model (`ThumpcapKit.makeGeo`, per detail level, painted vertex colours, `colors: true` batching,
+  four draw calls: `matte`, `shell` (damp sheen: barrels, cap), `glow`, `eye`): `hips` -> `body`
+  (lean, twist) -> the `sac` (torso) mesh, which is scaled for squash and stretch and carries the
+  backpack's pod bands (`rack`), the chest `plate` and the `pauldron`; `head` on `body` at `TC.neckY` (moved with the
+  squash, not scaled) with the `specs`, `strap` and `lens` meshes, the `eyes` joint and the
+  `hat` (cap) joint (`TC.hatAt`); six tentacles on `hips` (`J.legs[i]`: `root` (YXZ: `y` round the
+  belly at `TC.legAt[i]`, `x` out from straight down), `segs` (four, `tent0-3`, each only curls),
+  `tip`; `curlLeg(Lg, yaw, angles)` poses one from each segment's angle out from straight down and
+  returns its drop; part counts never depend on detail); arms on `body` (two-bone IK, `solveTwoBone`;
+  the left elbow's pole points up so the arm crossing to the foregrip passes over the face); the
+  mortar `gun` on `body` (scaled by `TC.size`) with `drum` (barrels, lashings, `cogs`, `veins`,
+  `shroud`, `loads`), `fittings`, `spare`, the `pinion` joint and the hinged `breech` cap. While
+  loading, `standGun` rolls the standing mortar a quarter turn so its clean +x side faces the body. Everything reading the gun goes through `localToWorld` (`mouth(i)`, `bore`,
+  `gunToBody` for grips, `muzzleBody` for the loading hand). Triangles drawn
+  (high / medium / low): about 9.4k / 5.7k / 4.8k (the Hoardmane is 9.6k). Pods in the backpack are
+  a cheaper top-only version (`pod(m, true)`). Every mesh has a part (`{ zone, mult, id }`) so guest hits resolve on the
+  host. `squatTarget` (not `crouchTarget`, which `Enemy` already has as a number).
+- Animation (`drawPose`, all cosmetic): springs in `spr` (`TC.springs`: `jig` squash, `wob` side
+  wobble, `tip` fore-aft, `rec` recoil slide, `gun` bounce on the shoulder, `drum` the bundle's turn),
+  integrated in `settle` every frame in 1/120 s steps and kicked by footsteps, shots, hits (`kick`),
+  the breech thumping down, the hops on and off the barrels, pods going in, the heave and the stomp.
+  Pose weights in `mw`, each eased toward a target worked out from the replicated action
+  (`braceTarget`, `aimTarget`, `cradleTarget`, `climbTarget`, `panicTarget`, `squatTarget`,
+  `capTarget` (shut except in a hasty reload), `portTarget`, `elevTarget`): a rippling tentacle gait
+  in the direction it moves (alternate tentacles together, each a little behind its neighbour: a tip
+  pushes back along the floor, then lifts, curls and reaches forward; the lowest tip sets the hips'
+  height), tentacles splayed wide and flat when braced (the body sinks), an anticipation squat, then the whole body tilts back to
+  fire up off the shoulder (steeper for a close target) and rocks forward after the last shot;
+  loading is from the top: `standGun` stands the mortar on its breech in front of it (`TC.stand`, root
+  space, worked back into body space so it stays planted, blended by `cradle`), it hops up and clings
+  to the barrels (`climb`: hips to `TC.climb`, tentacles fanned forward and curled round the bundle,
+  left hand hanging on), then for each pod the right hand reaches over its shoulder into the backpack, up over the barrel being loaded (on top by then)
+  and stuffs it down the muzzle (`loadHand`, hauling itself up `TC.pull`), and it hops down and
+  heaves the mortar back onto its shoulder. A full reload of 3 is 2.26 s (`loadDown` 0.55, `loadShell`
+  0.42 each, `loadUp` 0.45).
+  The head takes most of the body's lean back
+  out (looks up the barrels while aiming, up at the muzzle while loading, nods with the squash);
+  the cap rocks a little on the `tip` and `wob` springs; the eyes blink, squint while aiming and on
+  each shot, go wide in a panic. Idle (`fidget`): glances, a hitch of the mortar, a huff of spores
+  from under the cap (`porePuff`, `TC.spores` in cap space). Posed every frame within 20 m, 30 Hz to 38 m, 15 Hz beyond, and
+  always while firing or panicking (`mustPose`), because shells leave from the posed barrel mouths.
+- Death: a flinch, the body deflates with a long spore sigh from under the cap, the head lolls and
+  sinks, it topples onto its back
+  with its tentacles curling up and writhing, and the mortar (re-parented to the root with `attach`) slides off its
+  shoulder and thuds down beside it (`TC.rest`, `TC.restRot`). Two pods roll out of the backpack, the
+  eyes close and fade, it sinks. No explosion. Dying enemies only get `updateDying`, so it runs the
+  springs itself.
+- Co-op: the host runs the brain and shells. Actions (`plant`, `unplant`, `load`, `fire` with its
+  pattern and aim points, `panic`) are `a` events; `loaded` is in `packState`, braced is snapshot
+  flag bit 64; shells are `f` / `x`, markers `z`, death `d`, hits `h` and `k`. Puppets work out the
+  loading steps, the pods shown in the muzzles (`barrelMask`) and the barrel on top (`topBarrel`) from
+  the action, so guests see each pod go in and the bundle turn.
+- Dev view: `debugText` shows intent, braced or on the move, target and distance, thought, HP, pods,
+  pattern and pattern history, aim note, the planned impact points, sight, shared-vision note and
+  panic cooldown. `devDraw` puts a marker on each planned impact point. `DevView` calls any enemy's
+  `devDraw(d, DevView, now)` each frame; meshes it adds go in `d.extra`, which `DevView.drop` removes.
+
 ## Carapace Maul (hammer)
 
 `js/weapons/hammer.js`, a living beetle-shell hammer. Tunables are in the def: `guard`, `swipe`,
@@ -618,7 +766,8 @@ spawning, hide, pile, rage, heal and swipe range in `CONFIG.hoardmane`.
     15 for the Hoardmane (events `n`, `f`, `x`, `z`, the `slow` message, new intents); it is 16
     for ping measurement (`ping` / `pong` fields for the party screen); it was 17 for loading
     screens (state bit 1024); it is 18 since the lobby ready-up (`ready` in the roster, the `ready`
-    message, `closed` why `kicked`, the roster colour `c`).
+    message, `closed` why `kicked`, the roster colour `c`); it is 19 since the Thumpcap (new intents,
+    shell kinds and actions).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and
@@ -795,8 +944,14 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   pentatonic, `mallet` (round note, faint overtone, low body) and `thump` (short pitch-drop) voices,
   little noise. One bus (master x interface volume) -> low-pass (`CONFIG.sfx.warmth`) -> dry plus a
   generated room reverb (`reverb`, `room`) -> soft compressor. The `AudioContext` is created on the
-  first pointer or key gesture and never before; with no Web Audio everything is a no-op. Effects
-  and music volumes are saved but nothing uses them yet. Tunables in `CONFIG.sfx`.
+  first pointer or key gesture and never before; with no Web Audio everything is a no-op. Music
+  volume is saved but nothing uses it yet. Tunables in `CONFIG.sfx`.
+- Gameplay sounds: `Sfx.at(name, pos)` plays one of `Sfx.world` (`mortar`, `mortarHeavy`, `boom`,
+  `boomHeavy`, all from the Thumpcap) at a point in the room on a second bus, `Sfx.fx` (master x
+  effects volume, `volSfx`), into the same warm filter and reverb. It is quieter, duller and panned
+  with distance from the camera (`CONFIG.sfx.world`: full within `near`, silent at `far`, low-pass
+  `bright` to `dull`). `tone` and `noise` connect to `Sfx.dest` (a per-sound gain, filter and panner)
+  while `at` runs, otherwise to the interface bus. Every client plays its own copy.
 - Sounds come from: `Menus` (hover and click on any `.screen` control, pause opening, run start
   from the menu or lobby, death, run complete), `Lobby.say` / `Profile.say` (error messages),
   `Lobby.showLobby` (roster grew or shrank, someone readied or un-readied), `Lobby.leave`, `MapView` (node hover and pick).
@@ -848,6 +1003,25 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 - Bullet spread (`WeaponKit.cone`) and all effects stay on `Math.random`.
 - Dev mode has a "Run seed" field (Settings > Dev). The seed shows next to the stage name (dev mode)
   and on the death and run complete screens, with a copy button, as the number that field accepts.
+  The text DEV (any case) is special: see "DEV seed test arena".
+
+## DEV seed test arena
+
+- `js/rooms/devarena.js`. With dev mode on and DEV in the Run seed field, `Game.startRun` uses
+  `DevArena.SEED` and `RunMap.single('devarena')`: a one-room map. In co-op the host's `Net.start`
+  sends that seed when its own field says DEV (`DevArena.typed()`), and guests build the same map
+  from it (`DevArena.is(seed)`). The room def has `hidden: true` (left out of the map legend).
+- The room: `CONFIG.devArena.size` square, a ring painted on the floor, a platform at the far end
+  with stairs in front and at both ends, and a row of pressure plates near the spawn
+  (`CONFIG.devArena.summons`: `[type, count]`, `'clear'` kills everything). The door still leads
+  out (finishes the run).
+- `b.liveSpawns` makes `Enemies.load` build the nav grid and enemy group for a room with no
+  enemies. The def's `update` works out pressed plates on every client from every player record in
+  the room (pad sinks and glows; a click for the local player). The host summons on a press
+  (`DevArena.summon`: `Enemies.spawnLive` at random platform spots from `Rng.ai`, capped at
+  `maxLive`, then a loud `Enemies.noise` at the presser when `alert`) or clears (`DevArena.clear`:
+  one huge `Enemies.applyHit` per enemy, marked `remote` so it counts as nobody's kill). Guests get
+  everything through the normal `n` and `d` events: no new messages.
 
 ## Supabase
 

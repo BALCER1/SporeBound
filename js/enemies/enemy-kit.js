@@ -1203,7 +1203,7 @@ const Enemies = {
     netTick: 0,
     // Sent by index in snapshots: only ever add to the end.
     INTENTS: ['idle', 'roam', 'investigate', 'search', 'chase', 'rush', 'flank', 'lurk', 'retreat', 'regen',
-        'sit', 'hold', 'dig', 'throw', 'rage'],
+        'sit', 'hold', 'dig', 'throw', 'rage', 'plant', 'load', 'fire', 'panic'],
     VOLATILE: {
         t: true, phase: true, u: true, armW: true, scrab: true, stepW: true, gripped: true, stepped: true,
         done: true, pulse: true, sent: true, hit: true
@@ -1267,14 +1267,15 @@ const Enemies = {
         this.countScale = 1 + CONFIG.coopEnemyCount * extra;
         this.healthScale = 1 + CONFIG.coopEnemyHealth * extra;
         Players.damageScale = 1 + CONFIG.coopEnemyDamage * extra;
-        if (!room.enemies || !room.enemies.length || !room.bounds) {
+        // `liveSpawns`: a room that starts empty but gets enemies later (the DEV arena's plates).
+        if (!room.bounds || !((room.enemies && room.enemies.length) || room.liveSpawns)) {
             return;
         }
         this.nav = new NavGrid(room, { radius: 0.48 });
         this.group = new THREE.Group();
         this.group.name = 'enemies';
         room.group.add(this.group);
-        for (const spec of room.enemies) {
+        for (const spec of room.enemies || []) {
             this.populate(spec);
         }
     },
@@ -2936,6 +2937,9 @@ const DevView = {
             return;
         }
         this.group.remove(d.cone, d.path, d.goal, ...d.arrows);
+        if (d.extra) {
+            this.group.remove(...d.extra);
+        }
         d.path.geometry.dispose();
         d.label.remove();
         e.dev = null;
@@ -3069,6 +3073,10 @@ const DevView = {
             E.enterLayer(null);
             d.goal.visible = e.goalSet;
             d.goal.position.set(e.goal.x, e.goal.y + 0.4, e.goal.z);
+            if (e.devDraw) {
+                // A type's own markers (`d.extra`, removed by `drop`).
+                e.devDraw(d, this, now);
+            }
 
             _ev.set(e.pos.x, e.pos.y + e.height + 0.6, e.pos.z).project(camera);
             if (_ev.z > 1 || !e.onScreen) {

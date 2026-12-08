@@ -107,6 +107,24 @@ const RoomKit = {
         }
         return stage >= c.secondFrom && Rng.w() < c.second ? 2 : 1;
     },
+    // Thumpcaps (CONFIG.thumpcap): a rare roll like `rare` (0, 1 or 2), each one taking the place
+    // of `weight` Shellcaps in the room's enemy list. Rolled last, like the other rare enemies.
+    thumpcaps(b, c, node) {
+        const T = CONFIG.thumpcap;
+        const n = this.rare(c, node);
+        if (!n) {
+            return;
+        }
+        const sc = b.enemies.find(s => s.type === 'shellcap');
+        if (sc) {
+            const cut = v => Math.max(0, v - n * T.weight);
+            sc.count = Array.isArray(sc.count) ? sc.count.map(cut) : cut(sc.count || 1);
+            if (Array.isArray(sc.count) ? !sc.count[1] : !sc.count) {
+                b.enemies.splice(b.enemies.indexOf(sc), 1);
+            }
+        }
+        b.enemies.push({ type: 'thumpcap', count: n, max: T.maxCount, clusters: [1] });
+    },
     weighted(table) {
         let r = Rng.w() * Object.values(table).reduce((a, b) => a + b, 0);
         for (const [k, w] of Object.entries(table)) {
