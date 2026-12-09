@@ -23,6 +23,8 @@ class Door {
         this.z = z;
         this.t = 0;
         this.isOpen = false;
+        // A sealed door (an event's boss still alive) will not open. Worked out on every client.
+        this.locked = false;
         this.pivot = new THREE.Group();
         this.pivot.position.set(x - w / 2, 0, z - 0.25);
         const leaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), b.mat(color));
@@ -35,6 +37,9 @@ class Door {
         return Math.hypot(pos.x - this.x, pos.z - this.z) < 3;
     }
     open() {
+        if (this.locked) {
+            return;
+        }
         this.isOpen = true;
         this.collider.off = true;
     }

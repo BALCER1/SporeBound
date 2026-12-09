@@ -5,6 +5,7 @@
 :root {
     --ui-scale: 1;
     --font-head: "Grenze", Georgia, "Times New Roman", serif;
+    --font-boss: "Grenze Gotisch", "Grenze", Georgia, "Times New Roman", serif;  /* boss names (Souls-style bar) */
     --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
     /* Light theme: pale cream and grey, soft pastel accents (darkened only where they are text). */

@@ -31,7 +31,7 @@ const Arsenal = {
         this.cross = document.getElementById('cross');
         this.select(Weapons.order[0]);
 
-        const playing = () => typeof Game !== 'undefined' && Game.state === 'playing' && !(Players.local && Players.local.down);
+        const playing = () => typeof Game !== 'undefined' && Game.state === 'playing' && !(Players.local && Players.local.down) && !BossCam.active;
         const press = (id, fn) => Keys.onPress(id, e => {
             if (playing() && !e.repeat) {
                 fn();
@@ -219,11 +219,20 @@ const Arsenal = {
     },
 
     render() {
+        // The boss intro camera: the gun (a child of the camera) is hidden for the whole frame.
+        const cine = BossCam.active && this.current ? this.current.root : null;
+        const shown = cine ? cine.visible : true;
+        if (cine) {
+            cine.visible = false;
+        }
         renderer.render(scene, camera);
         Perf.pass();
-        if (!Players.local.down) {
+        if (!Players.local.down && !cine) {
             this.view.render(renderer, scene);
             Perf.pass();
+        }
+        if (cine) {
+            cine.visible = shown;
         }
     },
 

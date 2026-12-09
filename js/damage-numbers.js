@@ -14,6 +14,7 @@ const DamageNumbers = {
 
     // `key` groups hits on one enemy so rapid hits add up into one number while it is fresh.
     add(key, amount, point, kind) {
+        BossBar.hit(key, amount);
         const mode = this.mode();
         if (mode === 'off' || !(amount > 0) || !this.colors[kind]) {
             return;

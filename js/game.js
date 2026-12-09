@@ -169,13 +169,16 @@ const Game = {
         Vitals.reset();
         Life.reset();
         if (seed === undefined && Settings.values.devMode) {
-            seed = DevArena.typed() ? DevArena.SEED : Rng.parse(document.getElementById('setSeed').value);
+            const ev = DevArena.typedEvent();
+            seed = ev ? Events.devSeed(ev) : DevArena.typed() ? DevArena.SEED : Rng.parse(document.getElementById('setSeed').value);
         }
         Rng.start(seed === undefined || seed === null ? Rng.fresh() : seed);
         RunStats.start(Rng.seed);
         Rng.use('map');
         if (DevArena.is(Rng.seed)) {
             RunMap.single('devarena');
+        } else if (Events.fromSeed(Rng.seed)) {
+            RunMap.single('event');
         } else {
             RunMap.generate(CONFIG.stages);
         }
@@ -251,7 +254,7 @@ const Game = {
         }
         scene.background = new THREE.Color(b.background);
         scene.fog = b.fog;
-        this.el.stageLabel.textContent = `Stage ${node.layer + 1} / ${RunMap.layers.length} - ${this.def.name}` +
+        this.el.stageLabel.textContent = `Stage ${node.layer + 1} / ${RunMap.layers.length} - ${b.event ? Events.get(b.event).name : this.def.name}` +
             (Settings.values.devMode ? ` - seed ${Rng.seed}` : '');
     },
 
@@ -267,6 +270,8 @@ const Game = {
 
     unloadRoom() {
         Loading.cancel();
+        BossBar.hide(true);
+        BossCam.stop();
         Enemies.clear();
         GroundFX.clear();
         this.roomKey = '';
@@ -340,12 +345,19 @@ const Game = {
             return;
         }
         this.el.tip.hidden = door.isOpen || !door.near(Player.pos) || Life.claimsE();
+        if (!this.el.tip.hidden && door.locked !== this.tipSealed) {
+            this.tipSealed = door.locked;
+            this.el.tip.classList.toggle('sealed', door.locked);
+        }
         if (door.passed(Player.pos)) {
             this.leaveRoom();
         }
     },
 
     loop(now) {
+        // Ask for the next frame first: an error thrown later in this frame then costs one frame
+        // (and shows in the console) instead of stopping the loop and freezing the game.
+        requestAnimationFrame(t => this.loop(t));
         const start = performance.now();
         const interval = now - this.last;
         const dt = Math.min(interval / 1000, 0.05);
@@ -356,7 +368,7 @@ const Game = {
                 Input.keys = {};
             }
             if (this.present && !Players.local.dead) {
-                if (Players.local.down) {
+                if (Players.local.down || BossCam.active) {
                     Input.keys = {};
                 }
                 Player.update(dt);
@@ -377,12 +389,13 @@ const Game = {
         Loading.update(dt);
         if (this.room && this.state !== 'mapview' && this.state !== 'map') {
             Life.view(dt);
+            BossCam.view(dt);
             DamageNumbers.update(dt);
+            BossBar.update(dt);
             Arsenal.render();
         }
         PartyBoard.update(interval / 1000);
         Perf.frame(interval, performance.now() - start);
-        requestAnimationFrame(t => this.loop(t));
     }
 };
 

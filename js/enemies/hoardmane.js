@@ -928,12 +928,12 @@ class Hoardmane extends Enemy {
         if (d < 0.01) {
             return true;
         }
-        return (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / d > Math.cos(CONFIG.hoardmane.frontArc * Math.PI / 180);
+        return (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / d > Math.cos((this.def.tune || CONFIG.hoardmane).frontArc * Math.PI / 180);
     }
 
     // One hit on one part. Returns the hit kind; the health it costs is left in `lastDmg`.
     hitPart(amount, part, hit, dir, shot, quiet) {
-        const C = CONFIG.hoardmane;
+        const C = this.def.tune || CONFIG.hoardmane;
         const fx = Enemies.fx;
         const zone = part ? part.zone : 'body';
         let dmg;
@@ -942,7 +942,8 @@ class Hoardmane extends Enemy {
             dmg = amount * C.packMult;
             kind = 'crit';
             fx.burst(hit.point, quiet ? 2 : 5, HoardmaneKit.scrap, 3, 0.45, { grav: 8 });
-            if (!this.ripped) {
+            // `packLocked`: the Hoard King's pack cannot be torn off before its last phase.
+            if (!this.ripped && !this.packLocked) {
                 this.packHp -= dmg;
                 this.swKick(0.6);
                 if (this.packHp <= 0) {
@@ -976,7 +977,7 @@ class Hoardmane extends Enemy {
         this.lastHeavy = !!shot && shot.weapon === 'sniper';
         const kind = this.hitPart(amount, part, hit, dir, shot, false);
         this.flashMesh(hit.object);
-        this.hp -= this.lastDmg;
+        this.hp -= this.absorb(this.lastDmg);
         this.kick(Math.min(0.5, 0.06 + this.lastDmg * 0.004), dir);
         if (this.hp <= 0) {
             this.die(dir);
@@ -1013,7 +1014,7 @@ class Hoardmane extends Enemy {
             }
             this.flashMesh(h.hit.object);
         }
-        this.hp -= dmg;
+        this.hp -= this.absorb(dmg);
         this.kick(Math.min(0.6, 0.08 + dmg * 0.004), dir);
         if (this.hp <= 0) {
             this.die(dir);
@@ -1056,6 +1057,11 @@ class Hoardmane extends Enemy {
     }
 
     // The pile's pool (-1 = ripped), then berserk.
+    // How much of a hit's damage it really takes (the Hoard King caps it at its phase floor).
+    absorb(d) {
+        return d;
+    }
+
     packState() {
         return [this.ripped ? -1 : Math.max(0, Math.round(100 * this.packHp / this.packMax)), this.rage ? 1 : 0];
     }
@@ -1215,7 +1221,7 @@ class Hoardmane extends Enemy {
         root.rotation.order = 'YXZ';
         root.rotation.set(-0.12 * sway - 0.62 * fall - 0.3 * crunch, this.yaw, d.side * 0.08 * fall);
         root.position.set(this.pos.x, this.visY + 0.3 * fall - 1.8 * sink, this.pos.z);
-        J.pack.scale.set(1 + 0.18 * crunch, 1 - 0.32 * crunch, 1 - 0.5 * crunch).multiplyScalar(HM.packScale);
+        J.pack.scale.set(1 + 0.18 * crunch, 1 - 0.32 * crunch, 1 - 0.5 * crunch).multiplyScalar(this.packS || HM.packScale);
         J.spine.rotation.set(0.34 * (1 - fall) - 0.25 * fall, 0, 0);
         for (let i = 0; i < 2; i++) {
             const sg = i ? -1 : 1;
@@ -1703,6 +1709,11 @@ class Hoardmane extends Enemy {
                 P.grip[i] = 1;
             }
         }
+        // Extra poses for subclasses (the Hoard King's smash, paw, daze...): may change P, returns
+        // the blend rate.
+        if (this.extraPose) {
+            rate = this.extraPose(P, a, now, rate);
+        }
 
         const C = this.pc;
         const kf = 1 - Math.exp(-rate * dt);
@@ -1801,7 +1812,7 @@ class Hoardmane extends Enemy {
 // - A player closing in (inside `fleeDist` and coming at it, or inside `fleePanic`): it turns and
 //   runs (`flee`, faster than a walking player) to the open spot furthest from every player. That
 //   shows its pile; a sprinting player can catch it, and cornered it stands and fights.
-// - Anyone within `CONFIG.hoardmane.swipeRange`, or about to be by the time a backhand lands,
+// - Anyone within `CONFIG.hoardmane.swipeRange` (or the def's `tune`), or about to be by the time a backhand lands,
 //   gets backhanded, whatever it was doing.
 // - Digs only when nobody is close (`digSafe`), every `digEvery` seconds. When an item comes out it
 //   picks the best target for it (spore bomb: players grouped together or standing still; gas:
@@ -2483,7 +2494,7 @@ class HoardmaneMind extends HiveMind {
             // Digging is risky with someone close, except for Caplings: it will happily dig those
             // out with a player a few metres off (just not in backhand reach).
             const safe = !th || th.d > cfg.digSafe ||
-                (th.d > CONFIG.hoardmane.swipeRange + 1.5 && this.nextAttack(e, now) === 'capling');
+                (th.d > (this.def.tune || CONFIG.hoardmane).swipeRange + 1.5 && this.nextAttack(e, now) === 'capling');
             if (e.digT <= 0 && !e.fleeing && safe && e.mem.known(T) && e.mem.age(T, now) < cfg.digMemory) {
                 this.startDig(e, now);
             }
@@ -2548,8 +2559,8 @@ class HoardmaneMind extends HiveMind {
         e.strafe = false;
         e.intent = 'rage';
         const d = Math.hypot(T.pos.x - e.pos.x, T.pos.z - e.pos.z);
-        if (d > CONFIG.hoardmane.swipeRange * 0.75) {
-            e.walkTo(T.pos.x, T.pos.z, CONFIG.hoardmane.enrageSpeed, now);
+        if (d > (this.def.tune || CONFIG.hoardmane).swipeRange * 0.75) {
+            e.walkTo(T.pos.x, T.pos.z, (this.def.tune || CONFIG.hoardmane).enrageSpeed, now);
         } else {
             e.stop();
             e.face(T.pos.x, T.pos.z);
@@ -2565,7 +2576,7 @@ class HoardmaneMind extends HiveMind {
         if (!e.engaged || !e.onGround || !e.cool('swipe') || (a && (a.name === 'swipe' || a.name === 'dying'))) {
             return false;
         }
-        const R = CONFIG.hoardmane.swipeRange;
+        const R = (this.def.tune || CONFIG.hoardmane).swipeRange;
         let best = null;
         let bd = Infinity;
         for (const T of Enemies.targets) {
@@ -2639,7 +2650,7 @@ class HoardmaneMind extends HiveMind {
     // all that is left the next round starts with them saved for its end.
     pickItem(e, now) {
         const cfg = this.cfg;
-        const C = CONFIG.hoardmane;
+        const C = this.def.tune || CONFIG.hoardmane;
         if (e.hp < e.maxHp * C.healBelow && now >= e.healCd && Rng.ai() < cfg.healChance) {
             e.healCd = now + cfg.healCooldown;
             return 'heal';
@@ -2741,7 +2752,7 @@ class HoardmaneMind extends HiveMind {
     // 2-4 live Caplings, clutched by the scruff in one big hand until they are thrown.
     pullCaplings(e) {
         const it = this.def.items.capling;
-        const room = CONFIG.hoardmane.caplingCap - this.liveThrown(e);
+        const room = (this.def.tune || CONFIG.hoardmane).caplingCap - this.liveThrown(e);
         const want = it.count[0] + Math.floor(Rng.ai() * (it.count[1] - it.count[0] + 1));
         const n = Math.min(want, room);
         e.caplingCd = Enemies.time + it.cooldown;
@@ -2780,7 +2791,7 @@ class HoardmaneMind extends HiveMind {
 
     // The attack the deck will give next, without drawing it (heal aside).
     nextAttack(e, now) {
-        const room = CONFIG.hoardmane.caplingCap - this.liveThrown(e);
+        const room = (this.def.tune || CONFIG.hoardmane).caplingCap - this.liveThrown(e);
         const ready = k => k !== 'capling' || (now >= e.caplingCd && room >= this.def.items.capling.count[0]);
         return e.bag.find(ready) || (e.bag.length ? 'trap' : null);
     }
@@ -3009,7 +3020,7 @@ class HoardmaneMind extends HiveMind {
                 e.stop();
                 if (!a.sent && a.t >= a.bite) {
                     a.sent = true;
-                    e.hp = Math.min(e.maxHp, e.hp + e.maxHp * CONFIG.hoardmane.heal);
+                    e.hp = Math.min(e.maxHp, e.hp + e.maxHp * (this.def.tune || CONFIG.hoardmane).heal);
                     e.thought = 'healed';
                 }
                 if (a.t >= a.dur) {

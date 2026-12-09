@@ -700,7 +700,7 @@ const Coop = {
             if (Array.isArray(d)) {
                 const point = new THREE.Vector3(+d[2] || 0, +d[3] || 0, +d[4] || 0);
                 DamageNumbers.add(d[0], +d[1] || 0, point, String(d[5]));
-                if (d[5] === 'kill') {
+                if (d[5] === 'kill' && !Enemies.noKill.has(d[0])) {
                     RunStats.kill();
                 }
             }

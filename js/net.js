@@ -739,7 +739,9 @@ const Net = {
         if (!this.isHost || !this.allReady()) {
             return null;
         }
-        const seed = DevArena.typed() ? DevArena.SEED : Rng.fresh();  // the DEV seed: every client builds the test arena
+        // The DEV seeds: every client builds the test arena, or the one event typed as DEV:<id>.
+        const ev = DevArena.typedEvent();
+        const seed = ev ? Events.devSeed(ev) : DevArena.typed() ? DevArena.SEED : Rng.fresh();
         this.started = true;
         this.broadcast({ t: 'start', seed });
         this.beat();

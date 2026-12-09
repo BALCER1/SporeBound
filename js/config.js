@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 20,
+    netVersion: 25,
     coopEnemyCount: 0.3,
     coopEnemyDamage: 0.3,
     coopEnemyHealth: 0,
@@ -221,6 +221,93 @@ const CONFIG = {
         summons: [['shellcap', 1], ['capling', 3], ['hoardmane', 1], ['thumpcap', 1], ['clear', 0]],
         maxLive: 30,            // plates do nothing while this many enemies are alive
         alert: true             // summoned enemies hear whoever pressed the plate and come for them
+    },
+    // Event rooms (js/rooms/events.js). Each event: the first stage it can show up on (`from`, a
+    // map layer index: 2 = stage 3) and the chance an Event room from then on is this event. Rolled
+    // on the room stream, in registration order; no event = the plain Event arena. The Hoard King is
+    // no longer a random event: it is chapter 1's final boss (`chapterBosses`).
+    events: {},
+    // The final boss of each chapter: an event id (js/rooms/events.js) that the run's last room, the
+    // Boss room, builds instead of its plain arena. Index 0 = chapter 1 (the run is one chapter for now).
+    chapterBosses: ['hoardKing'],
+    // The Hoard King, chapter 1's final boss (js/enemies/hoardking.js, js/rooms/midden.js): a giant
+    // Hoardmane on a trash pile. Four phases: the Throne, the Rot Bloom, the Falling, the Ruin.
+    hoardKing: {
+        scale: 2.1,             // size of the Hoardmane model and body (about 9 m standing)
+        packScale: 1.5,         // its backpack pile, on top of the Hoardmane's own pack scale
+        hp: 3600,               // x co-op health scale
+        dmgScale: 1.25,         // backhand and thrown rocks and logs, x the Hoardmane's
+        caplings: [4, 6],       // Caplings per pull
+        floors: [0.7, 0.5, 0.3], // share of max HP it cannot go below in phases 1, 2 (pods) and 3 (falling)
+        wakeRange: 20,          // a player this close wakes it (also: any hurt, or a foot on the pile)
+        wakeTime: 5.6,          // the wake-up (intro: chest pounding, then a roar), unhurtable
+        // The intro camera (BossCam) on every player in the room when it wakes; any key skips it.
+        intro: { dur: 5.2, r0: 34, r1: 13, h0: 16, h1: 8.6, spin: 2.7, eye: 7.6 },
+        stagger: 4.5,           // seconds it reels after each collapse (a damage window)
+        regen: 0.024,           // phase 2: share of max HP healed per second with all four pods alive (less per pod lost)
+        enrageSpeed: 7,         // phase 3 gallop (m/s)
+        swipeRange: 6.5,        // a player this close (and level with it) gets backhanded
+        roarShake: 1.2,
+        shotScale: 1.3,         // everything it throws is this much bigger (looks and hit radius)
+        props: {
+            support: { hp: 220, radius: 1.2 },  // four load-bearing junk stacks round the pile
+            mound: { hp: 340, radius: 2.4 },    // four healing pods on trash mounds, breakable in phase 2
+            heart: { hp: 400, radius: 1.0 }     // (unused: the old single Rot Heart)
+        },
+        decoyCaplings: [2, 3],  // Caplings that burst out of each healing pod
+        // Phase 3 (the Falling): the ceiling chains come down and trash rains from them and onto players.
+        // The Falling: trash dropping from the chains and the ceiling. `warn`: seconds from the red X
+        // appearing to impact; `size`: the X's radius x `splash`; `flash`: flashes per second at the
+        // start and just before impact (it speeds up as it nears).
+        rain: { every: [0.7, 1.2], warn: 1.6, damage: 14, splash: 2.6, knock: 7, onPlayer: 0.6, size: 1.25, flash: [2.5, 12] },
+        // Phases 1 and 2, on the throne: one attack every `pace` s (x `pace2` in phase 2), picked from
+        // the ones off cooldown (`every`). All damage goes through Players.hurt.
+        pace: [1.6, 2.4],
+        pace2: 0.8,             // x pace in phases 2 and 3
+        dig: { every: [7, 9] },  // the Hoardmane's item deck (spores, slime, Caplings, gas, rock, traps)
+        avalanche: { every: [7, 9], wind: 1.2, dur: 2.6, count: [8, 12], ring: [12, 24], damage: 13, splash: 2.6, knock: 8 },
+        slam: { every: 6, wind: 1.0, dur: 1.8, damage: 18, knock: 12 },  // only with a player on the pile
+        // A rapid volley of junk, one hand after the other, each led at where its target is going.
+        barrage: { every: [6, 8], wind: 0.45, gap: 0.3, count: [6, 9], speed: 25, damage: 10, splash: 2.0, knock: 6, spread: 1.4 },
+        // A wrecked car hauled overhead and hurled: it explodes where it lands and leaves a fire.
+        wreck: { every: [9, 12], wind: 1.5, flight: 1.4, damage: 38, radius: 5.5, knock: 16, fire: { radius: 4, dur: 5, dps: 7 } },
+        // Both fists on the pile: a shockwave rolls out across the floor from its foot. Jump it.
+        wave: { every: [8, 11], wind: 1.0, dur: 3.6, speed: 13, range: 42, band: 1.3, damage: 20, knock: 10 },
+        pound: { every: [7, 9], leap: 1.2, dur: 2.6, speed: 15, range: 18, damage: 24, knock: 11, band: 1.6 },
+        rush: { every: [6, 9], paw: 0.8, speed: 15, max: 32, damage: 32, knock: 16, daze: 2.5, junk: [4, 6], junkDmg: 16, junkDelay: 1.1 },
+        // Phase 3: it tears one of the standing pillars out of the floor and fights with it, two-handed.
+        // `reach`: from its centre, the pillar's swept band. Pauses between swings: `every`.
+        club: {
+            every: [0.7, 1.4],
+            // The Ruin's move mix: weight of each move when it fits the range (see `pickClub`).
+            mix: { slash: 1, whirl: 0.9, cslam: 1, bowl: 0.8, tsunami: 1.1, pound: 0.8, rush: 0.7 },
+            repeat: [0.15, 0.5],    // weight of the last move, and the one before it, if picked again
+            keep: 9,            // distance it closes to between swings
+            thick: 0.75,        // the torn pillar's thickness as a club (x the pillar's radius)
+            grip: 1.4,          // where its hands hold it, from the broken end (m)
+            tear: 3.0, tearAt: 1.5,
+            lift: 1.2, liftAt: 0.6,
+            slam: { wind: 0.85, track: 0.7, strike: 0.18, recover: 1.0, damage: 32, knock: 15, width: 2.6, end: 5, reach: [2, 16] },
+            slash: { wind: 0.6, sweep: 0.36, recover: 0.6, arc: 3.6, damage: 24, knock: 13, jump: 0.5, reach: [2, 15], twice: 0.5 },
+            whirl: { wind: 0.5, spin: 3.0, turns: 4, speed: 6.5, damage: 18, knock: 11, jump: 0.5, reach: [1.5, 15] },
+            bowl: { wind: 0.9, recover: 0.6, speed: 18, damage: 34, knock: 18, lead: 0.8 },
+            // Trash tsunami: the club comes down and a wall of junk rolls out ahead, with low gaps
+            // (`gaps` of `gapW` m) you can jump through. Anywhere else it flattens you.
+            tsunami: { every: [9, 12], wind: 1.2, speed: 11, width: 46, range: 44, high: 3.2, low: 0.7, gaps: 2, gapW: 5.5, band: 1.4, damage: 28, knock: 15 }
+        },
+        // The Midden (js/rooms/midden.js). `room`: the fighting floor (width x length, y = 0: the
+        // King's code clamps landing points to it; also the room's bounds and nav grid) and roof
+        // height; round it the podium wall (`podium` m high, corners cut `chamfer` m) and the stands,
+        // `stands` m deep in `tiers` steps `rise` m high, behind colliders (decoration only).
+        room: { width: 64, length: 84, height: 31, podium: 4, chamfer: 7, stands: 9, tiers: 7, rise: 0.85 },
+        // The heap: a heightfield cut into walkable 0.4 m slabs on a `cell` grid; `height` per collapse stage.
+        pile: { z: -4, radius: 14, seat: 3.0, cell: 0.75, tier: 0.4, height: [6.4, 3.6, 1.3] },
+        // Pillars down both sides (cover; one becomes the club). Shaft length = height - stump.
+        pillars: { x: 24, z: [-30, -13, 4, 21], radius: 1.4, height: 13, stump: 1.3 },
+        // Phase 2 set piece: chains from the roof with netted trash bundles. Bundle bottom `high` m
+        // up when raised, `low` m when lowered; `lower` / `raise` s to move; `apart` m between them
+        // (never over the heap's top or a pillar); `sway` idle swing (radians).
+        chains: { count: 8, high: 19, low: 6, lower: 3.2, raise: 4.5, apart: 10, sway: 0.04 }
     },
     targeting: {
         hold: 3,

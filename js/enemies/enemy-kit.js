@@ -1192,6 +1192,7 @@ const Enemies = {
     targets: [],
     nextId: 1,
     byId: new Map(),
+    noKill: new Set(),      // ids of enemies whose deaths are no kill (the Hoard King's pile pieces)
     puppets: false,
     synced: false,
     record: false,
@@ -1203,7 +1204,7 @@ const Enemies = {
     netTick: 0,
     // Sent by index in snapshots: only ever add to the end.
     INTENTS: ['idle', 'roam', 'investigate', 'search', 'chase', 'rush', 'flank', 'lurk', 'retreat', 'regen',
-        'sit', 'hold', 'dig', 'throw', 'rage', 'plant', 'load', 'fire', 'panic'],
+        'sit', 'hold', 'dig', 'throw', 'rage', 'plant', 'load', 'fire', 'panic', 'sleep', 'throne', 'charge'],
     VOLATILE: {
         t: true, phase: true, u: true, armW: true, scrab: true, stepW: true, gripped: true, stepped: true,
         done: true, pulse: true, sent: true, hit: true
@@ -1280,6 +1281,29 @@ const Enemies = {
         }
     },
 
+    // The room's walkable shape changed (the Hoard King's pile caving in): a fresh nav grid, and
+    // every cached path or wide grid built on the old one is dropped.
+    rebuildNav() {
+        if (!this.room || !this.nav) {
+            return;
+        }
+        const t0 = performance.now();
+        this.nav = new NavGrid(this.room, { radius: 0.48 });
+        for (const id in this.minds) {
+            if (this.minds[id].big) {
+                this.minds[id].big = null;
+            }
+        }
+        for (const e of this.list) {
+            e.path = null;
+            e.goalCell = -1;
+            e.dbgCells = null;
+        }
+        if (this.dev) {
+            console.log('nav rebuilt in ' + (performance.now() - t0).toFixed(1) + ' ms');
+        }
+    },
+
     clear() {
         if (this.group && this.group.parent) {
             this.group.parent.remove(this.group);
@@ -1299,6 +1323,7 @@ const Enemies = {
         this.shakeAmt = 0;
         this.list.length = 0;
         this.byId.clear();
+        this.noKill.clear();
         this.nextId = 1;
         this.puppets = false;
         this.synced = false;
@@ -1318,6 +1343,14 @@ const Enemies = {
 
     populate(spec) {
         const nav = this.nav;
+        // `spec.at`: one at each of these exact points ([x, y, z]); no count, no world randomness
+        // (the Hoard King, its pile supports and mounds).
+        if (spec.at) {
+            for (const p of spec.at) {
+                this.spawn(spec.type, p[0], p[1], p[2]);
+            }
+            return;
+        }
         const k = this.countScale;
         const grow = n => Math.max(n + (k > 1 ? 1 : 0), Math.round(n * k));
         let count = Array.isArray(spec.count)
@@ -1365,6 +1398,9 @@ const Enemies = {
         const e = def.create(def, x, y, z);
         this.group.add(e.root);
         e.id = this.nextId++;
+        if (def.noKill) {
+            this.noKill.add(e.id);
+        }
         this.byId.set(e.id, e);
         this.list.push(e);
         mind.add(e);
@@ -1419,6 +1455,9 @@ const Enemies = {
             const e = def.create(def, row[2], row[3], row[4]);
             e.id = row[0];
             e.puppet = true;
+            if (def.noKill) {
+                this.noKill.add(e.id);
+            }
             e.yaw = e.faceYaw = row[5];
             this.group.add(e.root);
             e.root.position.copy(e.pos);
@@ -1876,12 +1915,12 @@ const Enemies = {
         const L = this.list;
         for (let i = 0; i < L.length; i++) {
             const a = L[i];
-            if (a.dead) {
+            if (a.dead || a.fixed) {
                 continue;
             }
             for (let j = i + 1; j < L.length; j++) {
                 const b = L[j];
-                if (b.dead || Math.abs(a.pos.y - b.pos.y) > 1.2) {
+                if (b.dead || b.fixed || Math.abs(a.pos.y - b.pos.y) > 1.2) {
                     continue;
                 }
                 const dx = b.pos.x - a.pos.x;
@@ -1999,7 +2038,7 @@ const Enemies = {
         }
         if (!shot || !shot.by || shot.by === Players.local) {
             DamageNumbers.add(e.id, amount, point, kind);
-            if (kind === 'kill') {
+            if (kind === 'kill' && !e.def.noKill) {
                 RunStats.kill();
             }
         }
@@ -2406,9 +2445,18 @@ const EnemyShots = {
             id, def, kind: def.kind, by, t: 0, done: false, wait: 0, data: {},
             pos: from.clone(), prev: from.clone(), vel: vel.clone(),
             mesh: def.mesh ? def.mesh() : null,
+            // A thrower's `def.shotScale` makes everything it throws bigger (looks and hit radius).
+            scale: 1,
             // Cosmetic tumble.
             spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(def.spin || 0)
         };
+        const src = by ? Enemies.get(by) : null;
+        if (src && src.def.shotScale) {
+            p.scale = src.def.shotScale;
+            if (p.mesh) {
+                p.mesh.scale.multiplyScalar(p.scale);
+            }
+        }
         if (p.mesh) {
             p.mesh.position.copy(from);
             this.group.add(p.mesh);
@@ -2478,7 +2526,7 @@ const EnemyShots = {
 
     // A player's body is a vertical capsule from the feet to the eyes.
     hitPlayer(p) {
-        const r = (p.def.radius || 0.3) + CONFIG.radius;
+        const r = (p.def.radius || 0.3) * p.scale + CONFIG.radius;
         for (const T of Enemies.targets) {
             const top = T.pos.y + (T.crouching ? CONFIG.crouch.eye : CONFIG.eye);
             const y = clampN(p.pos.y, T.pos.y + 0.25, top);
@@ -2497,7 +2545,7 @@ const EnemyShots = {
         if (!room) {
             return true;
         }
-        const r = (p.def.radius || 0.3) * 0.8;
+        const r = (p.def.radius || 0.3) * p.scale * 0.8;
         const q = p.pos;
         if (q.y - r <= 0) {
             return true;

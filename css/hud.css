@@ -475,3 +475,300 @@
         display: none;
     }
 }
+
+/* Boss HUD (js/bossbar.js): a Souls-style bar at the bottom centre, the gothic title card and the
+   victory text. Positions in px like the rest of the HUD; sizes in rem so UI scale applies. */
+:root {
+    --boss-fill: #9c1f1a;
+    --boss-fill-hi: #c8352a;
+    --boss-trail: #e9d79a;
+    --boss-frame: rgba(8, 7, 6, .82);
+    --boss-edge: rgba(196, 170, 120, .55);
+    --boss-text: #efe6d2;
+    --boss-regen: #7dff8a;
+    --boss-gold: #e8c46a;
+}
+
+#bossBar {
+    position: fixed;
+    left: 50%;
+    bottom: 4.6rem;
+    width: min(52vw, 44rem);
+    transform: translateX(-50%);
+    pointer-events: none;
+    color: var(--boss-text);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 10px rgba(0, 0, 0, .6);
+    transition: opacity .8s ease;
+}
+
+#bossBar.gone {
+    opacity: 0;
+}
+
+#bossBar .bb-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 0 .15rem .3rem;
+}
+
+#bossBar .bb-name {
+    font: 600 1.35rem var(--font-boss);
+    letter-spacing: .04em;
+}
+
+#bossBar .bb-dmg {
+    font: 600 1rem var(--font-head);
+    color: var(--boss-text);
+}
+
+#bossBar .bb-frame {
+    position: relative;
+    height: .62rem;
+    background: var(--boss-frame);
+    box-shadow: inset 0 0 0 1px var(--boss-edge), 0 0 0 1px rgba(0, 0, 0, .7), 0 2px 8px rgba(0, 0, 0, .55);
+}
+
+#bossBar .bb-frame::before,
+#bossBar .bb-frame::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: .6rem;
+    height: .6rem;
+    background: var(--boss-frame);
+    box-shadow: inset 0 0 0 1px var(--boss-edge);
+    transform: translateY(-50%) rotate(45deg);
+}
+
+#bossBar .bb-frame::before {
+    left: -.45rem;
+}
+
+#bossBar .bb-frame::after {
+    right: -.45rem;
+}
+
+#bossBar .bb-trail,
+#bossBar .bb-fill {
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    bottom: 2px;
+    max-width: calc(100% - 4px);
+}
+
+#bossBar .bb-trail {
+    background: var(--boss-trail);
+    opacity: .85;
+}
+
+#bossBar .bb-fill {
+    background: linear-gradient(180deg, var(--boss-fill-hi), var(--boss-fill) 55%, #6e1410);
+}
+
+#bossBar.regen .bb-fill {
+    animation: bossRegen 1.1s ease-in-out infinite;
+}
+
+@keyframes bossRegen {
+    0%, 100% { box-shadow: 2px 0 0 0 var(--boss-regen), 0 0 4px rgba(125, 255, 138, .2); }
+    50% { box-shadow: 3px 0 0 0 var(--boss-regen), 0 0 12px rgba(125, 255, 138, .55); }
+}
+
+#bossBar.flash .bb-frame {
+    animation: bossFlash .5s ease-out 2;
+}
+
+@keyframes bossFlash {
+    0% { filter: brightness(3.2); }
+    100% { filter: none; }
+}
+
+#bossBar .bb-notches i {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--boss-edge);
+}
+
+#bossBar .bb-phase {
+    margin-top: .45rem;
+    text-align: center;
+    font: 600 1.05rem var(--font-boss);
+    letter-spacing: .12em;
+    opacity: 0;
+    transition: opacity .6s ease;
+}
+
+#bossBar .bb-phase.on {
+    opacity: 1;
+}
+
+#bossTitle {
+    position: fixed;
+    left: 50%;
+    top: 34%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+    white-space: nowrap;
+    color: var(--boss-text);
+    text-shadow: 0 2px 6px rgba(0, 0, 0, .95), 0 0 24px rgba(0, 0, 0, .8);
+}
+
+#bossTitle .bt-name {
+    font: 800 4.6rem var(--font-boss);
+    letter-spacing: .08em;
+}
+
+#bossTitle .bt-name span {
+    display: inline-block;
+    opacity: 0;
+    animation: bossStamp .5s cubic-bezier(.2, .8, .3, 1.2) forwards;
+}
+
+#bossTitle .bt-name span.sp {
+    width: .5em;
+    animation: none;
+}
+
+@keyframes bossStamp {
+    0% { opacity: 0; transform: translateY(-.35em) scale(1.9); filter: blur(6px) brightness(3); color: #ffb067; }
+    55% { opacity: 1; transform: translateY(0) scale(.94); filter: blur(0) brightness(1.6); color: #ffd9a0; }
+    100% { opacity: 1; transform: none; filter: none; }
+}
+
+#bossTitle.flash .bt-name {
+    animation: bossTitleFlash .9s ease-out;
+}
+
+@keyframes bossTitleFlash {
+    0%, 30% { filter: brightness(2.6) drop-shadow(0 0 18px #fff); }
+    15%, 45% { filter: none; }
+    38% { filter: brightness(2.2) drop-shadow(0 0 14px #fff); }
+    100% { filter: none; }
+}
+
+#bossTitle .bt-sub {
+    margin-top: .2rem;
+    font: 600 1.5rem var(--font-boss);
+    letter-spacing: .14em;
+    color: var(--boss-gold);
+    opacity: 0;
+    transition: opacity .8s ease;
+}
+
+#bossTitle.sub .bt-sub {
+    opacity: .9;
+}
+
+#bossTitle.out {
+    transition: transform .5s ease-in, opacity .5s ease-in, top .5s ease-in;
+    top: calc(100% - 6rem);
+    transform: translate(-50%, -50%) scale(.3);
+    opacity: 0;
+}
+
+#bossWin {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 40%;
+    transform: translateY(-50%);
+    padding: 1.4rem 0;
+    text-align: center;
+    pointer-events: none;
+    font: 800 3.6rem var(--font-boss);
+    letter-spacing: .1em;
+    color: var(--boss-gold);
+    text-shadow: 0 0 18px rgba(232, 196, 106, .55), 0 2px 6px rgba(0, 0, 0, .95);
+    background: linear-gradient(90deg, transparent, rgba(0, 0, 0, .55) 25%, rgba(0, 0, 0, .55) 75%, transparent);
+    opacity: 0;
+}
+
+#bossWin.on {
+    animation: bossWin 5s ease forwards;
+}
+
+@keyframes bossWin {
+    0% { opacity: 0; letter-spacing: .3em; }
+    20% { opacity: 1; letter-spacing: .1em; }
+    75% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+html.reduce-motion #bossTitle .bt-name span {
+    animation: none;
+    opacity: 1;
+}
+
+html.reduce-motion #bossTitle.flash .bt-name,
+html.reduce-motion #bossBar.flash .bb-frame,
+html.reduce-motion #bossBar.regen .bb-fill {
+    animation: none;
+}
+
+html.reduce-motion #bossTitle.out {
+    transition: opacity .4s ease;
+    top: 34%;
+    transform: translate(-50%, -50%);
+}
+
+html.reduce-motion #bossWin.on {
+    animation: bossWinFade 5s linear forwards;
+}
+
+@keyframes bossWinFade {
+    0% { opacity: 0; }
+    10%, 80% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+/* The door while a boss lives. */
+#tip.sealed {
+    font-size: 0;
+}
+
+#tip.sealed::after {
+    content: 'Sealed';
+    font-size: .8125rem;
+    color: var(--hud-coral);
+}
+
+/* Phase cards: smaller, the bar stays up; `data-tone` colours the stamp. */
+#bossTitle.phase .bt-name {
+    font-size: 3.6rem;
+}
+
+#bossTitle[data-tone="fall"] .bt-name {
+    color: #e8dcc0;
+}
+
+#bossTitle[data-tone="fall"] .bt-sub {
+    color: #b8a888;
+}
+
+#bossTitle[data-tone="rot"] .bt-name {
+    color: #c9f58a;
+}
+
+#bossTitle[data-tone="ruin"] .bt-name {
+    color: #ff8a5c;
+}
+
+#bossTitle[data-tone="rot"] .bt-sub {
+    color: #9dd86a;
+}
+
+#bossTitle[data-tone="ruin"] .bt-sub {
+    color: #ffb067;
+}
+
+/* The boss intro camera: hide the crosshair, hit marks and the player's own HUD bits. */
+html.cinematic #cross,
+html.cinematic #hud > :not(#bossTitle):not(#bossBar) {
+    visibility: hidden;
+}

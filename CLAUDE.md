@@ -72,6 +72,8 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/rooms/room-kit.js` | `Rooms` registry, `Door`, `RoomKit` (procedural room pieces) |
 | `js/rooms/*.js` | One `Rooms.register(type, { build(b, node) })` per room type |
 | `js/rooms/devarena.js` | `DevArena` and the `devarena` room: the DEV seed's test arena (see "DEV seed test arena"). Tunables in `CONFIG.devArena` |
+| `js/rooms/events.js` | `Events`: registry of room events (`register`, `pick(node)`, `devSeed`, `fromSeed`), used by Event rooms and by the Boss room for chapter bosses. See "Event rooms and the Hoard King" |
+| `js/rooms/midden.js` | `HKPile` and the `hoardKing` event's room, The Midden (heightfield trash heap, hall detail, pillars, floor telegraph marks, phase moods, roots, collapse, door seal) |
 | `js/weapons/weapon-kit.js` | `WeaponKit`, `WeaponBuilder`, `SporeFX`, `SporeProjectiles`, `Weapon`, `WeaponView`, `ScopeOverlay`, `Weapons` registry |
 | `js/weapons/ground-fx.js` | `GroundFX`: slam effects (purple shockwave, radius flash and edge ring, sparks, floor-coloured debris, dust, crack decal with glowing cracks), floor colour sampling |
 | `js/weapons/{shotgun,rifle,sniper,pistols,spear,hammer}.js` | One `Weapons.register(id, def)` each: model, pose, hand pose, effects (pistols: revolvers and the root-caught throw; spear: grapnel throw and trail; see below) |
@@ -80,12 +82,14 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/vitals.js` | `Vitals`: local player HP, damage flash, hit direction marks |
 | `js/players.js` | `Players`: list of player records (local one mirrors `Player`/`Vitals`/`Arsenal`), `Players.hurt` (the one damage function) |
 | `js/damage-numbers.js` | `DamageNumbers`: floating damage numbers for the local player's own hits (Settings > Gameplay) |
+| `js/bossbar.js` | `BossBar`: Souls-style boss health bar, title card and victory text (`--boss-*` in `css/hud.css`, font `--font-boss`) |
 | `js/enemies/nav.js` | `NavGrid`: grid, A*, flow fields, line of sight |
 | `js/enemies/enemy-kit.js` | `Memory`, `Enemy`, `Pack`, `HiveMind`, `Enemies`, `CommFX`, `EnemyShots` (enemy projectiles), `Hazards` (lingering area effects), `DevView` |
 | `js/enemies/shellcap.js` | `ShellcapKit`, `Shellcap` (model, damage, animation), `ShellcapMind` (AI) |
 | `js/enemies/capling.js` | `CaplingKit` (geometry, helmet styles, mycelium), `Capling` (armoured fungal colony worker minion), `CaplingMind` (one shared colony brain) |
 | `js/enemies/hoardmane.js` | `HoardmaneKit` (body, mane, trash pile, items), `Hoardmane` (rare hoarding brute, mini-boss), `HoardmaneMind` (its own brain: predictive aim, positioning, fleeing, digs items out of its pile), its `EnemyShots` / `Hazards` kinds, `HOARDMANE_DEF` |
 | `js/enemies/thumpcap.js` | The Spitecap (internal id `thumpcap`): `ThumpcapKit` (biped body, hood and crest, one big fungal cannon, pods, seed shells, smoke puffs, landing marker), `Thumpcap` (uncommon fungal glass cannon: model, IK rig, springs, poses, reload, death), `ThumpcapMind` (extends `HoardmaneMind`: spots, shared vision, salvo patterns, panic), its `EnemyShots` / `Hazards` kinds, `THUMPCAP_DEF`. See "Spitecap" |
+| `js/enemies/hoardking.js` | `HK`, `HKProp` / `HKPropMind` (pile supports, healing pods; the old Rot Heart is registered but unused), `HoardKing extends Hoardmane`, `HoardKingMind extends HoardmaneMind`, `HOARDKING_DEF`, kinds `hk-junk` / `hk-mark`. See "Event rooms and the Hoard King" |
 | `js/map.js` | `RunMap` (run graph), `MapView` (2D map screen: `themes` per light/dark, `nodeColors` per room type, `ICONS` drawn with `Path2D` on nodes and as SVG in the legend) |
 | `js/net.js` | `Net`: PeerJS connection, host and guest roles, roster, lobby heartbeat, message handlers |
 | `js/lobby.js` | `Lobby`: Multiplayer, Host, Join and Lobby screens (Ready, Start, Kick), invite links |
@@ -107,12 +111,15 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_hp`, `_hq`, `_hs`, `_hm`, `_bm`, `_bn`, `_bv`, `_ik`, `_qa`, `_qb`, `_qf`, `_eu`, `_gfv`, `_gfv2`,
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
-  `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. A new
+  `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`. A new
   file that declares one of these with `const` breaks the page.
 - `Game.state` is both "which screen is showing" and "is the simulation running". In singleplayer
   the sim only ticks in `'playing'`, and losing pointer lock sets `'paused'`. While `Coop.running`
   it also ticks in `Game.liveStates` (paused, options, mapview, entering, map), with `Input.keys`
   cleared so an open menu cannot move the player.
+- `Game.loop` asks for its next frame first, so an error thrown in a frame costs that frame and shows
+  in the console instead of freezing the game. Watch the console when testing: errors no longer stop it.
 - `Game.present` says whether the local player is physically in the loaded room. A co-op host on
   the waiting map has a room loaded but is not present. `Game.roomKey` is `'layer:index'`.
 - Headless Chrome cannot take pointer lock, so `enterRoom` ends in `'paused'` there. `enterRoom`
@@ -798,7 +805,11 @@ proportions, rig points and springs in `TC`.
     screens (state bit 1024); it is 18 since the lobby ready-up (`ready` in the roster, the `ready`
     message, `closed` why `kicked`, the roster colour `c`); it was 19 for the Thumpcap (new intents,
     shell kinds and actions); it is 20 since the Spitecap replaced its model (new part ids, so guest
-    hits from an older build would land on the wrong parts).
+    hits from an older build would land on the wrong parts); it was 21 for the Hoard King (new intents `sleep`, `throne`,
+    `charge`, new actions and kinds); it was 22 for its rework (club actions, `hk-wreck`, `intro`, `tsunami`, `hk-fire`); it was 23 when
+    the King got four phases (phase numbers in `packState` changed); it was 24 when the King became the
+    final boss (the Boss room builds the Midden and Event rooms no longer roll for it, so room streams differ);
+    it is 25 since the Falling's red X warning (hazard kind `hk-fall`).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and
@@ -1035,6 +1046,97 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 - Dev mode has a "Run seed" field (Settings > Dev). The seed shows next to the stage name (dev mode)
   and on the death and run complete screens, with a copy button, as the number that field accepts.
   The text DEV (any case) is special: see "DEV seed test arena".
+
+## Event rooms and the Hoard King
+
+- Event rooms (`js/rooms/event.js`) call `Events.pick(node)` in `build`: a registered event with
+  `CONFIG.events[id]` `{ from, chance }` is rolled on the room stream (`Rng.w() < chance` from layer
+  `from`). Picked: `b.event = id` and the event's `build` / `update` run instead of the old arena.
+  `CONFIG.events` is empty now, so Event rooms are always the plain arena.
+- Chapter bosses: the run's last room (`boss`, js/rooms/boss.js) builds the event named by
+  `CONFIG.chapterBosses[0]` the same way (`b.event`, its `update` forwarded), falling back to the old
+  boss arena if none is set. The Hoard King (`hoardKing`) is chapter 1's final boss; the run is one
+  chapter for now. Killing it unlocks the door, which ends the run.
+- Dev: Run seed `DEV:hoardKing` (any case, dev mode on) starts a one-room run with that event
+  (`DevArena.typedEvent`, `Events.devSeed`, `Events.fromSeed`); the host's `Net.start` sends it to guests.
+- `Door.locked`: `open()` does nothing while set. The Midden keeps it locked while the King lives (and
+  on a guest until it has the enemy list); `#tip` gets the class `sealed`.
+- The Midden (`midden.js`, `CONFIG.hoardKing.room` / `pile` / `pillars` / `chains`): a 64 x 84 m fighting
+  floor in a 31 m tall hall. `HKPile.shell` replaces `RoomKit.basicRoom`: chamfered corners (`chamfer`),
+  podium and stands of junk tiers round the floor (decoration; colliders to the roof keep players on
+  the floor). `room.bounds` stays the floor's half sizes.
+  - Chains (`hangChains`, `updateChains`): `HKPile.chains(room, on, instant)` lowers or raises the
+    bundles of junk on the ceiling chains; `room.hk.chainPts` is each bundle's bottom (world, every
+    frame); `HKPile.shed(room, i)` shakes one (cosmetic).
+  - Telegraphs: `HKPile.mark` kinds `strip`, `arc`, `ring`, `spot` (dark decal, dirty-gold edge,
+    scratches and cracks drawn in over `dur`, bright only at the end; never red, `o.color` ignored).
+    `HKPile.spotMesh(radius)` / `spotDraw(obj, k)` for the `hk-mark` hazard.
+  - Roots: one per pod; `room.hk.podDead[i]` withers that root.
+  - `HKPile.heap(b, o)` builds a trash heap from heightfields (`o.fields`, one per collapse stage,
+    each no higher than the last) on a `cell` grid: heights are rounded to 0.4 m slabs and lowered
+    until no neighbour is more than one slab apart (climbable anywhere), then each slab level is
+    merged into box colliders (`cols[stage]`, only the current stage's are on). The surface is a
+    faceted mesh between the cell centres (`V[stage]`), covered in junk from `HKPile.item` (bags,
+    tyres, fridges, cars...), merged per mask of the stages it rests in. `heapStage` swaps the
+    colliders at once and sinks the surface over 2.2 s (`morphStep`). Looks use `HKPile.prng` from
+    one `Rng.w()` seed, so every client builds the same heap.
+  - The King's heap (`build`): stages 6.4 / 3.6 / 1.3 m, a throne backrest (solid in stage 0 only),
+    cars rammed into the flanks. `hk.rim(theta)` is its outline. `HKPile.collapse(room, stage)`.
+  - `hall`: pilasters (solid) with caged lamps (`hk.lampMat`), girders, rafters, chains, pipes,
+    corrugated sheets, rags, litter and puddles (one merged mesh), junk heaps against the walls
+    (`heap` with `clip`), and 8 pillars (`hk.pillars`: a solid stump plus a shaft mesh and collider
+    that `HKPile.tear(room, i)` removes). `HKPile.shaft()` is the shared shaft geometry (also the
+    King's club and the rolling pillar), `HKPile.wreck()` the thrown car.
+  - `HKPile.mood(room, phase)` fades the fog, background and lamps to `HKPile.MOODS[phase]` (the
+    room has `b.fog`, a `THREE.Fog`). `HKPile.mark(room, o)` draws a floor telegraph (`strip`, `arc`,
+    `ring`; `follow` / `turn` to track the King), removed after its `dur`.
+  - About 150k triangles and 660 colliders (about 430 on) at High; heap junk scales with
+    `DETAIL.enemies`. `HKPile.update` runs on every client.
+- The fight (`hoardking.js`, all numbers in `CONFIG.hoardKing`; header comment in the file):
+  - Look: `HK.mats()` (tinted copies of the Hoardmane materials, gold eyes), `regalia()` (golden
+    crown on the hump, a hit part; brows on joints, `browFx` knits them by `anger`). Its pile takes
+    the same damage as its body (`hitPart` override, `tune.packMult` 1). `def.shotScale` makes all it
+    throws bigger (`EnemyShots.make` scales the mesh and `p.scale` the hit radius).
+  - Wake: the `intro` action (rise, chest pounding, roar) plays `BossCam` on every client in the
+    room (bossbar.js: orbit and zoom, input and gun pass off, `html.cinematic` hides the HUD, any key
+    skips); the title card comes with the roar. Unhurtable for `wakeTime`.
+  - Phase 1, the Throne: seated on top (`fixed`), item deck, Junk Barrage, Wreck (`hk-wreck`: explodes,
+    leaves `hk-fire`), Shockwave (`smash` kind `wave` -> `quake`; `waveFx` draws the wall at the damage
+    radius, only grounded players are hit), Trash Avalanche, Throne Slam, backhand. `pace` between
+    moves. HP stops at `floors[0]`; supports broken or floor reached: collapse (stage 1), it crashes
+    down (`landed` when `stage` changed).
+  - Phase 2, the Rot Bloom: the four mounds are healing pods; regen x pods alive / 4; HP stops at
+    `floors[1]`. `pods()` (every client) fills `room.hk.podDead` from the enemy list. Each pod spills
+    Caplings; the last one starts phase 3 (`collapse2`).
+  - Phase 3, the Falling: `HKPile.chains` lowers the ceiling chains, `rain` drops `hk-junk` from them
+    and onto players, seated attacks go on. Every drop lands `rain.warn` s after its `hk-fall` warning
+    appears (a big red X, `HKPile.xMesh` / `xDraw`, flashing faster toward impact, `rain.flash`, radius
+    `splash` x `size`): drops from high up are thrown down, drops from the low chains wait in `e.rainQ`
+    (`rainDue`, host) until they would land in time. HP stops at `floors[2]`; reaching it (`collapse3`):
+    collapse stage 2, pack ripped, phase 4. Moods: `HKPile.MOODS[phase]` (0-4).
+  - Phase 4, the Ruin: tears the nearest pillar off and fights two-handed (`club`): `cslam`, `slash`
+    (`HK.slashYaw`, one or two sweeps), `whirl` (`HK.spinAt`), `bowl` (then `lift`), `tsunami` (action
+    carries `from`, `dir`, `dist`, `gaps`; `tsunamiFx` builds the wave). `pickClub` draws each move from
+    the ones that fit the range (weights `club.mix`, pound and rush included); the last two moves are
+    less likely (`club.repeat`; a whirl counts as whirl then slam). Slash and whirl hit when the
+    club's bearing sweeps across a player on the ground (`swept`). Sometimes `attack3` (pound, rush).
+    The club (`clubG`) and the log are room meshes placed in `clubFx` from both hands' hold points
+    (`two`, `cyaw`, `phi`, `cfloor` = tip height off the floor, `gripAt`); poses in `clubPose`.
+  - Telegraphs are `HKPile.mark` (late and subtle on purpose) and the `hk-mark` hazard (drawn with
+    `HKPile.spotMesh` / `spotDraw`). The one red telegraph is the Falling's `hk-fall` X (asked for, so
+    drops are easy to see). No screen pulses (`BossBar.pulse` was removed).
+- Supports and pods (`hk-mound`) are `HKProp`s: tiny brainless enemies (`fixed`, `noKill`), so hits,
+  co-op and late joiners use the normal enemy pipeline. Pods are `immune` (hit kind `shell`) until
+  phase 2. They never count as kills. (`hk-heart` is still registered but no longer spawned.)
+- Hooks it added elsewhere: `Hoardmane.absorb(d)` (damage filter in `takeHit` / `takeBlast`),
+  `packLocked` (pile pool cannot drain), `def.tune` (replaces `CONFIG.hoardmane` reads), `extraPose`
+  (extra poses before the blend in `drawPose`); in enemy-kit `spec.at` in `populate` (exact spawn
+  points), `e.fixed` (skipped by `separate`), `def.noKill` / `Enemies.noKill` (no RunStats kill, also
+  for guests via `Coop.hitReport`), `Enemies.rebuildNav()`, intents `sleep`, `throne`, `charge`.
+- `BossBar`: `show(enemy, { name, subtitle, notches, title })`, `hit` (from `DamageNumbers.add`),
+  `phase`, `stamp`, `regen`, `victory`, `hide`. `BossCam` (same file): `play(enemy, o)`, `view(dt)` (from
+  `Game.loop` after `Life.view`), `stop()`. Hidden when `!Game.present`, hidden at once by `Game.unloadRoom`.
+  The King's `ui()` shows it on every client once it is awake. No rewards yet.
 
 ## DEV seed test arena
 

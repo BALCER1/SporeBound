@@ -17,6 +17,17 @@ const DevArena = {
         return !!(Settings.values.devMode && el && /^dev$/i.test(el.value.trim()));
     },
 
+    // The run seed field says DEV:<event id> (e.g. DEV:hoardKing): a one-room map with that event.
+    typedEvent() {
+        const el = document.getElementById('setSeed');
+        const m = Settings.values.devMode && el && /^dev:(\w+)$/i.exec(el.value.trim());
+        if (!m) {
+            return null;
+        }
+        const id = Events.order.find(k => k.toLowerCase() === m[1].toLowerCase());
+        return id || null;
+    },
+
     is(seed) {
         return (seed >>> 0) === this.SEED;
     },
