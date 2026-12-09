@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 19,
+    netVersion: 20,
     coopEnemyCount: 0.3,
     coopEnemyDamage: 0.3,
     coopEnemyHealth: 0,
@@ -145,7 +145,8 @@ const CONFIG = {
         swipeRange: 4,          // a player this close gets backhanded
         caplingCap: 10          // live thrown Caplings per Hoardmane; it never throws past this
     },
-    // Thumpcap, the rare mortar gunner (js/enemies/thumpcap.js). Its senses are in the enemy def.
+    // Spitecap, the uncommon fungal glass cannon (js/enemies/thumpcap.js; it keeps the internal id
+    // `thumpcap` of the mortar gunner it replaced). Its senses are in the enemy def.
     thumpcap: {
         // Chance a room has one: `base` on stage 2, plus `perStage` for every stage deeper, at most
         // `max` (RoomKit.rare), then a second one with chance `second` from stage `secondFrom`.
@@ -155,34 +156,35 @@ const CONFIG = {
         weight: 2,              // Shellcaps it replaces (it is worth two armoured Shellcaps)
         maxCount: 3,            // never more than this in one room, co-op included
         spawnBack: 26,          // spawns at least this far from the room's entrance (metres)
-        hp: 250,                // no weak point; its chest plate and pauldron take 60% (TC.armour)
+        hp: 120,                // a glass cannon: no weak point and no armour, every part takes full damage
         // One shell's blast: `damage` at the centre (and on a direct hit), down to damage x
         // (1 - falloff) at the edge of `radius`; knockback `knock` at the centre, x `knockEdge` at
         // the edge; `stun` seconds of lost control at the centre. All through Players.hurt.
-        blast: { radius: 4, damage: 20, falloff: 0.75, knock: 9, knockEdge: 0.35, stun: 0.3 },  // normal shell
+        blast: { radius: 4.75, damage: 20, falloff: 0.75, knock: 9, knockEdge: 0.35, stun: 0.3 },  // normal shell
         // The heavy single: all three barrels at once as one big shell.
-        heavy: { radius: 5.5, damage: 30, falloff: 0.7, knock: 13, knockEdge: 0.35, stun: 0.5 },  // heavy single
+        heavy: { radius: 6.5, damage: 30, falloff: 0.7, knock: 13, knockEdge: 0.35, stun: 0.5 },  // heavy single
         // Panic: a player within `range` m makes it swing round (`swing` s, the warning) and fire
         // point blank at `speed` m/s; it then needs `recover` s, and `cooldown` s before it can again.
         // With empty barrels it first reloads one pod by hand at the breech (`hastyLoad` s more).
-        panic: { range: 6, swing: 0.65, hastyLoad: 0.75, recover: 0.7, cooldown: 4, speed: 26, radius: 3.5, damage: 16, falloff: 0.5, knock: 17, knockEdge: 0.6, stun: 0.5 },  // point blank
+        panic: { range: 6, swing: 0.65, hastyLoad: 0.75, recover: 0.7, cooldown: 4, speed: 26, radius: 4, damage: 16, falloff: 0.5, knock: 17, knockEdge: 0.6, stun: 0.5 },  // point blank
         // Shell flight: `speed` (m/s across the floor) sets the flight time, kept within `tMin`..`tMax`
         // seconds (shorter under a low ceiling); `gravity` x normal (lower = floatier lobs);
         // `spread` m of aim error; `lead` = share of the target's predicted movement it leads by.
         shell: { speed: 10, tMin: 1.3, tMax: 2.4, gravity: 0.6, spread: 1, lead: 0.9 },  // flight and aim
         // Backs off inside `min`, prefers `keep`, moves up past `max`: once braced only past
         // max + `slack`, and walking up it closes to max - `slack` before it sets up.
-        range: { min: 12, keep: 20, max: 32, slack: 2.5 },  // metres from its target
-        walk: 3.4,              // m/s scuttling with the mortar on its shoulder
-        retreat: 4.2,           // m/s backing away from a player (they walk at 6)
-        plantTime: 0.8,         // s to brace (feet stamped wide) before it can fire
-        unplantTime: 0.6,       // s to heft the mortar and get moving
-        // Reloading from the top, the window to punish it: `loadDown` s to stand the mortar on its
-        // breech and climb up it, `loadShell` s per pod stuffed down a muzzle, `loadUp` s to hop down
-        // and heave it back onto its shoulder (a full reload of 3 is 0.55 + 1.26 + 0.45 = 2.26 s).
-        loadDown: 0.55,         // s to stand the mortar up and climb it
-        loadShell: 0.42,        // s to stuff one pod down a muzzle
-        loadUp: 0.45,           // s to hop down and shoulder the mortar again
+        range: { min: 14, keep: 25, max: 40, slack: 3 },  // metres from its target
+        walk: 4.4,              // m/s scurrying with the cannon on its shoulder
+        retreat: 5.2,           // m/s backing away from a player (they walk at 6)
+        plantTime: 0.6,         // s to brace (feet snapped into a firing stance) before it can fire
+        unplantTime: 0.4,       // s to heft the cannon and get moving
+        // Reloading at the side breech, the window to punish it: `loadDown` s to swing the cannon
+        // down onto its bell and flick the flap open, `loadShell` s per pod taken from the hip sling
+        // and shoved in, `loadUp` s to slap the flap shut and heave the cannon back onto its shoulder
+        // (a full reload of 3 is 0.55 + 1.26 + 0.45 = 2.26 s).
+        loadDown: 0.55,         // s to tip the cannon down and open the breech
+        loadShell: 0.42,        // s to load one pod
+        loadUp: 0.45,           // s to shut the breech and shoulder the cannon again
         aimTime: 0.6,           // s from starting a salvo to the first shell
         gap: 0.4,               // s between shells in a salvo
         creepGap: 0.55,         // ...in a creeping barrage (so the impacts visibly walk in)

@@ -85,7 +85,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/enemies/shellcap.js` | `ShellcapKit`, `Shellcap` (model, damage, animation), `ShellcapMind` (AI) |
 | `js/enemies/capling.js` | `CaplingKit` (geometry, helmet styles, mycelium), `Capling` (armoured fungal colony worker minion), `CaplingMind` (one shared colony brain) |
 | `js/enemies/hoardmane.js` | `HoardmaneKit` (body, mane, trash pile, items), `Hoardmane` (rare hoarding brute, mini-boss), `HoardmaneMind` (its own brain: predictive aim, positioning, fleeing, digs items out of its pile), its `EnemyShots` / `Hazards` kinds, `HOARDMANE_DEF` |
-| `js/enemies/thumpcap.js` | `ThumpcapKit` (fungal body on six tentacles with cap, goggles and backpack, three-barrel mushroom mortar, pods, smoke puffs, landing marker), `Thumpcap` (rare mortar gunner: model, springs, poses, death), `ThumpcapMind` (extends `HoardmaneMind`: spots, shared vision, salvo patterns, panic), its `EnemyShots` / `Hazards` kinds, `THUMPCAP_DEF`. See "Thumpcap (mortar gunner)" |
+| `js/enemies/thumpcap.js` | The Spitecap (internal id `thumpcap`): `ThumpcapKit` (biped body, hood and crest, one big fungal cannon, pods, seed shells, smoke puffs, landing marker), `Thumpcap` (uncommon fungal glass cannon: model, IK rig, springs, poses, reload, death), `ThumpcapMind` (extends `HoardmaneMind`: spots, shared vision, salvo patterns, panic), its `EnemyShots` / `Hazards` kinds, `THUMPCAP_DEF`. See "Spitecap" |
 | `js/map.js` | `RunMap` (run graph), `MapView` (2D map screen: `themes` per light/dark, `nodeColors` per room type, `ICONS` drawn with `Path2D` on nodes and as SVG in the legend) |
 | `js/net.js` | `Net`: PeerJS connection, host and guest roles, roster, lobby heartbeat, message handlers |
 | `js/lobby.js` | `Lobby`: Multiplayer, Host, Join and Lobby screens (Ready, Start, Kick), invite links |
@@ -106,8 +106,8 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `clamp01`, `clampN`, `wrapAngle`, and scratch objects `_ev`, `_ev2`, `_sv`, `_sv2`, `_wv`, `_wq`,
   `_hp`, `_hq`, `_hs`, `_hm`, `_bm`, `_bn`, `_bv`, `_ik`, `_qa`, `_qb`, `_qf`, `_eu`, `_gfv`, `_gfv2`,
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
-  `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_COLOR`, `_tcv`,
-  `_tcv2`, `_tcv3`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcm2`, `_tce`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. A new
+  `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
+  `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. A new
   file that declares one of these with `const` breaks the page.
 - `Game.state` is both "which screen is showing" and "is the simulation running". In singleplayer
   the sim only ticks in `'playing'`, and losing pointer lock sets `'paused'`. While `Coop.running`
@@ -311,7 +311,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `f` / `x` enemy projectile fired / hit (`EnemyShots`), `z` area effect and `q` trap sprung (`Hazards`). The host records
   them with `Enemies.emit` (only while `Enemies.record`).
 - `Enemies.INTENTS` is sent by index: only ever add to the end (`sit`, `hold`, `dig`, `throw`, `rage`
-  were added for the Hoardmane, `plant`, `load`, `fire`, `panic` for the Thumpcap).
+  were added for the Hoardmane, `plant`, `load`, `fire`, `panic` for the Thumpcap, now the Spitecap).
 - Actions: the host sends the whole action object when it is created or when a non-volatile field
   changes (`Enemies.VOLATILE` lists fields the puppet works out itself). Vector3 values survive the
   trip. The puppet advances `action.t` locally and is corrected from the snapshot.
@@ -548,32 +548,25 @@ spawning, hide, pile, rage, heal and swipe range in `CONFIG.hoardmane`.
   (who and why), the attacks left in this round's deck and the Capling cooldown, current action with
   item, count and time, next dig, sight, swipe cooldown.
 
-## Thumpcap (mortar gunner)
+## Spitecap (fungal glass cannon; internal id `thumpcap`)
 
-`js/enemies/thumpcap.js`, an uncommon ranged enemy: a small, wiry fungal creature (about 1.7 m with
-its cap, 250 HP, no weak point; the whole model, mortar included, is scaled by `TC.scale` 1.15, and
-`THUMPCAP_DEF` height, eye and cull follow it) scuttling on six stubby tentacles with pale suckers:
-a slim warty violet puffball body (no skirt), an egg-shaped head of the same flesh (sour slit of a
-mouth), a broad plum mushroom cap worn tipped forward (`TC.capR`, `TC.capTip`; spores puff from the
-gills under it), a watch tinkerer's big magnifying goggles (`TC.lens*`, `loupe*`, `flipR`): brass
-lens cups with knurled rims (`specs`), a leather `strap` round the back of the head, see-through
-glass (`lens`, `ThumpcapKit.mat.lens`, transparent, so MeshBatch draws it on its own: one extra draw
-call; `flashMesh` skips it), a jeweller's loupe on the right eye (that eye is modelled bigger so it
-looks magnified), two small magnifiers stacked on hinged arms in front of the left and one swung out
-beside the right cup (six pieces of glass). On its back a woven backpack of spare pods (`TC.pack`,
-noses up, on straps over the shoulders); reloads take pods from it (`TC.pods`, `packPoint`). Only
-the proportions are humanlike. A little
-armour of hoof fungus: a chest plate and a domed pauldron on the right shoulder (zone `armour`,
-`mult` `TC.armour` 0.6, hit kind `shell`, never breaks). On the pauldron, held with both hands,
-sits a mortar bigger than itself (`TC.size` 1.15, about 2.4 m): three hollow mushroom-stalk barrels touching in a triangle like a gatling (the bundle
-turns one barrel up per shot, driving a brass ring gear, `cogs`, and a `pinion` with a crank on its
-own joint, spun at `TC.pinionRatio`), glowing spore lines down the grooves (`veins`), a chanterelle
-muzzle shroud (`shroud`), a long telescopic sight on a ring mount and a bearing collar, a cup band,
-the breech hinge and latch and a clamp rack of two spare pods (`fittings`, `spare`), a bolete cap
-for a breech (it swings aside on its top hinge for a hasty reload), mossy lashings with sprouts, a stalk
-foregrip, a root handle and a bracket-fungus sight. Every number is in `CONFIG.thumpcap` (each line
-commented); senses in `THUMPCAP_DEF.brain`. To rename it, change the file, the `thumpcap` type id,
-`CONFIG.thumpcap`, the `tc-*` kinds and the `TC*` / `Thumpcap*` globals.
+`js/enemies/thumpcap.js`, an uncommon ranged enemy that replaced the old Thumpcap mortar gunner. The
+display name is Spitecap (`THUMPCAP_DEF.name`, shown on the DEV arena plate and in dev mode); every
+internal name is still the old one (the `thumpcap` type id, `CONFIG.thumpcap`, the `tc-*` shell
+kinds, `ThumpcapKit` / `Thumpcap` / `ThumpcapMind` / `THUMPCAP_DEF`, `TC*` constants) so spawn
+tables, room code and the network format did not change. To rename it for real, change the file,
+the type id, `CONFIG.thumpcap`, the `tc-*` kinds and the globals together, and bump `netVersion`.
+
+A small, wiry, two-legged fungal gunner (about 1.45 m to its crest, 120 HP, no weak point and no
+armour: every part has `mult` 1) hauling a living cannon bigger than itself (about 2 m) on its right
+shoulder: the contrast is the design. The model is built at about 1.25 m and the root is scaled by
+`TC.scale` (1.15), cannon included; every `TC` number is before that scale, and the def's radius,
+height, eye and cull multiply by it. Palette in `TC_COLOR` (charcoal / walnut shell, pale fungal
+flesh, rusty plum crest and flaps, amber, a near-black bore). Every gameplay number is in
+`CONFIG.thumpcap` (each line commented: range `min` 14 / `keep` 25 / `max` 40 m, blast radius 4.75,
+heavy 6.5, point blank 4); senses in `THUMPCAP_DEF.brain` (`sight` 52); body size in the def (`radius`
+0.5, `height` 1.25, `eye` 1.05, `cull` 2.2, all x `TC.scale`; `navRadius` 1.0 for the cannon);
+proportions, rig points and springs in `TC`.
 
 - Spawning: `RoomKit.thumpcaps(b, CONFIG.thumpcap.combat | elite, node)` in combat.js and elite.js,
   rolled after the Hoardmane's roll (so every earlier roll is unchanged): a `rare` roll (0, 1 or 2;
@@ -593,7 +586,7 @@ commented); senses in `THUMPCAP_DEF.brain`. To rename it, change the file, the `
     aimed at the shared memory's prediction. Targets come from the normal `retarget`.
   - Spots (`pickSpot` / `spotScore`): range (`keep`, steeper inside it, heavy inside `min`), sight,
     distance from every player, height above the target's floor (`prefer.high`), the back of the room
-    (`prefer.back`), allies between it and the target (`prefer.screen`), room for the mortar ahead,
+    (`prefer.back`), allies between it and the target (`prefer.screen`), room for the cannon ahead,
     walking cost. Far high spots (`highCells`, up to twice `moveMax`) are taken only if `routeOk`: the
     A* walk is not too long and never passes within `range.min` of a player.
   - `think`: backs off (urgent, `retreat` speed, facing the player) from a player inside `min` who
@@ -601,93 +594,130 @@ commented); senses in `THUMPCAP_DEF.brain`. To rename it, change the file, the `
     `lostMove` s without a fix; after every `stay`-th reload in the same spot (`afterReload`,
     `e.stayN`) moves, loaded, if a spot scores `relocateGain` better. Otherwise it braces where it
     stands. `spotScore` keeps several Thumpcaps `spread` m apart (their positions and goals).
-  - `act`: carry (walk), `plant` (brace: feet stamped wide) / `unplant` (heft) actions, `load`
+  - `act`: carry (walk), `plant` (brace: feet snapped into a firing stance) / `unplant` (heft) actions, `load`
     (`{ lead, per, up }` from `loadDown`, `loadShell` x pods, `loadUp`; `dropped(a)` and
     `loadStep(a)` work out the pods from `a.t`), `fire`. `pickPattern` (`Rng.ai`, weights `patterns`,
     at most `maxRepeat` in a row): `volley` (all three at where the target will be when they land,
     `shell.spread` m of error), `cutoff` (ahead of the target and either side; weighted down for a
-    still target), `heavy` (all three barrels at once at the current position: one `tc-heavy`
+    still target), `heavy` (all three rounds at once at the current position: one `tc-heavy`
     shell from `bore()`, bigger blast), `creep` (a barrage walking in toward the target, `creepStep`
-    apart; weighted up when the target closes in). Shot `k` leaves from `mouth(k)` (barrel `k` is on
-    top by then). Each shell is re-aimed as it leaves (`plan`, `ballistic` with `shell`).
-  - Warning: deliberately little. The launch thump, the lean back and the arc are the tells. With
+    apart; weighted up when the target closes in). Shot `k` leaves from `mouth(k)` (one muzzle: every
+    index gives the same socket). Each shell is re-aimed as it leaves (`plan`, `ballistic` with `shell`).
+  - Warning: deliberately little. The launch thump, the raised cannon and the arc are the tells. With
     `landMarker` > 0 a faint `tc-mark` hazard (no damage) shows the blast ring only that many seconds
     before impact; it is 0 (off) by default.
   - Panic (`tryPanic`, before anything else): a player within `panic.range` and within 2.5 m height
-    makes it swing round (`swing` s, the warning), hunch forward to level the barrels from its
-    shoulder and fire every loaded pod (at least one) point blank from `mouth(0)` (`tc-point`, nearly
-    flat, `away` knockback along the shot), then `recover` s and a `cooldown`. With empty barrels
-    the action is `hasty` and starts with a hand reload of `load` (`panic.hastyLoad`) s, added to
-    `swing` and `fire`: `portTarget` slides the mortar forward on the shoulder and tips it up so
-    the breech comes within reach, `capTarget` swings the bolete cap aside, `hastyHand` pulls a pod
-    from the backpack, holds it behind the breech and shoves it in at `TC.port` (in at 0.75 of
-    `load`, `hastyAt`), and the cap is slapped shut (`beats`). Actions from a host without `load`
-    fall back to the first 60% of the swing.
-- Shells: `EnemyShots` kinds `tc-shell`, `tc-heavy`, `tc-point`, registered with `spin: 0`. The pod
-  (`pod()` in `makeGeo`: `shellBody` matte, `shellGlow` band) is cartoonishly fat, wider than the
-  bore: a cream body, a big glossy red nose with a highlight, red fins, a glowing band; loaded ones
-  show as red noses bulging out of the muzzles (`load0-2`, matte). Flight scales 1.2 / 1.9 / 1.25.
-  `trail` turns the finned pod nose-first along its velocity and rolls it, and leaves soft spore smoke
-  (`ThumpcapKit.puff`, GroundFX dust with its own drag) and embers. `burst` on every client: a
+    makes it swing round (`swing` s, the warning), hunch forward to level the cannon from the hip and
+    fire every loaded round (at least one) point blank from `mouth(0)` (`tc-point`, nearly flat,
+    `away` knockback along the shot), then `recover` s and a `cooldown`. With empty chambers the
+    action is `hasty` and starts with a hand reload of `load` (`panic.hastyLoad`) s, added to `swing`
+    and `fire`: the same moves as a normal reload squeezed into that window (the cannon tipped down,
+    the flap flicked open at 0.24, one pod from the sling shoved in at 0.75 of `load` (`hastyAt`), the
+    flap slapped shut at 0.84). Actions from a host without `load` fall back to the first 60% of the
+    swing.
+- Shells: `EnemyShots` kinds `tc-shell`, `tc-heavy`, `tc-point`, registered with `spin: 0`. A seed
+  shell (`shellBody` matte: a faceted ivory husk, nose along +z, three folded fins; `shellGlow`: an
+  amber seam round its waist), flight scales 1.5 / 2.4 / 1.55, hit radii 0.28 / 0.47 / 0.36 (about the
+  size it looks); the floor crack is 2.75 / 3.85 m.
+  `trail` turns it nose-first along its velocity with a slow roll, and leaves soft spore smoke
+  (`ThumpcapKit.puff`, GroundFX dust with its own drag) and amber embers. `burst` on every client: a
   `GroundFX` flash, shock ring and glowing crack on the floor (`sample` for colour and footprint, only
   when the floor is within 1.2 m), floor chunks, a spore mushroom (a column of haze rolling up into a
   cap, a skirt rushing out along the floor), sparks, shake and the `Sfx.at` boom. The host's `hit`
   runs `blast`: every target within the radius with line of sight takes
   `damage x (1 - falloff x d / radius)` and knockback `knock` to `knock x knockEdge` and `stun`
-  through `Players.hurt` (a direct hit counts as the centre). Launch sounds come from `muzzle`.
-- Model (`ThumpcapKit.makeGeo`, per detail level, painted vertex colours, `colors: true` batching,
-  four draw calls: `matte`, `shell` (damp sheen: barrels, cap), `glow`, `eye`): `hips` -> `body`
-  (lean, twist) -> the `sac` (torso) mesh, which is scaled for squash and stretch and carries the
-  backpack's pod bands (`rack`), the chest `plate` and the `pauldron`; `head` on `body` at `TC.neckY` (moved with the
-  squash, not scaled) with the `specs`, `strap` and `lens` meshes, the `eyes` joint and the
-  `hat` (cap) joint (`TC.hatAt`); six tentacles on `hips` (`J.legs[i]`: `root` (YXZ: `y` round the
-  belly at `TC.legAt[i]`, `x` out from straight down), `segs` (four, `tent0-3`, each only curls),
-  `tip`; `curlLeg(Lg, yaw, angles)` poses one from each segment's angle out from straight down and
-  returns its drop; part counts never depend on detail); arms on `body` (two-bone IK, `solveTwoBone`;
-  the left elbow's pole points up so the arm crossing to the foregrip passes over the face); the
-  mortar `gun` on `body` (scaled by `TC.size`) with `drum` (barrels, lashings, `cogs`, `veins`,
-  `shroud`, `loads`), `fittings`, `spare`, the `pinion` joint and the hinged `breech` cap. While
-  loading, `standGun` rolls the standing mortar a quarter turn so its clean +x side faces the body. Everything reading the gun goes through `localToWorld` (`mouth(i)`, `bore`,
-  `gunToBody` for grips, `muzzleBody` for the loading hand). Triangles drawn
-  (high / medium / low): about 9.4k / 5.7k / 4.8k (the Hoardmane is 9.6k). Pods in the backpack are
-  a cheaper top-only version (`pod(m, true)`). Every mesh has a part (`{ zone, mult, id }`) so guest hits resolve on the
-  host. `squatTarget` (not `crouchTarget`, which `Enemy` already has as a number).
-- Animation (`drawPose`, all cosmetic): springs in `spr` (`TC.springs`: `jig` squash, `wob` side
-  wobble, `tip` fore-aft, `rec` recoil slide, `gun` bounce on the shoulder, `drum` the bundle's turn),
-  integrated in `settle` every frame in 1/120 s steps and kicked by footsteps, shots, hits (`kick`),
-  the breech thumping down, the hops on and off the barrels, pods going in, the heave and the stomp.
-  Pose weights in `mw`, each eased toward a target worked out from the replicated action
-  (`braceTarget`, `aimTarget`, `cradleTarget`, `climbTarget`, `panicTarget`, `squatTarget`,
-  `capTarget` (shut except in a hasty reload), `portTarget`, `elevTarget`): a rippling tentacle gait
-  in the direction it moves (alternate tentacles together, each a little behind its neighbour: a tip
-  pushes back along the floor, then lifts, curls and reaches forward; the lowest tip sets the hips'
-  height), tentacles splayed wide and flat when braced (the body sinks), an anticipation squat, then the whole body tilts back to
-  fire up off the shoulder (steeper for a close target) and rocks forward after the last shot;
-  loading is from the top: `standGun` stands the mortar on its breech in front of it (`TC.stand`, root
-  space, worked back into body space so it stays planted, blended by `cradle`), it hops up and clings
-  to the barrels (`climb`: hips to `TC.climb`, tentacles fanned forward and curled round the bundle,
-  left hand hanging on), then for each pod the right hand reaches over its shoulder into the backpack, up over the barrel being loaded (on top by then)
-  and stuffs it down the muzzle (`loadHand`, hauling itself up `TC.pull`), and it hops down and
-  heaves the mortar back onto its shoulder. A full reload of 3 is 2.26 s (`loadDown` 0.55, `loadShell`
-  0.42 each, `loadUp` 0.45).
-  The head takes most of the body's lean back
-  out (looks up the barrels while aiming, up at the muzzle while loading, nods with the squash);
-  the cap rocks a little on the `tip` and `wob` springs; the eyes blink, squint while aiming and on
-  each shot, go wide in a panic. Idle (`fidget`): glances, a hitch of the mortar, a huff of spores
-  from under the cap (`porePuff`, `TC.spores` in cap space). Posed every frame within 20 m, 30 Hz to 38 m, 15 Hz beyond, and
-  always while firing or panicking (`mustPose`), because shells leave from the posed barrel mouths.
-- Death: a flinch, the body deflates with a long spore sigh from under the cap, the head lolls and
-  sinks, it topples onto its back
-  with its tentacles curling up and writhing, and the mortar (re-parented to the root with `attach`) slides off its
-  shoulder and thuds down beside it (`TC.rest`, `TC.restRot`). Two pods roll out of the backpack, the
-  eyes close and fade, it sinks. No explosion. Dying enemies only get `updateDying`, so it runs the
-  springs itself.
+  through `Players.hurt` (a direct hit counts as the centre). One launch sound per shot, from
+  `muzzle`.
+- Model (`ThumpcapKit.makeGeo`, one geometry set per detail level, painted vertex colours,
+  `colors: true` batching, four draw calls: `matte` (Lambert with a little emissive so shadowed ivory
+  stays pale), `shell` (flat Phong: plates, hood, crest, flaps, housing, flap), `glow` (amber seams,
+  gill strips, chamber lights), `eye` (unlit: the eyes, and the bore's `throat` so the hole reads dark
+  in any light)). About 8.3k / 5.2k / 4.0k triangles (high / medium / low); detail only changes
+  segments and decorations, never the meshes, so part ids and sockets are the same at every level
+  and `setDetail` swaps geometry in place (`userData.tcKey`). Helpers in `makeGeo`: `two` (two-tone
+  faceting by normal), `leaf` (a curled pointed plate), `aim` (place a leaf facing a direction),
+  `spike`, `stick`, `segs` (stacked limb prisms).
+  - Body: `hips` (root space, `TC.hipY`) -> `body` (YXZ: lean, chest twist) with `torso` (part 0, a
+    lathed chest on a pinched waist, keel, ribs, belly ridges) and `plates` (three chest plates and
+    two rings of curling mane plates round the neck and back, shorter on the right under the
+    cannon); `pelvis` and `flaps` (their own joint, follow-through) on the hips; `sling` and three
+    pod joints (`J.pods`) on the left hip.
+  - Head: `head` joint on the body, scaled `TC.headS`: `head` (a wedge face, cheek and jaw flanges,
+    a dark gill-slit mouth and sockets, plum frills), `hood` (a jagged shelf brow with an angry V,
+    curling points), the `crest` joint (plum, raised or flattened by the `crest` spring), the `eyes`
+    joint (slanted amber slits; scaled in y to squint and blink).
+  - Arms: shoulders on the body, two-bone IK (`solveTwoBone`) to the grips; `hand` has three clawed
+    fingers and a thumb; `J.handPod` on the left hand's `hold` shows a pod while loading. Elbow
+    poles: `TC_POLE` (left: out, down and forward; right: out and back), and for the left one
+    blended per pose, `TC_POLE_FWD` while aiming (the forearm crosses in front of the neck) and
+    `TC_POLE_OUT` in a panic or while loading. Carrying, the left hand is on the foregrip `TC.fg`
+    and the right on the trigger grip `TC.rg`; aiming, the left moves to `TC.ag` (nearer the
+    shoulder, so the arm never crosses the face); loading, the left loads and the right holds the
+    foregrip.
+  - Legs, all in the root's space: `thigh` -> `knee` (shin) on two-bone IK from the hip socket to the
+    heel (knees forward and out, `TC_KNEE`), the `ankle` (tarsus with a heel spur) from the heel to
+    the ball of the foot, the `foot` (three knuckled talons and a spur) on the floor. `legIK(i, foot,
+    heel, yawF, pitch)` poses one; call it after `J.hips.updateMatrix()`.
+  - Cannon: `J.gun` on the body at `TC.gunAt` (YXZ; its pitch takes the spine's lean back out, so
+    `el` is the world angle): `barrel` (stalk with grain, cord-wrapped grips, root lashings, the
+    amber pressure bulb in a root cage), `bell` (three-lobed chanterelle bell, rolled lip, amber gills
+    with ridges), `throat` (the dark bore, mirrored faces, closed deep inside: never closed
+    cylinders across the bore), `housing` (breech, scale plates, shell bands as open lathed rings,
+    hooked plates), `gunGlow`, the `breech` joint with the `flap` (side breech, hinge `TC.hinge`,
+    port `TC.port`) and the chamber lights `load0-2`. One muzzle: `mouth(i)` and `bore()` are both
+    `(0, 0, TC.muzzle)` in gun space through `localToWorld`.
+- Animation (`drawPose`, all cosmetic, from the replicated action and local springs; `mw` holds the
+  blended weights). Springs `spr` (`TC.springs`): `jig` bounce, `wob` sway, `tip` fore-aft, `rec`
+  recoil slide, `gun` the cannon's bounce, `crest` (raised +), `flap` (the breech flap's angle, so it
+  flicks open and bounces shut).
+  - Gait: the phase runs with the distance covered (`TC.stride`), so a foot on the floor moves back
+    at the body's speed and stays planted; a lifted swing, a bob, a sway onto each foot, the cannon
+    bouncing on the shoulder (`footfall`). It leans into a brisk advance, crouches and lowers the
+    cannon toward the player when retreating, and shuffles its feet round when turning on the spot.
+    The head stays steady while the body bobs.
+  - Idle (`fidget`): blinks, quick bird-like darts of the head while engaged (`saccT`), weight shifting
+    from foot to foot, glances, a hitch of the cannon, an impatient foot tap, a crest twitch. The head
+    turns toward where the body is about to face, so it leads every turn.
+  - Plant: the front foot swings out with a lift and stamps (dust) into the firing triangle
+    (`TC.braceL` / `braceR`); unplant hefts it back.
+  - Fire: a dip before each shot, the cheek tucked to the breech, the crest flattened and the eyes
+    squinting; the cannon rises to the real launch angle (`elevTarget` -> `ThumpcapKit.launchAngle`,
+    the same arc as the brain's `ballistic`, without allocating). Each shot (`muzzle`): one flash and
+    plume, recoil into the shoulder, bent knees, the crest flung; the heavy and point-blank shots also
+    stagger it back a step. After the salvo it gloats (`gloatT`: head toss, crest up, cannon pumped).
+  - Reload (`load`), the punish window, from the action's clock (`loadTarget`, `heftTarget`,
+    `loadStep`, `loadHand`): a heft off the shoulder, then the cannon swings down faster and faster
+    and comes to rest across the front with its bell on the floor ahead and to the right
+    (`TC.loadAt`, `loadYaw`; the pitch is worked out so the bell rests on the floor), which brings
+    the breech to the left hip with its port facing forward. Between carrying and loading the breech
+    follows its own cubic curve (`TC.arcA` / `arcB`: forward off the right shoulder, across in front
+    of the chest) and the cannon hangs from it, so it never sweeps through the body. The flap is
+    flicked open, and for each pod the left hand (the sling is on its hip) curves down the outside
+    of the hip to the sling, grabs (the pod shows in the hand from 0.22 of the step and its sling pod
+    regrows after), comes up in front of the port and slams it in (home at `TC_DROP` 0.72, when the
+    host counts the round), the body leaning to reach and jolting on the slam; the right hand holds
+    the foregrip. The back of the left hand slaps the flap shut and rides the housing back up as the
+    cannon is heaved past the carry angle and settles. The loading hand follows its path exactly (no
+    lag), so every grab and slam lands on its beat. Timings are `loadDown`, `loadShell`, `loadUp`
+    (2.26 s for three). The poses were checked frame by frame for arms or cannon inside the torso,
+    pelvis or head (carry, walk, aim, reload, hasty reload and the levelled panic shot): keep it so
+    when changing grips, poles, `loadAt` or the arc.
+  - Panic: startled (crest up, eyes wide, a hop back), then the swing and the levelled shot.
+  - Hits (`kick`): a flinch away from the blow, the head jerked aside, the crest flattened, a blink.
+    Shell plates throw dark chips, the cannon pale fibres, pods amber spores, flesh pale spores.
+  - Posed every frame within 20 m, 30 Hz to 38 m, 15 Hz beyond, and always while firing or panicking
+    (`mustPose`), because shells leave from the posed muzzle.
+- Death: a sharp recoil, the knees buckle, it folds over sideways (toward the cannon's side most of
+  the time) and the cannon (re-parented to the root with `attach`) tips off its shoulder and drags it
+  down, landing beside it (`TC.rest`, `TC.restRot`) with a thud; a spore exhale from the mouth, one
+  pod shaken out of the sling, the eyes close and fade, it sinks. No explosion. Dying enemies only get
+  `updateDying`, so it runs the springs itself.
 - Co-op: the host runs the brain and shells. Actions (`plant`, `unplant`, `load`, `fire` with its
-  pattern and aim points, `panic`) are `a` events; `loaded` is in `packState`, braced is snapshot
-  flag bit 64; shells are `f` / `x`, markers `z`, death `d`, hits `h` and `k`. Puppets work out the
-  loading steps, the pods shown in the muzzles (`barrelMask`) and the barrel on top (`topBarrel`) from
-  the action, so guests see each pod go in and the bundle turn.
-- Dev view: `debugText` shows intent, braced or on the move, target and distance, thought, HP, pods,
+  pattern and aim points, `panic`) are `a` events; `loaded` is in `packState`, braced is snapshot flag
+  bit 64; shells are `f` / `x`, markers `z`, death `d`, hits `h` and `k`. Puppets work out the chamber
+  lights (`chambers`), the pod in hand, the sling, the flap (`settle`) and every pose from the action,
+  so a guest that joins mid-reload sees it right and never runs a reload of its own.
+- Dev view: `debugText` shows intent, braced or on the move, target and distance, thought, HP, rounds,
   pattern and pattern history, aim note, the planned impact points, sight, shared-vision note and
   panic cooldown. `devDraw` puts a marker on each planned impact point. `DevView` calls any enemy's
   `devDraw(d, DevView, now)` each frame; meshes it adds go in `d.extra`, which `DevView.drop` removes.
@@ -766,8 +796,9 @@ commented); senses in `THUMPCAP_DEF.brain`. To rename it, change the file, the `
     15 for the Hoardmane (events `n`, `f`, `x`, `z`, the `slow` message, new intents); it is 16
     for ping measurement (`ping` / `pong` fields for the party screen); it was 17 for loading
     screens (state bit 1024); it is 18 since the lobby ready-up (`ready` in the roster, the `ready`
-    message, `closed` why `kicked`, the roster colour `c`); it is 19 since the Thumpcap (new intents,
-    shell kinds and actions).
+    message, `closed` why `kicked`, the roster colour `c`); it was 19 for the Thumpcap (new intents,
+    shell kinds and actions); it is 20 since the Spitecap replaced its model (new part ids, so guest
+    hits from an older build would land on the wrong parts).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and
@@ -947,7 +978,7 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   first pointer or key gesture and never before; with no Web Audio everything is a no-op. Music
   volume is saved but nothing uses it yet. Tunables in `CONFIG.sfx`.
 - Gameplay sounds: `Sfx.at(name, pos)` plays one of `Sfx.world` (`mortar`, `mortarHeavy`, `boom`,
-  `boomHeavy`, all from the Thumpcap) at a point in the room on a second bus, `Sfx.fx` (master x
+  `boomHeavy`, all from the Spitecap) at a point in the room on a second bus, `Sfx.fx` (master x
   effects volume, `volSfx`), into the same warm filter and reverb. It is quieter, duller and panned
   with distance from the camera (`CONFIG.sfx.world`: full within `near`, silent at `far`, low-pass
   `bright` to `dull`). `tone` and `noise` connect to `Sfx.dest` (a per-sound gain, filter and panner)
