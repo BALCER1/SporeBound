@@ -44,7 +44,9 @@ const HKPile = {
     },
 
     // One merged mesh of painted pieces: [geometry, colour] pairs, flat-shaded vertex colours.
-    junk(list, mat) {
+    // `hide(P, k, ny)`, if given, drops triangles that can never be seen: it gets the position array,
+    // the index of the triangle's first float and the face normal's y (see `hidden`).
+    junk(list, mat, hide) {
         let count = 0;
         const parts = [];
         for (const [g0, hex] of list) {
@@ -59,22 +61,71 @@ const HKPile = {
         const c = new THREE.Color();
         let o = 0;
         for (const [g, hex] of parts) {
-            pos.set(g.attributes.position.array, o * 3);
-            nor.set(g.attributes.normal.array, o * 3);
+            const P = g.attributes.position.array;
+            const N = g.attributes.normal.array;
             c.set(hex);
-            const n = g.attributes.position.count;
-            for (let i = 0; i < n; i++) {
-                col[(o + i) * 3] = c.r;
-                col[(o + i) * 3 + 1] = c.g;
-                col[(o + i) * 3 + 2] = c.b;
+            for (let k = 0; k + 8 < P.length; k += 9) {
+                if (hide && hide(P, k, N[k + 1])) {
+                    continue;
+                }
+                pos.set(P.subarray(k, k + 9), o * 3);
+                nor.set(N.subarray(k, k + 9), o * 3);
+                for (let i = 0; i < 3; i++) {
+                    col[(o + i) * 3] = c.r;
+                    col[(o + i) * 3 + 1] = c.g;
+                    col[(o + i) * 3 + 2] = c.b;
+                }
+                o += 3;
             }
-            o += n;
         }
         const out = new THREE.BufferGeometry();
-        out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-        out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        out.setAttribute('position', new THREE.BufferAttribute(o < count ? pos.slice(0, o * 3) : pos, 3));
+        out.setAttribute('normal', new THREE.BufferAttribute(o < count ? nor.slice(0, o * 3) : nor, 3));
+        out.setAttribute('color', new THREE.BufferAttribute(o < count ? col.slice(0, o * 3) : col, 3));
         return new THREE.Mesh(out, mat);
+    },
+
+    // Never seen from anywhere a camera can be (the lowest is a downed player's, 0.45 m up): every
+    // corner under the floor (y = 0), or facing down and lying at floor level.
+    hidden(P, k, ny) {
+        const y0 = P[k + 1];
+        const y1 = P[k + 4];
+        const y2 = P[k + 7];
+        if (y0 < -0.01 && y1 < -0.01 && y2 < -0.01) {
+            return true;
+        }
+        return ny < -0.7 && y0 < 0.03 && y1 < 0.03 && y2 < 0.03;
+    },
+
+    // `junk` split into a grid of `size` m cells (and above / below `split` m), one mesh per cell, so
+    // the parts of the room behind the camera are skipped (one room-sized mesh is always drawn).
+    // Pieces longer than half a cell (walls, tiers, trusses, pipes) go in one mesh of their own: in
+    // a cell they would stretch its bounds over the room and it would never be skipped.
+    // Returns a group (it can stand in for a mesh: visible, position, rotation).
+    chunks(list, mat, size, split, hide) {
+        const cells = new Map();
+        const box = new THREE.Box3();
+        const mid = new THREE.Vector3();
+        const dim = new THREE.Vector3();
+        for (const e of list) {
+            e[0].computeBoundingBox();
+            box.copy(e[0].boundingBox).getCenter(mid);
+            box.getSize(dim);
+            const key = Math.max(dim.x, dim.y, dim.z) > size / 2 ? 'big' :
+                Math.floor(mid.x / size) + ',' + Math.floor(mid.z / size) + ',' + (mid.y > split ? 1 : 0);
+            if (!cells.has(key)) {
+                cells.set(key, []);
+            }
+            cells.get(key).push(e);
+        }
+        const g = new THREE.Group();
+        for (const part of cells.values()) {
+            const m = this.junk(part, mat, hide);
+            if (m.geometry.attributes.position.count) {
+                g.add(m);
+            }
+        }
+        return g;
     },
 
     // A soft round puff for the fog wall (cached: room disposal frees materials, not textures).
@@ -97,6 +148,18 @@ const HKPile = {
 
     // ---- trash
 
+    // Room detail by graphics level (Settings > Video > Graphics quality, through `DETAIL.enemies`):
+    // `q()` scales decoration counts, `sg(n)` curve segments. Gameplay (colliders, heights) never
+    // depends on them. Budgets are in CLAUDE.md ("Event rooms and the Hoard King").
+    q() {
+        return DETAIL.enemies === 'high' ? 1 : DETAIL.enemies === 'medium' ? 0.7 : 0.45;
+    },
+
+    sg(n) {
+        const k = DETAIL.enemies === 'high' ? 1 : DETAIL.enemies === 'medium' ? 0.8 : 0.6;
+        return Math.max(4, Math.round(n * k));
+    },
+
     pickKind(r) {
         let sum = 0;
         for (const k of this.KINDS) {
@@ -116,7 +179,7 @@ const HKPile = {
         const out = [];
         const pick = a => a[Math.floor(r() * a.length)];
         const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-        const Cy = (rt, rb, h, n) => new THREE.CylinderGeometry(rt, rb, h, n);
+        const Cy = (rt, rb, h, n) => new THREE.CylinderGeometry(rt, rb, h, this.sg(n));
         switch (kind) {
             case 'bag': {
                 const c = pick([0x1f2224, 0x2b2e30, 0x2f4a6e, 0x3d5a2e, 0x55524a, 0x6e6a5c, 0x1f2224]);
@@ -125,7 +188,7 @@ const HKPile = {
                 break;
             }
             case 'tire':
-                out.push([new THREE.TorusGeometry(0.42, 0.17, 5, 10).rotateX(Math.PI / 2).translate(0, 0.17, 0), 0x1c1c1c]);
+                out.push([new THREE.TorusGeometry(0.42, 0.17, 5, this.sg(10)).rotateX(Math.PI / 2).translate(0, 0.17, 0), 0x1c1c1c]);
                 out.push([Cy(0.26, 0.26, 0.2, 8).translate(0, 0.17, 0), 0x6b6f72]);
                 break;
             case 'crate': {
@@ -163,7 +226,7 @@ const HKPile = {
                 out.push([B(0.5, 0.02, 0.4).translate(0.4, 0.23, -0.1), 0x5a4a30]);
                 break;
             case 'cone':
-                out.push([new THREE.ConeGeometry(0.24, 0.72, 8).translate(0, 0.36, 0), 0xf06a1a]);
+                out.push([new THREE.ConeGeometry(0.24, 0.72, this.sg(8)).translate(0, 0.36, 0), 0xf06a1a]);
                 out.push([Cy(0.16, 0.19, 0.1, 8).translate(0, 0.3, 0), 0xf0f0e8]);
                 out.push([B(0.5, 0.05, 0.5).translate(0, 0.025, 0), 0xf06a1a]);
                 break;
@@ -196,13 +259,13 @@ const HKPile = {
                 out.push([B(1.38, 0.42, 1.2).rotateX(0.12).rotateZ(0.08).translate(0.05, 1.17, -0.2), 0x26303a]);
                 out.push([B(1.6, 0.18, 0.3).translate(0, 0.35, 1.6), 0x8e959b]);
                 for (const [x, z] of [[-0.75, 1.0], [0.75, 1.0], [-0.75, -1.0], [0.75, -1.0]]) {
-                    out.push([new THREE.TorusGeometry(0.32, 0.13, 4, 9).rotateY(Math.PI / 2).translate(x, 0.15, z), 0x1c1c1c]);
+                    out.push([new THREE.TorusGeometry(0.32, 0.13, 4, this.sg(9)).rotateY(Math.PI / 2).translate(x, 0.15, z), 0x1c1c1c]);
                 }
                 break;
             }
             case 'wheel':
                 out.push([Cy(0.32, 0.32, 0.12, 10).rotateX(Math.PI / 2).translate(0, 0.32, 0), 0x5a5e62]);
-                out.push([new THREE.TorusGeometry(0.34, 0.07, 4, 10).translate(0, 0.32, 0), 0x1c1c1c]);
+                out.push([new THREE.TorusGeometry(0.34, 0.07, 4, this.sg(10)).translate(0, 0.32, 0), 0x1c1c1c]);
                 break;
         }
         return out;
@@ -369,7 +432,7 @@ const HKPile = {
         geo.boundingSphere.radius += 6;  // it sinks later, never grows
         // Junk: stage 0 over the whole heap, later stages only where the surface dropped.
         const groups = new Map();
-        const detail = DETAIL.enemies === 'high' ? 1 : DETAIL.enemies === 'medium' ? 0.7 : 0.45;
+        const detail = this.q();
         const add = (s, x, z, size) => {
             const y = this.hAt(H, s, x, z);
             let mask = 0;
@@ -403,7 +466,14 @@ const HKPile = {
             }
         }
         for (const [mask, G] of groups) {
-            const m = this.junk(G.list, o.mat);
+            // Hidden: under the floor, or buried under the surface of the lowest stage this group is
+            // shown in (the surface only sinks, so it is buried in every stage it is shown in).
+            const last = 31 - Math.clz32(mask);
+            const hide = (P, k, ny) => this.hidden(P, k, ny) ||
+                (P[k + 1] < this.hAt(H, last, P[k], P[k + 2]) - 0.25 &&
+                 P[k + 4] < this.hAt(H, last, P[k + 3], P[k + 5]) - 0.25 &&
+                 P[k + 7] < this.hAt(H, last, P[k + 6], P[k + 8]) - 0.25);
+            const m = this.chunks(G.list, o.mat, 16, 99, hide);
             m.visible = !!(mask & 1);
             b.group.add(m);
             H.groups.push({ mask, mesh: m, pts: G.pts, drop: 0, show: m.visible });
@@ -590,7 +660,9 @@ const HKPile = {
                 back.push([g.applyMatrix4(m), hex]);
             }
         }
-        const bm = this.junk(back, mat);
+        const bm = this.junk(back, mat, (P, k, ny) => this.hidden(P, k, ny) ||
+            (P[k + 1] < this.hAt(pile, 0, P[k], P[k + 2]) - 0.25 && P[k + 4] < this.hAt(pile, 0, P[k + 3], P[k + 5]) - 0.25 &&
+             P[k + 7] < this.hAt(pile, 0, P[k + 6], P[k + 8]) - 0.25));
         b.group.add(bm);
         pile.groups.push({ mask: 1, mesh: bm, pts: [new THREE.Vector3(0, ty + 2, cz - 3)], drop: 0, show: true });
         pile.cols[0].push(b.solid(0, ty, cz - 3.1, 7.2, 4.2, 1.8));
@@ -707,6 +779,7 @@ const HKPile = {
         const hk = b.hk;
         const RC = CONFIG.hoardKing.room;
         const r = this.prng(hk.seed ^ 0x4a11);
+        const Q = this.q();
         const D = [];
         const lamps = [];
         const rags = [];
@@ -835,8 +908,9 @@ const HKPile = {
             for (const s of [-1, 1]) {
                 D.push([B(ax ? 0.2 : 0.25, ph, ax ? 0.25 : 0.2).translate(cx + (ax ? 0 : s * pw / 2) - sx * 0.08, ph / 2, czz + (ax ? s * pw / 2 : 0) - sz * 0.08), pick(rust)]);
             }
-            for (let k2 = 0; k2 < 7; k2++) {
-                const o = -pw / 2 + (k2 + 0.5) * pw / 7;
+            const bars = Q < 0.6 ? 4 : Q < 1 ? 5 : 7;
+            for (let k2 = 0; k2 < bars; k2++) {
+                const o = -pw / 2 + (k2 + 0.5) * pw / bars;
                 const bent = k2 === 3 && r() < 0.4 ? 0.25 : 0;
                 D.push([B(0.06, ph - 0.1, 0.06).rotateX(ax ? 0 : bent).rotateZ(ax ? bent : 0).translate(cx + (ax ? 0 : o) - sx * 0.14, ph / 2, czz + (ax ? o : 0) - sz * 0.14), steel]);
             }
@@ -865,8 +939,8 @@ const HKPile = {
             }
             D.push(this.rod([p[0], hp + 1.35, p[1]], [q[0], hp + 1.35, q[1]], 0.07, rust[0]));
             D.push(this.rod([p[0], hp + 0.85, p[1]], [q[0], hp + 0.85, q[1]], 0.05, rust[2]));
-            for (let k = 0; k < len / 1.4; k++) {
-                const t = (k + 0.5) / (len / 1.4);
+            for (let k = 0; k < len * Q / 1.4; k++) {
+                const t = (k + 0.5) / (len * Q / 1.4);
                 const x = p[0] + (q[0] - p[0]) * t;
                 const z = p[1] + (q[1] - p[1]) * t;
                 D.push([new THREE.TorusGeometry(0.22, 0.015, 3, 5).rotateY(Math.atan2(q[0] - p[0], q[1] - p[1])).translate(x, hp + 1.62, z), 0x55524c]);
@@ -900,7 +974,7 @@ const HKPile = {
             const t = 0.05 + r() * 0.9;
             f(p[0] + (q[0] - p[0]) * t, hp + 0.25 + k * rise, p[1] + (q[1] - p[1]) * t);
         };
-        const nStand = DETAIL.enemies === 'high' ? 120 : DETAIL.enemies === 'medium' ? 85 : 50;
+        const nStand = DETAIL.enemies === 'high' ? 120 : DETAIL.enemies === 'medium' ? 75 : 40;
         for (let n = 0; n < nStand; n++) {
             onStand(1 + Math.floor(r() * (N - 1)), (x, y, z) => {
                 if (r() < 0.35) {
@@ -965,7 +1039,7 @@ const HKPile = {
                 const p5 = P(x0 + len * k / 3, gy + 0.55, 1.95);
                 D.push([B(0.08, 0.9, 0.08).translate(p5[0], p5[1], p5[2]), steel]);
             }
-            if (r() < 0.6) {
+            if (r() < 0.6 * Q) {
                 const p6 = P(m + (r() - 0.5) * len * 0.5, gy + 0.15, 1.0);
                 this.put(D, r, pick(['drum', 'crate', 'fridge', 'bag', 'tire']), p6[0], p6[1], p6[2], 0.9, 0.2);
             }
@@ -1077,12 +1151,13 @@ const HKPile = {
         const onTruss = () => [(r() * 2 - 1) * (RW - 6), tY, trusses[Math.floor(r() * trusses.length)]];
         // A short run of chain links (static) from (x, y0, z) down `len` m.
         const links = (x, y0, z, len, s) => {
-            const n = Math.floor(len / (0.3 * s));
+            const ls = Q < 1 ? 1.5 : 1;   // longer links (fewer) below High
+            const n = Math.floor(len / (0.3 * s * ls));
             for (let l = 0; l < n; l++) {
-                const y = y0 - (l + 0.5) * 0.3 * s;
-                D.push([(l % 2 ? B(0.04 * s, 0.34 * s, 0.13 * s) : B(0.13 * s, 0.34 * s, 0.04 * s)).translate(x, y, z), steel]);
+                const y = y0 - (l + 0.5) * 0.3 * s * ls;
+                D.push([(l % 2 ? B(0.04 * s, 0.34 * s * ls, 0.13 * s) : B(0.13 * s, 0.34 * s * ls, 0.04 * s)).translate(x, y, z), steel]);
             }
-            return y0 - n * 0.3 * s;
+            return y0 - n * 0.3 * s * ls;
         };
         // Sagging cables between trusses.
         for (let i = 0; i < 12; i++) {
@@ -1093,7 +1168,7 @@ const HKPile = {
                 b2[0] = a[0] + (r() < 0.5 ? -12 : 12);
             }
             const sag = 1.2 + r() * 2.5;
-            const seg = 8;
+            const seg = Q < 1 ? 6 : 8;
             let p = a;
             for (let s = 1; s <= seg; s++) {
                 const t = s / seg;
@@ -1204,7 +1279,7 @@ const HKPile = {
             }
             return true;
         };
-        for (let i = 0; i < 110; i++) {
+        for (let i = 0; i < Math.round(110 * Q); i++) {
             const x = (r() * 2 - 1) * (W - 1.5);
             const z = (r() * 2 - 1) * (L - 1.5);
             if (clearOf(x, z, 0.5)) {
@@ -1238,7 +1313,7 @@ const HKPile = {
             }
         }
         this.hangChains(b, H, mat, D);
-        b.group.add(this.junk(D, mat));
+        b.group.add(this.chunks(D, mat, 32, 12, this.hidden));
         hk.lampMat = new THREE.MeshBasicMaterial({ color: this.MOODS[0].lamp });
         b.group.add(new THREE.Mesh(mergeGeos(lamps), hk.lampMat));
         const ragMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -1273,22 +1348,27 @@ const HKPile = {
     // moss and orange shelf fungus, junk wired on (a road sign, a hubcap, a strapped plank, a drum),
     // and rebar at the break line. Shared by every standing pillar, the club and the rolling one.
     shaft() {
-        if (this.shaftGeo) {
-            return this.shaftGeo;
+        this.shaftGeos = this.shaftGeos || {};
+        if (this.shaftGeos[DETAIL.enemies]) {
+            return this.shaftGeos[DETAIL.enemies];
         }
+        const low = this.q() < 0.6;
         const PL = CONFIG.hoardKing.pillars;
         const len = PL.height - PL.stump;
         const R = PL.radius;
         const L = [];
         const rnd = (a, b) => a + Math.random() * (b - a);
         const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-        const Cy = (rt, rb, h, n, open, t0, tl) => new THREE.CylinderGeometry(rt, rb, h, n, 1, !!open, t0 || 0, tl || Math.PI * 2);
+        const Cy = (rt, rb, h, n, open, t0, tl) => new THREE.CylinderGeometry(rt, rb, h, this.sg(n), 1, !!open, t0 || 0, tl || Math.PI * 2);
         const drums = 6;
         const dh = (len - 1.0) / drums;
+        // Every piece is closed (caps on): the faces are one-sided, so an open end shows straight
+        // through the far wall and the pillar looks hollow.
         for (let i = 0; i < drums; i++) {
             const rr = R * rnd(0.94, 1.0);
-            L.push([Cy(rr, rr * rnd(1.0, 1.03), dh - 0.08, 10, i < drums - 1).rotateY(rnd(0, 0.6)).translate(rnd(-0.03, 0.03), dh * (i + 0.5), rnd(-0.03, 0.03)), [0x7d7466, 0x857b6b, 0x736a5c][i % 3]]);
-            L.push([Cy(rr * 0.9, rr * 0.9, 0.12, 10, true).translate(0, dh * (i + 1) - 0.03, 0), 0x3d372f]);
+            L.push([Cy(rr, rr * rnd(1.0, 1.03), dh - 0.08, 10).rotateY(rnd(0, 0.6)).translate(rnd(-0.03, 0.03), dh * (i + 0.5), rnd(-0.03, 0.03)), [0x7d7466, 0x857b6b, 0x736a5c][i % 3]]);
+            // The mortar joint fills the gap to the next drum (and sits under the first one).
+            L.push([Cy(rr * 0.9, rr * 0.9, 0.2, 10).translate(0, dh * i, 0), 0x3d372f]);
             // A chipped chunk out of the drum's edge.
             const a = rnd(0, 6.28);
             L.push([B(rnd(0.4, 0.7), rnd(0.25, 0.5), 0.2).rotateY(a).translate(Math.sin(a) * rr * 0.97, dh * (i + 1) - 0.25, Math.cos(a) * rr * 0.97), 0x4e473d]);
@@ -1304,14 +1384,14 @@ const HKPile = {
         }
         // Rusted iron bands with rivets.
         for (const y of [len * 0.2, len * 0.5, len * 0.78]) {
-            L.push([Cy(R * 1.06, R * 1.06, 0.32, 10, true).translate(0, y, 0), y > len * 0.6 ? 0x5a3820 : 0x6b3f24]);
-            for (let c = 0; c < 4; c++) {
+            L.push([Cy(R * 1.06, R * 1.06, 0.32, 10).translate(0, y, 0), y > len * 0.6 ? 0x5a3820 : 0x6b3f24]);
+            for (let c = 0; c < (low ? 0 : 4); c++) {
                 const a = c * Math.PI / 2 + Math.PI / 4;
                 L.push([B(0.1, 0.1, 0.1).translate(Math.sin(a) * R * 1.08, y, Math.cos(a) * R * 1.08), 0x3d2a1c]);
             }
         }
         // Cracks.
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < (low ? 4 : 8); i++) {
             const a = rnd(0, 6.28);
             L.push([B(0.08, rnd(0.6, 2.2), 0.08).rotateZ(rnd(-0.4, 0.4)).translate(Math.sin(a) * R * 0.97, rnd(0.6, len - 1.6), Math.cos(a) * R * 0.97), 0x2a251f]);
         }
@@ -1320,7 +1400,7 @@ const HKPile = {
             const a = rnd(0, 6.28);
             const y = rnd(0.6, len - 1.8);
             const s = rnd(0.45, 0.8);
-            L.push([Cy(s, s * 1.1, 0.14, 7, true, 0, Math.PI).rotateY(a - Math.PI / 2).translate(Math.sin(a) * R * 0.9, y, Math.cos(a) * R * 0.9), i % 2 ? 0xc8742a : 0xb5622a]);
+            L.push([Cy(s, s * 1.1, 0.14, 7, false, 0, Math.PI).rotateY(a - Math.PI / 2).translate(Math.sin(a) * R * 0.9, y, Math.cos(a) * R * 0.9), i % 2 ? 0xc8742a : 0xb5622a]);
             L.push([B(0.6, rnd(0.5, 1.3), 0.12).rotateY(a).translate(Math.sin(a + 0.5) * R * 0.98, y - 0.6, Math.cos(a + 0.5) * R * 0.98), 0x4e5a2e]);
         }
         // Junk wired on: wire wraps, a road sign, a hubcap, a plank, a small drum.
@@ -1342,14 +1422,23 @@ const HKPile = {
         const a3 = a2 + rnd(1.2, 2.0);
         wrap(len * 0.88);
         L.push([Cy(0.3, 0.3, 0.8, 8).translate(Math.sin(a3) * (R + 0.3), len * 0.88, Math.cos(a3) * (R + 0.3)), 0x2f5f8a]);
+        // The break line (the club's butt end, the stump side): a rough, darker broken face with
+        // chunks standing proud of it, then rebar.
+        L.push([Cy(R * 0.97, R * 0.82, 0.22, 10).rotateY(0.3).translate(0, -0.1, 0), 0x5a5246]);
+        for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * 6.28 + rnd(0, 0.6);
+            const d = rnd(0.15, R * 0.6);
+            L.push([B(rnd(0.35, 0.6), rnd(0.15, 0.3), rnd(0.35, 0.6)).rotateY(rnd(0, 3)).rotateX(rnd(-0.3, 0.3)).translate(Math.sin(a) * d, -0.22, Math.cos(a) * d), i % 2 ? 0x4e473d : 0x666052]);
+        }
         // Rebar at the break line.
         for (let i = 0; i < 7; i++) {
             const a = (i / 7) * 6.28 + rnd(0, 0.5);
             L.push([Cy(0.045, 0.045, rnd(0.35, 0.9), 4).rotateZ(rnd(-0.35, 0.35)).translate(Math.sin(a) * R * 0.6, -0.15, Math.cos(a) * R * 0.6), 0x5a3820]);
         }
-        this.shaftGeo = this.junk(L, null).geometry;
-        this.shaftGeo.computeBoundingSphere();
-        return this.shaftGeo;
+        const geo = this.junk(L, null).geometry;
+        geo.computeBoundingSphere();
+        this.shaftGeos[DETAIL.enemies] = geo;
+        return geo;
     },
 
     // ---- the chains (phase 2 set piece)
@@ -1402,10 +1491,11 @@ const HKPile = {
             const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
             // Chain: from the hook up past the pivot by the rise (that slack is above the roof).
             const yh = yB + bh + hookL;
-            const n = Math.ceil((rise + 0.8 - yh) / 0.44);
+            const ls = this.q() < 0.6 ? 1.5 : 1;   // longer links (fewer) at Low
+            const n = Math.ceil((rise + 0.8 - yh) / (0.44 * ls));
             for (let l = 0; l < n; l++) {
-                const y = yh + (l + 0.5) * 0.44;
-                L.push([(l % 2 ? B(0.08, 0.56, 0.24) : B(0.24, 0.56, 0.08)).translate(0, y, 0), steel]);
+                const y = yh + (l + 0.5) * 0.44 * ls;
+                L.push([(l % 2 ? B(0.08, 0.56 * ls, 0.24) : B(0.24, 0.56 * ls, 0.08)).translate(0, y, 0), steel]);
             }
             // The hook and its shackle.
             L.push([B(0.16, 0.5, 0.16).translate(0, yh - 0.2, 0), 0x4a4640]);
@@ -1414,7 +1504,7 @@ const HKPile = {
             const yc = yB + bh / 2;
             L.push([new THREE.DodecahedronGeometry(1.2, 0).scale(1.05, 1.1, 1).translate(0, yc, 0), [0x3d4a3a, 0x4a3f2e, 0x2f3a44][Math.floor(r() * 3)]]);
             const kinds = ['tire', 'drum', 'crate', 'bag', 'chair', 'sign', 'panel', 'wheel', 'box', 'fridge'];
-            for (let k = 0; k < 7; k++) {
+            for (let k = 0; k < (this.q() < 1 ? 4 : 7); k++) {
                 const a = r() * Math.PI * 2;
                 const e = (r() - 0.4) * 1.6;
                 const s = 0.7 + r() * 0.4;
@@ -2297,6 +2387,13 @@ Events.register('hoardKing', {
         HKPile.fog(b, -L);
         b.background = HKPile.MOODS[0].fog;
         b.fog = new THREE.Fog(HKPile.MOODS[0].fog, HKPile.MOODS[0].near, HKPile.MOODS[0].far);
+        // Loading compiles these behind the loading screen and keeps them (see `Loading.warmEffects`):
+        // the floor marks (one material each, freed as each fades), the landing spot and the red X.
+        b.warm = g => {
+            g.add(new THREE.Mesh(HKPile.disc(), HKPile.markMat(0)));
+            g.add(HKPile.spotMesh(1));
+            g.add(HKPile.xMesh());
+        };
         const hk = b.hk;
         b.enemies = [
             { type: 'hk-support', at: hk.supports },

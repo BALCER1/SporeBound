@@ -819,22 +819,33 @@ class HoardKing extends Hoardmane {
         }
     }
 
+    // Loading (`Loading.warmEffects`): builds the shockwave wall now, hidden, so its shader compiles
+    // behind the loading screen instead of on the first pound.
+    warm() {
+        this.makeWave();
+    }
+
+    makeWave() {
+        const room = Enemies.room && Enemies.room.group;
+        if (this.waveM || !room) {
+            return;
+        }
+        this.waveM = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 72, 1, true), new THREE.MeshBasicMaterial({
+            color: HK.glow, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+        }));
+        this.waveM.raycast = () => {};
+        this.waveM.renderOrder = 3;
+        this.waveM.visible = false;
+        room.add(this.waveM);
+    }
+
     // The shockwave (pound and wave): a glowing wall of force rolling out along the floor, exactly
     // where the host's damage band is (`quakeStep`), low enough to jump over.
     waveFx(dt) {
         const a = this.action;
         const on = !!a && a.name === 'quake' && !!a.at;
-        if (on && !this.waveM) {
-            const room = Enemies.room && Enemies.room.group;
-            if (!room) {
-                return;
-            }
-            this.waveM = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 72, 1, true), new THREE.MeshBasicMaterial({
-                color: HK.glow, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
-            }));
-            this.waveM.raycast = () => {};
-            this.waveM.renderOrder = 3;
-            room.add(this.waveM);
+        if (on) {
+            this.makeWave();
         }
         if (!this.waveM) {
             return;

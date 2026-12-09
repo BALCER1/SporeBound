@@ -51,6 +51,86 @@ const Loading = {
         return !!card.img && card.img.complete && card.img.naturalWidth > 0;
     },
 
+    // Shaders for things that first appear mid-run: the held gun batched (it batches on its first
+    // update), gun particles, ground effects, every enemy shot and area effect, the room's own
+    // markers (`room.warm(group)`) and pieces enemies build when first needed (`enemy.warm(group)`).
+    // A hidden sample of each is added for the compile, then removed. Their materials are never
+    // disposed, so three.js keeps the shaders for the session (it frees a shader once no live
+    // material uses it, and effects dispose theirs when they end, so the next one would compile it
+    // again: a stutter in the middle of a fight). Returns the function that removes the samples.
+    warmEffects() {
+        const added = [];
+        const add = (parent, o) => {
+            if (o && parent) {
+                parent.add(o);
+                added.push(o);
+            }
+        };
+        const gun = Arsenal.current;
+        if (gun) {
+            gun.syncBatch();
+            if (gun.fx && gun.fx.bucket) {
+                gun.fx.bucket(false, 'dot', true);
+            }
+        }
+        GroundFX.init();
+        for (const def of Object.values(EnemyShots.kinds)) {
+            if (def.mesh) {
+                add(EnemyShots.group, def.mesh());
+            }
+        }
+        for (const def of Object.values(Hazards.kinds)) {
+            const z = Hazards.make(def, -1, 0, -500, 0, def.radius || 1, def.dur || 1);
+            Hazards.list.splice(Hazards.list.indexOf(z), 1);
+            added.push(z.obj);
+        }
+        const g = new THREE.Group();
+        g.visible = false;
+        add(scene, g);
+        if (Game.room && Game.room.warm) {
+            Game.room.warm(g);
+        }
+        for (const e of Enemies.list) {
+            if (e.warm) {
+                e.warm(g);
+            }
+        }
+        // Caplings join fights late (pulled from a Hoardmane's pile, spilled by the Hoard King's
+        // pods): their batched (skinned) materials.
+        const batches = [];
+        if (typeof CaplingKit !== 'undefined' && Batch.supported()) {
+            CaplingKit.build();
+            const M = CaplingKit.mat;
+            batches.push(this.warmBatch(g, [M.matte, M.shell, M.glow[0]]));
+        }
+        return () => {
+            for (const b of batches) {
+                b.dispose();
+            }
+            for (const o of added) {
+                if (o.parent) {
+                    o.parent.remove(o);
+                }
+            }
+        };
+    },
+
+    // A stand-in model of one small painted box per material, batched like a real one (`colors`:
+    // vertex-coloured), so the batch's skinned shaders compile. Returns the batch to dispose.
+    warmBatch(parent, mats) {
+        const root = new THREE.Group();
+        for (const m of mats) {
+            const geo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+            const n = geo.attributes.position.count;
+            geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+            root.add(new THREE.Mesh(geo, m));
+        }
+        parent.add(root);
+        const b = new MeshBatch(root, { colors: true });
+        b.sync();
+        return b;
+    },
+
     start(node, build) {
         this.cancel();
         const card = this.next;
@@ -145,22 +225,27 @@ const Loading = {
                     r.progress = 0.55;
                 }
                 break;
-            case 'world':
+            case 'world': {
                 for (const e of Enemies.list) {
                     if (!e.dead) {
                         e.syncBatch();
                     }
                 }
+                const undo = this.warmEffects();
                 renderer.compile(scene, camera);
+                undo();
                 r.guns = Weapons.order.filter(id => Arsenal.weapons[id] && Arsenal.weapons[id] !== Arsenal.current);
                 r.gunsTotal = r.guns.length;
                 r.step = 'guns';
                 r.progress = 0.7;
                 break;
+            }
             case 'guns': {
                 const id = r.guns.shift();
                 const w = id && Arsenal.weapons[id];
                 if (w && w !== Arsenal.current && !w.root.parent) {
+                    // Batched (skinned) is how it is drawn, so that is the shader to compile.
+                    w.syncBatch();
                     camera.add(w.root);
                     renderer.compile(scene, camera);
                     camera.remove(w.root);

@@ -150,6 +150,18 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 
 ## Rendering performance (keep these true)
 
+- No shader may compile during play: each compile is a visible hitch. `Loading.warmEffects` adds a
+  hidden sample of everything that first appears mid-run to the loading compile: the held gun
+  batched (guns batch on their first update, and the batched copy is skinned, a different shader),
+  one gun particle bucket, `GroundFX.init()`, every `EnemyShots` kind's `mesh()`, every `Hazards`
+  kind's look, a batched stand-in of the Capling materials (`warmBatch`; Caplings join fights
+  late), the room's `b.warm(group)` and each enemy's `warm(group)`. Sample materials are never
+  disposed, so three.js keeps the shaders for the session (it frees a shader once no live material
+  uses it, and effects dispose theirs when they end, so the next one would compile it again). A new
+  effect with its own shader needs a sample there (or in its room's or enemy's `warm`). Check: count
+  `renderer.info.programs` after loading and after a fight (the Midden: 29 and 29). Do not patch
+  `Material.prototype.onBeforeCompile` to watch compiles: its text is part of the cache key, so
+  every material after the patch looks new.
 - Light counts must stay constant. three.js r128 shares one light state between the world pass
   and the gun pass, and bakes light counts into shaders. If a pass's light count changes, every lit
   material re-checks its shader (every frame, if the passes differ) or compiles a new one.
@@ -915,8 +927,9 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   at once (still inside the click's gesture) and calls `Loading.start`. `Loading.update` (from
   `Game.loop`, one step a frame so the bar moves) paints the screen, runs `Game.buildRoom` and
   `after`, waits for the host's enemy list on guests (`Enemies.synced`, up to `syncWait`), merges
-  enemy batches, `renderer.compile`s the room and then each gun that is not held (added to the
-  camera for one compile), and lets `Game.loop` draw `warmFrames` frames behind it. Then
+  enemy batches, `renderer.compile`s the room with `warmEffects` samples (below) and then each gun
+  that is not held (batched first with `syncBatch`, added to the camera for one compile), and lets
+  `Game.loop` draw `warmFrames` frames behind it. Then
   `Game.roomReady` does what the end of `enterRoom` used to (playing, or entering + lock).
 - The bar shows the real progress. There is no minimum time and it never waits for its picture
   (that appears when it has downloaded), so a quick load lifts at once. The picture fills the
@@ -1086,12 +1099,27 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
     corrugated sheets, rags, litter and puddles (one merged mesh), junk heaps against the walls
     (`heap` with `clip`), and 8 pillars (`hk.pillars`: a solid stump plus a shaft mesh and collider
     that `HKPile.tear(room, i)` removes). `HKPile.shaft()` is the shared shaft geometry (also the
-    King's club and the rolling pillar), `HKPile.wreck()` the thrown car.
+    King's club and the rolling pillar; every piece in it is closed, since its faces are one-sided and
+    an open end shows through the far wall), `HKPile.wreck()` the thrown car.
   - `HKPile.mood(room, phase)` fades the fog, background and lamps to `HKPile.MOODS[phase]` (the
     room has `b.fog`, a `THREE.Fog`). `HKPile.mark(room, o)` draws a floor telegraph (`strip`, `arc`,
     `ring`; `follow` / `turn` to track the King), removed after its `dur`.
-  - About 150k triangles and 660 colliders (about 430 on) at High; heap junk scales with
-    `DETAIL.enemies`. `HKPile.update` runs on every client.
+  - Detail per graphics level (`HKPile.q()`: 1 / 0.7 / 0.45 for counts, `HKPile.sg(n)` for curve
+    segments, both from `DETAIL.enemies`; looks only, never colliders or heights): heap junk,
+    litter, stand and gallery junk, barbed wire loops, pen bars, cable segments, chain links
+    (longer, fewer) and bundle items, pillar shaft details (cached per level, `shaftGeos`), junk
+    item segments. Budget, measured (room only, the King adds 10k / 3.8k / 3.3k; in view from the
+    floor in brackets): High about 142k (110-125k), Medium 111k (82-100k), Low 90k (69-81k), about
+    95-130 draw calls. New decoration should keep those totals and scale with `q()` below High.
+  - Never-seen triangles are dropped when merging (`junk(list, mat, hide)`): `HKPile.hidden`
+    (entirely under the floor, or facing down at floor level; no camera goes below a downed
+    player's 0.45 m), and heap junk buried more than 0.25 m under the surface of the lowest stage it
+    is shown in (the drawn facets differ from `hAt` by up to about 0.2 m).
+  - The hall's merged decoration and the heap junk are split into culling chunks (`chunks`: 32 m
+    and 16 m cells, above / below 12 m; pieces over half a cell, like tiers, trusses and pipes, in
+    one mesh of their own). The view is about 114 degrees wide on a 2:1 screen and the hall is
+    open, so this mostly helps facing a side or corner.
+  - About 660 colliders (about 430 on). `HKPile.update` runs on every client.
 - The fight (`hoardking.js`, all numbers in `CONFIG.hoardKing`; header comment in the file):
   - Look: `HK.mats()` (tinted copies of the Hoardmane materials, gold eyes), `regalia()` (golden
     crown on the hump, a hit part; brows on joints, `browFx` knits them by `anger`). Its pile takes
