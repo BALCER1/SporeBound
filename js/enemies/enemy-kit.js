@@ -1798,7 +1798,7 @@ const Enemies = {
         this.time += dt;
         const now = this.time;
         this.pathBudget = 3;
-        this.targets = Players.active();
+        this.targets = Turrets.addTargets(Players.active());
         this.readPlayers(dt);
         this.projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         this.frustum.setFromProjectionMatrix(this.projM);
@@ -2036,7 +2036,9 @@ const Enemies = {
             }
             return;
         }
-        if (!shot || !shot.by || shot.by === Players.local) {
+        // A turret's shot counts for the player who placed it (`owner`).
+        const who = shot && (shot.owner || shot.by);
+        if (!who || who === Players.local) {
             DamageNumbers.add(e.id, amount, point, kind);
             if (kind === 'kill' && !e.def.noKill) {
                 RunStats.kill();

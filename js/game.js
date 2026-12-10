@@ -24,6 +24,7 @@ const Game = {
         Vitals.init();
         Players.init();
         Enemies.init();
+        Turrets.init();
         MapView.init();
         Life.init();
         Mobile.init();
@@ -273,6 +274,7 @@ const Game = {
         BossBar.hide(true);
         BossCam.stop();
         Enemies.clear();
+        Turrets.clear();
         GroundFX.clear();
         this.roomKey = '';
         this.present = false;
@@ -376,6 +378,7 @@ const Game = {
             Players.update(dt);
             if (!Loading.holds()) {
                 Enemies.update(dt);
+                Turrets.update(dt);
             }
             this.updateRoom(dt);
             Arsenal.update(dt);

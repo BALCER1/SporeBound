@@ -77,6 +77,8 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/weapons/weapon-kit.js` | `WeaponKit`, `WeaponBuilder`, `SporeFX`, `SporeProjectiles`, `Weapon`, `WeaponView`, `ScopeOverlay`, `Weapons` registry |
 | `js/weapons/ground-fx.js` | `GroundFX`: slam effects (purple shockwave, radius flash and edge ring, sparks, floor-coloured debris, dust, crack decal with glowing cracks), floor colour sampling |
 | `js/weapons/{shotgun,rifle,sniper,pistols,spear,hammer}.js` | One `Weapons.register(id, def)` each: model, pose, hand pose, effects (pistols: revolvers and the root-caught throw; spear: grapnel throw and trail; see below) |
+| `js/weapons/melee-kit.js`, `js/weapons/{wrench,sword}.js` | `MeleeKit` (shared rough one-handed swing) and the two placeholder melee weapons. See "Wrench, sword and turrets" |
+| `js/turrets.js` | `Turrets`: the wrench's turrets (host-run, enemy targets, co-op sync). Tunables in `CONFIG.turret` |
 | `js/hands.js` | `HandKit`, `HandShapes`, `Hand`, `Hands` (grip-driven hands) |
 | `js/weapons/arsenal.js` | `Arsenal`: local player's weapons, input, HUD, two-pass render |
 | `js/vitals.js` | `Vitals`: local player HP, damage flash, hit direction marks |
@@ -112,7 +114,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`. A new
   file that declares one of these with `const` breaks the page.
 - `Game.state` is both "which screen is showing" and "is the simulation running". In singleplayer
   the sim only ticks in `'playing'`, and losing pointer lock sets `'paused'`. While `Coop.running`
@@ -821,7 +823,8 @@ proportions, rig points and springs in `TC`.
     `charge`, new actions and kinds); it was 22 for its rework (club actions, `hk-wreck`, `intro`, `tsunami`, `hk-fire`); it was 23 when
     the King got four phases (phase numbers in `packState` changed); it was 24 when the King became the
     final boss (the Boss room builds the Midden and Event rooms no longer roll for it, so room streams differ);
-    it is 25 since the Falling's red X warning (hazard kind `hk-fall`).
+    it was 25 for the Falling's red X warning (hazard kind `hk-fall`); it was 26 for the wrench and sword
+    (messages `tp`, `tl`, `tf`); it is 27 since turrets aim (`tl` rows carry aim yaw and pitch).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and
@@ -835,6 +838,35 @@ proportions, rig points and springs in `TC`.
   head travels a wide arc that crosses the middle of the view at `hitDelay`, kept level on
   screen a little below the crosshair (`SWIPE_Y`; `levelE` raises it at the sides, where it is closer). It kicks
   `swayX` / `recoilR` so the view turns with it.
+
+## Wrench, sword and turrets (rough placeholders)
+
+- `MeleeKit.def({...})` builds a one-handed melee def: `fireOpts` alternates `swingL` / `swingR`,
+  `onTrace` keeps the crosshair hit or takes the nearest enemy within reach and `assist` degrees
+  (the hammer's `losHit`), `pose` lays `arcs` (`rest`, `wind`, `end`: rotation YXZ and position of
+  `parts.model`) over the rest pose, the left hand is hidden. A def adds `initExtra` / `poseExtra`.
+  Parts must include `muzzle` (`makeShot` needs it) and `tip` (trail). Default co-op path: no
+  `validate`, one hit per shot, damage clamped to `stats.damage`. Keys 7 and 8 select them.
+- Wrench RMB (`altPress`, local copy only) calls `Turrets.place()`: `placeDist` m ahead, short of
+  walls, on `Enemies.floorAt`. A guest sends `tp`; the host checks distance and cooldown.
+- `Turrets` (host or singleplayer runs them): rises for `warmup` s, then `seek`s the nearest enemy
+  in `range`, inside the tilt limits (`pitch`) and with a clear line from the head. The head turns
+  (`turn`) and the barrel tilts (`tilt`, `tiltG`) toward it; it fires only within `onTarget` rad,
+  as a ray from the head along the barrel (`cast`: the first visible thing takes it, walls stop
+  it), through `Enemies.applyHit` with shot `{ weapon: 'turret', by: turret record, owner }`
+  (`Enemies.dealt` credits `owner`). Tracer, eye glow and muzzle flash are additive (fake bloom,
+  warmed in `Turrets.warm`). Gone after `life` s or at 0 HP; `max` per player, the oldest goes.
+  Meshes live in `Turrets.group` under `scene`, so shots pass. `#turretMeter` (css/hud.css), an SVG
+  ring around the crosshair, shows the local player's slots (one arc each, filled by life left) and
+  the placing cooldown (inner ring) while the wrench is held. Dev mode
+  with the overlay: a stats label per turret, its range ring and barrel line (`devDraw`).
+- Enemy targets: each turret has a player-like record (`Players.make`, `rec.turret`).
+  `Enemies.update` sets `targets = Turrets.addTargets(Players.active())`, so every enemy type
+  targets, chases and hits turrets with no per-type code. `Players.hurt` sends a turret's damage
+  to `Turrets.hurt`; `Players.slow` skips turrets. Snapshots send a turret target as -1.
+- Co-op: host broadcasts `tl` (room key, `[id, owner, x, y, z, yaw, hp %, age, aim yaw, aim pitch]`) on change and every
+  `sync` s, and `tf` (id, hit point) per shot. Guests only draw. `Loading.warmEffects` calls
+  `Turrets.warm`; `Game.unloadRoom` calls `Turrets.clear`.
 
 ## Rootbound Spear (throw)
 

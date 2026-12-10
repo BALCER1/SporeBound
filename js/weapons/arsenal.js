@@ -59,7 +59,7 @@ const Arsenal = {
         };
         press('nextWeapon', () => cycle(1));
         press('prevWeapon', () => cycle(-1));
-        for (let n = 1; n <= 6; n++) {
+        for (let n = 1; n <= 8; n++) {
             press('weapon' + n, () => {
                 if (n <= Weapons.order.length) {
                     this.select(Weapons.order[n - 1]);

@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 25,
+    netVersion: 27,
     coopEnemyCount: 0.3,
     coopEnemyDamage: 0.3,
     coopEnemyHealth: 0,
@@ -35,6 +35,28 @@ const CONFIG = {
     // Crosshair base size in px per style, at Settings > Interface > Size 100% (js/crosshair.js).
     crosshair: { dot: 6, cross: 16, gap: 20, circle: 18 },
     maxPlayers: 4,
+    // Wrench turrets (js/turrets.js).
+    turret: {
+        max: 2,             // alive per player at once (placing another removes your oldest)
+        life: 15,           // seconds before one falls apart
+        warmup: 1.5,        // seconds after placing (rising into place) before it can shoot
+        hp: 120,            // its health (enemies hurt it like a player)
+        range: 26,          // metres it looks for and shoots enemies
+        rate: 1.36,         // shots a second
+        damage: 19.8,       // per shot (about 27 dps each)
+        speed: 144,         // tracer speed in m/s (looks only: hits land at once)
+        turn: 4,            // head turn speed, rad/s
+        tilt: 3.2,          // barrel tilt speed, rad/s
+        pitch: [-0.45, 1.0], // lowest and highest barrel angle, radians (about -26 to +57 degrees)
+        onTarget: 0.05,     // fires once the barrel is this close (radians) to the target
+        barrel: 0.48,       // head pivot to muzzle, metres
+        placeDist: 2,       // metres ahead it is set down
+        placeCooldown: 1,   // seconds between placements
+        seekEvery: 0.3,     // seconds between target searches
+        noise: 20,          // shot noise radius for enemies
+        eye: 0.7,           // height of its head pivot (it aims and is seen from there)
+        sync: 0.25          // co-op: seconds between host list resends
+    },
     downed: {
         bleedout: 30,
         reviveTime: 10,

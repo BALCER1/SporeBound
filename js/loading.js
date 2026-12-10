@@ -90,6 +90,8 @@ const Loading = {
         if (Game.room && Game.room.warm) {
             Game.room.warm(g);
         }
+        // Wrench turrets and their tracers.
+        Turrets.warm(g);
         for (const e of Enemies.list) {
             if (e.warm) {
                 e.warm(g);

@@ -84,6 +84,10 @@ const Players = {
             return 0;
         }
         const dmg = Math.round(amount * this.damageScale);
+        if (p.turret) {
+            Turrets.hurt(p.turret, dmg);
+            return dmg;
+        }
         if (p.local) {
             this.applyLocal(dmg, o);
         } else if (this.onRemoteHurt) {
@@ -97,7 +101,7 @@ const Players = {
     // a guest through `onRemoteSlow` (Coop's `slow` message). Not skipped for god mode, so the
     // effect can still be tested; it never deals damage.
     slow(p, k, dur) {
-        if (!p || p.down || !(dur > 0) || !(k >= 0 && k < 1)) {
+        if (!p || p.down || p.turret || !(dur > 0) || !(k >= 0 && k < 1)) {
             return false;
         }
         if (p.local) {

@@ -772,3 +772,64 @@ html.cinematic #cross,
 html.cinematic #hud > :not(#bossTitle):not(#bossBar) {
     visibility: hidden;
 }
+
+/* Wrench turret meter (js/turrets.js): a thin ring around the crosshair while the wrench is held.
+   One arc per turret slot, filled by that turret's life left (grey while it warms up, red and
+   blinking near the end, a faint track when free), and a thinner inner ring for the placing cooldown,
+   which fills clockwise and fades out once a turret can be placed. */
+#turretMeter {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 80px;
+    height: 80px;
+    transform: translate(-50%, -50%);
+    line-height: 0;
+    filter: drop-shadow(0 0 1.5px rgba(5, 8, 14, .7));
+}
+
+#turretMeter[hidden] {
+    display: none;
+}
+
+#turretMeter path {
+    fill: none;
+    stroke-linecap: round;
+}
+
+#turretMeter .tm-track {
+    stroke: rgba(238, 242, 246, .14);
+    stroke-width: 2.5;
+}
+
+#turretMeter .tm-fill {
+    stroke: #ffc04d;
+    stroke-width: 2.5;
+    opacity: .85;
+}
+
+#turretMeter .warm .tm-fill {
+    stroke: var(--hud-muted);
+}
+
+#turretMeter .end .tm-fill {
+    stroke: var(--hud-low);
+    animation: tm-blink .4s steps(2) infinite;
+}
+
+#turretMeter .tm-cool {
+    stroke: var(--hud-muted);
+    stroke-width: 1.5;
+    opacity: .7;
+    transition: opacity .35s;
+}
+
+#turretMeter .tm-cool.ready {
+    opacity: 0;
+}
+
+@keyframes tm-blink {
+    50% {
+        opacity: .3;
+    }
+}
