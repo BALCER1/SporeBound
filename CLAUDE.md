@@ -954,6 +954,10 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   (`hidden`). Every element id the game logic uses is unchanged by the redesign. The only inline
   script in `<head>` is the theme script: it reads `sporebound.settings` and sets `html.dark`,
   `--ui-scale` and `html.reduce-motion` before the first paint (no white flash).
+- Browser icon: the user's own drawing (SB letters in a Hoardmane's trash basket) in `media/icon/`:
+  `icon-32`, `icon-48`, `icon-192`, `icon-512` (transparent outside the outline) and
+  `apple-touch-icon` (180, on the light `--bg`, since iOS fills transparency with black). Linked from
+  both `Proj.html` and `index.html`.
 - Palette: CSS variables in `css/base.css`, `:root` (light: pale cream and grey, accents darkened)
   and `html.dark` (soft blue-grey, pastel mint `--accent`, lavender `--lav`, cream `--cream`,
   coral `--coral` for danger). Primary buttons fill with `--accent-fill` (a pale mint in light
