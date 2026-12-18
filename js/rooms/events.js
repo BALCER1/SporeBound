@@ -2,8 +2,9 @@
 // `{ name, build(b, node), update(dt, room) }`. The `event` room asks `Events.pick(node)` which one
 // (rolled on the room stream with `Rng.w`, so every client builds the same) and builds that event's
 // own room instead of the plain arena. When to roll and how often: `CONFIG.events[id]`.
-// Dev testing: with dev mode on, a Run seed of `DEV:<id>` (e.g. DEV:hoardKing) gives a one-room
-// map with that event (`Events.devSeed`); guests get the same seed from the host.
+// Dev testing: with dev mode on, picking an event in the dev start list beside the main menu's DEV
+// button gives a one-room map with that event (`Events.devSeed`; a def's `devName` labels it there);
+// guests get the same seed from the host.
 const Events = {
     defs: {},
     order: [],

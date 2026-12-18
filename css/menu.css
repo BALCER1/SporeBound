@@ -78,6 +78,65 @@
     display: none;
 }
 
+/* DEV button (top left): turns dev mode on and off. Red with white letters in both themes; faded
+   while off. The dev start list beside it only shows while dev mode is on. */
+#devBar {
+    position: absolute;
+    top: .75rem;
+    left: .75rem;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+#mainMenu #devBtn {
+    width: auto;
+    padding: .35rem .7rem;
+    font-size: .85rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-align: center;
+    color: #fff;
+    background: #c62828;
+    border: 1px solid #8e1b1b;
+    border-radius: var(--radius-sm);
+    box-shadow: 0 .15rem 0 #7a1616;
+    opacity: .55;
+}
+
+#mainMenu #devBtn:hover:not(:disabled) {
+    background: #d63030;
+    border-color: #8e1b1b;
+    box-shadow: 0 .15rem 0 #7a1616;
+    opacity: .8;
+}
+
+#mainMenu #devBtn.on {
+    opacity: 1;
+    box-shadow: 0 .15rem 0 #7a1616, 0 0 0 2px rgba(198, 40, 40, .35), 0 0 .9rem rgba(198, 40, 40, .45);
+}
+
+#mainMenu #devBtn:active:not(:disabled) {
+    box-shadow: 0 .05rem 0 #7a1616;
+}
+
+#mainMenu #devBtn:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+#devBar select {
+    min-width: 0;
+    padding: .3rem .5rem;
+    font-size: .85rem;
+    border-color: #c62828;
+}
+
+#devBar select[hidden] {
+    display: none;
+}
+
 #mainMenu #menuVersion {
     position: absolute;
     right: 1rem;

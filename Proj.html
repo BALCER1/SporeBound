@@ -81,6 +81,10 @@
 </div>
 
 <div id="mainMenu" class="screen" hidden>
+  <div id="devBar">
+    <button id="devBtn" type="button" aria-pressed="false">DEV</button>
+    <select id="devStart" aria-label="Dev start" hidden></select>
+  </div>
   <div class="menuCol">
     <h1 class="logo">Spore<span>Bound</span></h1>
     <nav class="menuStack" aria-label="Main menu">
@@ -396,6 +400,7 @@
           <p>While dev mode is on, <span data-key="devOverlay">`</span> hides and shows the overlay (rebind it under Controls).</p>
           <p>God mode makes you take no damage and your shots kill anything they hit. It only affects you, even in co-op.</p>
           <p>With dev mode on, a run seed makes the next run use that exact map, rooms and enemy spawns. Leave it empty for a random run. The current seed is shown next to the stage name and on the end screens.</p>
+          <p>The red DEV button in the top left of the main menu also turns dev mode on and off. While it is on, the list beside it picks how runs start: a normal run (using the run seed above), the test arena or a single boss or event room. In co-op the host's pick is used.</p>
           <h2>FPS counter</h2>
           <div class="row">FPS counter
             <select id="setFps">

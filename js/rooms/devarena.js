@@ -1,9 +1,10 @@
-// The DEV seed: a test arena for trying enemies. With dev mode on, type DEV (any case) in
-// Settings > Dev > Run seed and start a run: the map is this one room. It is one huge open room
+// The DEV seed: a test arena for trying enemies. With dev mode on (the red DEV button in the main
+// menu's top left, or Settings > Dev), pick "Test arena" in the start list beside it and start a
+// run: the map is this one room. It is one huge open room
 // with a platform at the far end and a row of pressure plates near the spawn. Walking onto a plate
 // summons that plate's enemies onto the platform, away from you; the last plate kills every enemy
 // in the room. A plate re-arms when everyone has stepped off it.
-// Co-op: the host's `Net.start` sends the DEV seed when its own field says DEV, so guests build the
+// Co-op: the host's `Net.start` sends the DEV seed when the host picked it, so guests build the
 // same one-room map. Every client works out which plates are pressed from every player's position
 // (for the looks); only the host spawns (`Enemies.spawnLive`, which tells guests with `n` events)
 // and clears (normal hits, so guests get the deaths as `d` events). No new messages.
@@ -11,21 +12,61 @@ const DevArena = {
     SEED: Rng.hash('sporebound-dev-arena'),
     tex: {},
 
-    // The run seed field says DEV (dev mode only, like every typed seed).
-    typed() {
-        const el = document.getElementById('setSeed');
-        return !!(Settings.values.devMode && el && /^dev$/i.test(el.value.trim()));
+    // The dev start picked on the main menu (`Settings.values.devStart`): '' a normal run, 'arena'
+    // this room, or an event id (a one-room map with that event, e.g. the Hoard King). Returns its
+    // seed, or undefined for a normal run. Dev mode only.
+    startSeed() {
+        const s = Settings.values.devMode ? Settings.values.devStart : '';
+        if (s === 'arena') {
+            return this.SEED;
+        }
+        if (s && Events.get(s)) {
+            return Events.devSeed(s);
+        }
+        return undefined;
     },
 
-    // The run seed field says DEV:<event id> (e.g. DEV:hoardKing): a one-room map with that event.
-    typedEvent() {
-        const el = document.getElementById('setSeed');
-        const m = Settings.values.devMode && el && /^dev:(\w+)$/i.exec(el.value.trim());
-        if (!m) {
-            return null;
+    // The main menu's DEV button (turns dev mode on and off) and the dev start list beside it.
+    initMenu() {
+        const btn = document.getElementById('devBtn');
+        const pick = document.getElementById('devStart');
+        pick.textContent = '';
+        const add = (value, text) => {
+            const o = document.createElement('option');
+            o.value = value;
+            o.textContent = text;
+            pick.appendChild(o);
+        };
+        add('', 'Normal run');
+        add('arena', 'Test arena');
+        for (const id of Events.order) {
+            const def = Events.get(id);
+            add(id, def.devName || def.name || id);
         }
-        const id = Events.order.find(k => k.toLowerCase() === m[1].toLowerCase());
-        return id || null;
+        if (![...pick.options].some(o => o.value === Settings.values.devStart)) {
+            Settings.values.devStart = '';
+        }
+        btn.onclick = () => {
+            Settings.set('devMode', !Settings.values.devMode);
+            Settings.sync();
+        };
+        pick.onchange = () => Settings.set('devStart', pick.value);
+        this.syncMenu();
+    },
+
+    // Called from `Settings.apply`, so the button follows the Settings > Dev checkbox too.
+    syncMenu() {
+        const btn = document.getElementById('devBtn');
+        const pick = document.getElementById('devStart');
+        if (!btn || !pick) {
+            return;
+        }
+        const on = !!Settings.values.devMode;
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.title = on ? 'Dev mode is on (click to turn it off)' : 'Turn dev mode on';
+        pick.hidden = !on;
+        pick.value = Settings.values.devStart;
     },
 
     is(seed) {

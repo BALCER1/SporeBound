@@ -230,7 +230,7 @@ const CONFIG = {
         // room (full at the far end), per ally standing between it and the target (up to 3).
         prefer: { high: 2.5, back: 4, screen: 2 }  // spot score bonuses
     },
-    // The DEV seed's test arena (js/rooms/devarena.js): type DEV in Settings > Dev > Run seed.
+    // The DEV seed's test arena (js/rooms/devarena.js): pick Test arena beside the main menu's DEV button.
     // One huge open room; walking onto a pressure plate summons enemies onto the platform at the
     // far end (host only, through Enemies.spawnLive).
     devArena: {

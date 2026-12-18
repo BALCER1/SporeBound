@@ -11,6 +11,9 @@ const Settings = {
         darkMode: false,
         devMode: false,
         godMode: false,
+        // Dev start picked beside the main menu's DEV button: '' normal, 'arena' or an event id
+        // (js/rooms/devarena.js checks it against the list once events are registered).
+        devStart: '',
         // One preset (DETAIL.presets) instead of separate detail, lighting, particle, death effect
         // and antialiasing options.
         quality: 'high',
@@ -271,6 +274,9 @@ const Settings = {
         CONFIG.sensitivity = v.sensitivity * 0.0005;
         if (typeof Enemies !== 'undefined' && Enemies.ready) {
             Enemies.setDev(v.devMode);
+        }
+        if (typeof DevArena !== 'undefined') {
+            DevArena.syncMenu();
         }
         const P = DETAIL.preset(v.quality);
         if (DETAIL.enemies !== P.enemies) {

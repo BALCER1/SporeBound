@@ -739,9 +739,10 @@ const Net = {
         if (!this.isHost || !this.allReady()) {
             return null;
         }
-        // The DEV seeds: every client builds the test arena, or the one event typed as DEV:<id>.
-        const ev = DevArena.typedEvent();
-        const seed = ev ? Events.devSeed(ev) : DevArena.typed() ? DevArena.SEED : Rng.fresh();
+        // The host's dev start (main menu, dev mode only): every client builds the test arena or
+        // that one event.
+        const dev = DevArena.startSeed();
+        const seed = dev === undefined ? Rng.fresh() : dev;
         this.started = true;
         this.broadcast({ t: 'start', seed });
         this.beat();

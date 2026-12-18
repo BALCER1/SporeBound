@@ -2369,6 +2369,7 @@ const _mdup = new THREE.Vector3(0, 1, 0);
 
 Events.register('hoardKing', {
     name: 'The Midden',
+    devName: 'Hoard King boss',
     color: 0x6b5a3a,
     build(b, node) {
         const { W, L, H } = HKPile.shell(b, { floor: 0x3a3226, ceiling: 0x221e18, doorColor: 0x3b2c1c });

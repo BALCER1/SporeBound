@@ -31,6 +31,7 @@ const Game = {
         Loading.init();
         Intro.init();
         Menus.init();
+        DevArena.initMenu();
 
         const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
         on('singleBtn', () => this.startRun());
@@ -170,8 +171,11 @@ const Game = {
         Vitals.reset();
         Life.reset();
         if (seed === undefined && Settings.values.devMode) {
-            const ev = DevArena.typedEvent();
-            seed = ev ? Events.devSeed(ev) : DevArena.typed() ? DevArena.SEED : Rng.parse(document.getElementById('setSeed').value);
+            // The dev start picked beside the menu's DEV button, else the typed run seed.
+            seed = DevArena.startSeed();
+            if (seed === undefined) {
+                seed = Rng.parse(document.getElementById('setSeed').value);
+            }
         }
         Rng.start(seed === undefined || seed === null ? Rng.fresh() : seed);
         RunStats.start(Rng.seed);

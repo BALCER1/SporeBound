@@ -1094,7 +1094,7 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 - Bullet spread (`WeaponKit.cone`) and all effects stay on `Math.random`.
 - Dev mode has a "Run seed" field (Settings > Dev). The seed shows next to the stage name (dev mode)
   and on the death and run complete screens, with a copy button, as the number that field accepts.
-  The text DEV (any case) is special: see "DEV seed test arena".
+  Test starts (test arena, boss) are picked from a list instead: see "DEV seed test arena".
 
 ## Event rooms and the Hoard King
 
@@ -1106,8 +1106,9 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   `CONFIG.chapterBosses[0]` the same way (`b.event`, its `update` forwarded), falling back to the old
   boss arena if none is set. The Hoard King (`hoardKing`) is chapter 1's final boss; the run is one
   chapter for now. Killing it unlocks the door, which ends the run.
-- Dev: Run seed `DEV:hoardKing` (any case, dev mode on) starts a one-room run with that event
-  (`DevArena.typedEvent`, `Events.devSeed`, `Events.fromSeed`); the host's `Net.start` sends it to guests.
+- Dev: pick the event (a def's `devName`, e.g. "Hoard King boss") in the dev start list beside the
+  main menu's DEV button for a one-room run with it (`DevArena.startSeed`, `Events.devSeed`,
+  `Events.fromSeed`); the host's `Net.start` sends it to guests.
 - `Door.locked`: `open()` does nothing while set. The Midden keeps it locked while the King lives (and
   on a guest until it has the enemy list); `#tip` gets the class `sealed`.
 - The Midden (`midden.js`, `CONFIG.hoardKing.room` / `pile` / `pillars` / `chains`): a 64 x 84 m fighting
@@ -1204,10 +1205,15 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 
 ## DEV seed test arena
 
-- `js/rooms/devarena.js`. With dev mode on and DEV in the Run seed field, `Game.startRun` uses
-  `DevArena.SEED` and `RunMap.single('devarena')`: a one-room map. In co-op the host's `Net.start`
-  sends that seed when its own field says DEV (`DevArena.typed()`), and guests build the same map
-  from it (`DevArena.is(seed)`). The room def has `hidden: true` (left out of the map legend).
+- Main menu: a red DEV button in the top left (`#devBtn`) turns dev mode on and off (the same
+  `Settings.values.devMode` as Settings > Dev, kept in step by `DevArena.syncMenu` from
+  `Settings.apply`). While it is on, a list beside it (`#devStart`, built by `DevArena.initMenu`:
+  Normal run, Test arena, then every `Events.order` entry) picks the dev start, saved as
+  `Settings.values.devStart` (`''`, `'arena'` or an event id). There are no typed DEV codes any more.
+- `js/rooms/devarena.js`. With dev mode on and Test arena picked, `Game.startRun` uses
+  `DevArena.SEED` (`DevArena.startSeed()`) and `RunMap.single('devarena')`: a one-room map. With
+  Normal run picked it uses the typed Run seed as before. In co-op the host's `Net.start` sends the
+  host's pick, and guests build the same map from it (`DevArena.is(seed)`). The room def has `hidden: true` (left out of the map legend).
 - The room: `CONFIG.devArena.size` square, a ring painted on the floor, a platform at the far end
   with stairs in front and at both ends, and a row of pressure plates near the spawn
   (`CONFIG.devArena.summons`: `[type, count]`, `'clear'` kills everything). The door still leads
