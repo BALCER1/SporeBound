@@ -11,8 +11,8 @@
 // `Settings.values.difficulty`). In co-op everyone votes in the lobby (`v` in the roster); the host's
 // vote breaks a tie (`Net.voteResult`) and `start` carries the result to the guests.
 //
-// Run clock (HUD, top right): the fight time and a strip of named tiers (`CONFIG.threat.tiers`)
-// that slides along with the live threat, the number the next room would get. The time dims while
+// Run clock (HUD, top right, Risk of Rain 2 style): stage, difficulty, the current tier's icon, the fight time and a strip of named tiers (`CONFIG.threat.tiers`) that slides along
+// with the live threat, the number the next room would get. The time dims while
 // the clock is stopped (map, shop, rest rooms, pause). Co-op: the host owns the clock and sends
 // `clk` (minutes, running) every `clockSync` s; guests run it on between messages.
 const Threat = {
@@ -36,6 +36,7 @@ const Threat = {
         this.running = false;
         this.last = null;
         this.syncT = 0;
+        this.resetHud();
     },
 
     // The fight clock, called from the game loop while the room simulates. Host or singleplayer:
@@ -126,69 +127,159 @@ const Threat = {
     },
 
     // ------------------------------------------------------------------ run clock (HUD)
+    // Layout like Risk of Rain 2's: stage and difficulty on the left plate, the current tier's icon, the time with hundredths on the right plate, moving gills, and the tier strip
+    // sliding under a marker. Accents, gills and the glow behind the icon take the current tier's colour
+    // (`--rc-tint`). Art: `media/hud/runclock/`. The tier names are drawn into `tiers/tier-N.png`, so
+    // renaming or adding a tier needs new pictures. Tier icons: `icons/tier-N.png`, 256 x 256. Sizes
+    // and sprite sheets: css/hud.css.
+
+    ART: 'media/hud/runclock/',
+    LAST_TINT: '#ff3d5e',   // the last tier's glow (its strip colour is too dark to glow)
 
     initHud() {
         const el = document.createElement('div');
         el.id = 'runClock';
-        el.innerHTML = '<div class="rcTop"><span class="rcDiff"></span><span class="rcTime">00:00</span></div>' +
-            '<div class="rcBar"><div class="rcStrip"></div><i class="rcMark"></i></div>' +
-            '<div class="rcTier"></div>';
+        el.innerHTML = '<i class="rcPanel"></i><i class="rcGlow"></i><i class="rcAccent"></i><i class="rcGills"></i>' +
+            '<div class="rcInfo"><b class="rcStage">Stage 1</b>' +
+            '<b class="rcDiff"></b></div>' +
+            '<div class="rcBadge"><i class="rcHalo"></i><i class="rcEmb"></i><i class="rcEmb"></i></div>' +
+            '<div class="rcClock"><span class="rcTime">00:00</span><span class="rcMs">.00</span></div>' +
+            '<div class="rcBar"><div class="rcStrip"></div></div>' +
+            '<i class="rcLine"></i><i class="rcMark"></i>';
         document.getElementById('hud').appendChild(el);
         const strip = el.querySelector('.rcStrip');
-        for (const [name, , color] of CONFIG.threat.tiers) {
+        const T = CONFIG.threat.tiers;
+        T.forEach(([name, , color], k) => {
             const s = document.createElement('span');
-            s.textContent = name;
+            s.setAttribute('role', 'img');
+            s.setAttribute('aria-label', name);
             s.style.setProperty('--tier', color);
+            // A full URL: a relative url() inside a custom property resolves against the stylesheet
+            // that uses it (css/), not the page.
+            s.style.setProperty('--img', 'url("' + new URL(this.ART + 'tiers/tier-' + k + '.png', document.baseURI).href + '")');
+            if (k === T.length - 1) {
+                s.classList.add('last');
+            }
+            s.addEventListener('animationend', e => {
+                if (e.animationName === 'rc-flash') {
+                    s.classList.remove('flash');
+                }
+            });
             strip.appendChild(s);
+            new Image().src = this.ART + 'icons/tier-' + k + '.png';
+        });
+        // Fetch the sprite sheets now so the first tier change doesn't pop in.
+        for (const f of ['anim/tier-flash.png', 'anim/tier-last.png']) {
+            new Image().src = this.ART + f;
         }
         this.hud = {
             el, strip,
+            stage: el.querySelector('.rcStage'),
             diff: el.querySelector('.rcDiff'),
             time: el.querySelector('.rcTime'),
+            ms: el.querySelector('.rcMs'),
             bar: el.querySelector('.rcBar'),
-            tier: el.querySelector('.rcTier'),
-            text: '', tierI: -1, h: -1, x: null
+            badge: el.querySelector('.rcBadge'),
+            emb: [...el.querySelectorAll('.rcEmb')],
+            embI: 0
         };
+        this.resetHud();
     },
 
-    // Every frame while a room simulates; touches the page 4 times a second.
+    // A fresh run: forget what's on screen so everything redraws, and play the intro.
+    resetHud() {
+        const H = this.hud;
+        if (!H) {
+            return;
+        }
+        Object.assign(H, { text: '', cs: '', stageN: -1, diffK: '', tierI: -1, h: -1, x: null });
+        this.hudT = 0;
+        H.el.classList.remove('haha', 'tierup');
+        this.replay(H.el, 'intro');
+    },
+
+    // A tier colour bright enough to glow: dark ones (deep purples) are lifted to 62% lightness.
+    glowColor(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        let r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        const l = (max + min) / 2;
+        if (l >= 0.62 || max === min) {
+            return hex;
+        }
+        // Scale away from black, keeping hue and saturation: lightness l -> 0.62.
+        const k = 0.62 / l;
+        const lift = v => Math.min(1, 0.62 + (v - l) * Math.min(k, (1 - 0.62) / (max - l)));
+        [r, g, b] = [lift(r), lift(g), lift(b)];
+        return '#' + [r, g, b].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+    },
+
+    // Restart a one-shot CSS animation keyed to a class.
+    replay(node, cls) {
+        node.classList.remove(cls);
+        void node.offsetWidth;
+        node.classList.add(cls);
+    },
+
+    // Every frame while a room simulates. The hundredths change every frame; everything else
+    // touches the page 4 times a second.
     updateHud(dt) {
         const H = this.hud;
         if (!H) {
             return;
+        }
+        const secs = this.minutes * 60;
+        const cs = '.' + String(Math.floor((secs % 1) * 100)).padStart(2, '0');
+        if (cs !== H.cs) {
+            H.cs = cs;
+            H.ms.textContent = cs;
         }
         this.hudT -= dt;
         if (this.hudT > 0) {
             return;
         }
         this.hudT = 0.25;
-        const total = Math.floor(this.minutes * 60);
+        const total = Math.floor(secs);
         const text = String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
         if (text !== H.text) {
             H.text = text;
             H.time.textContent = text;
         }
         H.el.classList.toggle('paused', !this.running);
-        H.diff.textContent = this.NAMES[this.difficulty];
-        H.el.dataset.diff = this.difficulty;
+        const stageN = RunMap.current ? RunMap.current.layer + 1 : 1;
+        if (stageN !== H.stageN) {
+            if (H.stageN > 0) {
+                this.replay(H.stage, 'bump');
+            }
+            H.stageN = stageN;
+            H.stage.textContent = 'Stage ' + stageN;
+        }
+        if (this.difficulty !== H.diffK) {
+            H.diffK = this.difficulty;
+            H.diff.textContent = this.NAMES[this.difficulty];
+            H.el.dataset.diff = this.difficulty;
+        }
 
         const live = this.calc(1).threat;
         const { i, frac } = this.tierAt(live);
-        const tier = CONFIG.threat.tiers[i];
+        const segs = H.strip.children;
         if (i !== H.tierI) {
-            H.tierI = i;
-            H.tier.textContent = tier[0];
-            H.tier.style.color = tier[2];
-            [...H.strip.children].forEach((s, k) => s.classList.toggle('now', k === i));
+            this.setTier(i, H.tierI >= 0 && i > H.tierI);
         }
-        H.tier.title = 'Threat ' + live.toFixed(2);
+        H.el.title = CONFIG.threat.tiers[i][0] + ' - threat ' + live.toFixed(2);
         // Slide the strip so the current point sits under the marker (a third of the way in).
+        // Segments differ in width (the last one is long and repeats), so go by the current one's place.
         // Nothing to measure while the HUD is hidden (menus): try again next time.
-        const seg = H.strip.firstChild.offsetWidth;
-        if (!seg) {
+        const seg = segs[i];
+        if (!seg.offsetWidth) {
             return;
         }
-        const x = Math.round(H.bar.clientWidth / 3 - (i + frac) * seg);
+        const bw = H.bar.clientWidth;
+        let along = frac * seg.offsetWidth;
+        if (i === segs.length - 1) {
+            along = Math.min(along, seg.offsetWidth - bw * 2 / 3);   // never run off the end
+        }
+        const x = Math.round(bw / 3 - (seg.offsetLeft + along));
         if (x !== H.x) {
             H.x = x;
             H.strip.style.transform = 'translateX(' + x + 'px)';
@@ -198,6 +289,35 @@ const Threat = {
         if (h !== H.h) {
             H.h = h;
             document.documentElement.style.setProperty('--clock-h', h + 'px');
+        }
+    },
+
+    // Show tier `i`: strip states, tint, the tier icon (cross-fade), and on the way up the
+    // segment flash, the icon bouncing in with a little shake and the time flashing in the new colour.
+    setTier(i, up) {
+        const H = this.hud;
+        const T = CONFIG.threat.tiers;
+        const segs = H.strip.children;
+        const last = i === T.length - 1;
+        H.tierI = i;
+        for (let k = 0; k < segs.length; k++) {
+            segs[k].classList.toggle('past', k < i);
+            segs[k].classList.toggle('now', k === i);
+        }
+        H.el.style.setProperty('--rc-tint', last ? this.LAST_TINT : this.glowColor(T[i][2]));
+        H.el.classList.toggle('haha', last);
+        // Two icon layers: the new icon fades in on the one that's hidden.
+        H.embI ^= 1;
+        const show = H.emb[H.embI];
+        show.style.backgroundImage = 'url("' + this.ART + 'icons/tier-' + i + '.png")';
+        show.classList.add('on');
+        H.emb[H.embI ^ 1].classList.remove('on');
+        if (up) {
+            segs[i].classList.remove('flash');
+            void segs[i].offsetWidth;
+            segs[i].classList.add('flash');
+            this.replay(H.badge, 'pop');
+            this.replay(H.el, 'tierup');
         }
     },
 

@@ -137,8 +137,9 @@ const CONFIG = {
             ['Rampant', 2.1, '#ea8a55'],
             ['Overgrown', 2.5, '#e0605a'],
             ['Smothering', 3, '#c4456e'],
-            ['The Colony Knows', 3.6, '#9a3f8f'],
-            ['Consumed', 4.3, '#6b2f78']
+            ['The Colony Sees You', 3.6, '#9a3f8f'],
+            ['The Colony Is Coming', 4.3, '#6b2f78'],
+            ['HAHAHAHA', 5.2, '#c2233f']   // last tier: endless, glitching (art: media/hud/runclock)
         ],
         clockSync: 1,       // co-op: seconds between the host's clock messages (`clk`)
         stats: {

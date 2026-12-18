@@ -438,7 +438,7 @@ class HoardKing extends Hoardmane {
         this.fixed = true;
         this.packMax = this.packHp = CONFIG.hoardmane.packPool * 2;
         this.yaw = this.faceYaw = 0;
-        this.atk = { avalanche: 0, slam: 0, pound: 0, rush: 0, barrage: 0, wave: 0, wreck: 0, club: 0, any: 0 };
+        this.atkAt = { avalanche: 0, slam: 0, pound: 0, rush: 0, barrage: 0, wave: 0, wreck: 0, club: 0, any: 0 };
         this.rushAt = new THREE.Vector3();
         this.carM = null;
         this.waveM = null;
@@ -1609,7 +1609,7 @@ class HoardKing extends Hoardmane {
 
     debugText(now) {
         const F = this.floorK();
-        const c = this.atk;
+        const c = this.atkAt;
         const left = (t) => Math.max(0, t - Enemies.time).toFixed(1);
         const sup = Enemies.list.filter(o => o.type === 'hk-support' && !o.dead).length;
         return `HOARD KING  phase ${this.bphase}  pile stage ${this.stage}  floor ${Math.round(F * 100)}%` +
@@ -1672,8 +1672,8 @@ class HoardKingMind extends HoardmaneMind {
             e.intent = 'throne';
             e.thought = 'THE KING WAKES';
             e.digT = C.wakeTime + 1.5;
-            e.atk.avalanche = now + C.wakeTime + 5;
-            e.atk.slam = now + C.wakeTime + 1;
+            e.atkAt.avalanche = now + C.wakeTime + 5;
+            e.atkAt.slam = now + C.wakeTime + 1;
         }
     }
 
@@ -1739,8 +1739,8 @@ class HoardKingMind extends HoardmaneMind {
         e.intent = 'throne';
         e.thought = 'its hoard gives way!';
         e.digT = C.stagger + 1.5;
-        e.atk.avalanche = now + C.stagger + 4;
-        e.atk.slam = now + C.stagger + 1;
+        e.atkAt.avalanche = now + C.stagger + 4;
+        e.atkAt.slam = now + C.stagger + 1;
     }
 
     // Every pod burst: phase 3, the Falling. It reels, then brings the ceiling down: the chains
@@ -1753,8 +1753,8 @@ class HoardKingMind extends HoardmaneMind {
         e.action = { name: 'stagger', t: 0, dur: 2.5, lock: true };
         e.thought = 'its pods are gone - it roars at the ceiling';
         e.rainT = 3;
-        e.atk.avalanche = now + 6;
-        e.atk.slam = now + 3;
+        e.atkAt.avalanche = now + 6;
+        e.atkAt.slam = now + 3;
     }
 
     // Phase 4, the Ruin: the whole pile comes down, its backpack rips, berserk on foot.
@@ -1767,8 +1767,8 @@ class HoardKingMind extends HoardmaneMind {
         e.enterPhase(4, 2, e.heartMound, 1, false);
         e.fixed = false;
         e.rip(new THREE.Vector3(-Math.sin(e.yaw), 0, -Math.cos(e.yaw)), false);
-        e.atk.pound = now + 5;
-        e.atk.rush = now + 8;
+        e.atkAt.pound = now + 5;
+        e.atkAt.rush = now + 8;
     }
 
     think(e, now) {
@@ -1845,48 +1845,48 @@ class HoardKingMind extends HoardmaneMind {
     // Seated attacks: the Throne Slam for anyone up on the pile, the Trash Avalanche now and then.
     attack12(e, now) {
         const C = CONFIG.hoardKing;
-        if (now >= e.atk.slam && Enemies.targets.some(T => this.onPile(T))) {
+        if (now >= e.atkAt.slam && Enemies.targets.some(T => this.onPile(T))) {
             e.action = { name: 'smash', t: 0, dur: C.slam.dur, wind: C.slam.wind, kind: 'slam', lock: true };
-            e.atk.slam = now + C.slam.every;
+            e.atkAt.slam = now + C.slam.every;
             e.intent = 'throne';
             e.thought = 'THRONE SLAM - off my hoard!';
             return true;
         }
-        if (now < (e.atk.any || 0)) {
+        if (now < (e.atkAt.any || 0)) {
             return false;
         }
         const pace = (C.pace[0] + Rng.ai() * (C.pace[1] - C.pace[0])) * (e.bphase >= 2 ? C.pace2 : 1);
-        if (now >= (e.atk.barrage || 0) && e.mem.known(e.target) && Rng.ai() < 0.6) {
+        if (now >= (e.atkAt.barrage || 0) && e.mem.known(e.target) && Rng.ai() < 0.6) {
             const B = C.barrage;
             const n = B.count[0] + Math.floor(Rng.ai() * (B.count[1] - B.count[0] + 1));
             e.action = { name: 'smash', t: 0, dur: B.wind + n * B.gap + 0.6, wind: B.wind, kind: 'barrage', n, lock: true };
-            e.atk.barrage = now + B.every[0] + Rng.ai() * (B.every[1] - B.every[0]);
-            e.atk.any = now + e.action.dur + pace;
+            e.atkAt.barrage = now + B.every[0] + Rng.ai() * (B.every[1] - B.every[0]);
+            e.atkAt.any = now + e.action.dur + pace;
             e.thought = 'BARRAGE of junk';
             return true;
         }
-        if (now >= (e.atk.wreck || 0) && e.seesPlayer && Rng.ai() < 0.5) {
+        if (now >= (e.atkAt.wreck || 0) && e.seesPlayer && Rng.ai() < 0.5) {
             const W = C.wreck;
             e.action = { name: 'smash', t: 0, dur: W.wind + 0.7, wind: W.wind, kind: 'wreck', lock: true };
-            e.atk.wreck = now + W.every[0] + Rng.ai() * (W.every[1] - W.every[0]);
-            e.atk.any = now + e.action.dur + pace;
+            e.atkAt.wreck = now + W.every[0] + Rng.ai() * (W.every[1] - W.every[0]);
+            e.atkAt.any = now + e.action.dur + pace;
             e.thought = 'hauling a WRECK overhead';
             return true;
         }
-        if (now >= (e.atk.wave || 0) && Rng.ai() < 0.5) {
+        if (now >= (e.atkAt.wave || 0) && Rng.ai() < 0.5) {
             const W = C.wave;
             e.action = { name: 'smash', t: 0, dur: W.wind + 0.3, wind: W.wind, kind: 'wave', lock: true };
-            e.atk.wave = now + W.every[0] + Rng.ai() * (W.every[1] - W.every[0]);
-            e.atk.any = now + W.wind + W.range / W.speed + pace;
+            e.atkAt.wave = now + W.every[0] + Rng.ai() * (W.every[1] - W.every[0]);
+            e.atkAt.any = now + W.wind + W.range / W.speed + pace;
             e.thought = 'SHOCKWAVE - jump it';
             return true;
         }
-        if (now >= e.atk.avalanche && e.mem.known(e.target)) {
-            e.atk.any = now + C.avalanche.dur + pace;
+        if (now >= e.atkAt.avalanche && e.mem.known(e.target)) {
+            e.atkAt.any = now + C.avalanche.dur + pace;
             const A = C.avalanche;
             const n = A.count[0] + Math.floor(Rng.ai() * (A.count[1] - A.count[0] + 1));
             e.action = { name: 'smash', t: 0, dur: A.dur, wind: A.wind, kind: 'avalanche', n, lock: true };
-            e.atk.avalanche = now + A.every[0] + Rng.ai() * (A.every[1] - A.every[0]);
+            e.atkAt.avalanche = now + A.every[0] + Rng.ai() * (A.every[1] - A.every[0]);
             e.intent = 'throne';
             e.thought = 'pounding its hoard - avalanche!';
             return true;
@@ -1903,22 +1903,22 @@ class HoardKingMind extends HoardmaneMind {
             return false;
         }
         const d = Math.hypot(T.pos.x - e.pos.x, T.pos.z - e.pos.z);
-        if (only !== 'pound' && now >= e.atk.rush && d > 9 && d < C.rush.max && e.seesPlayer) {
+        if (only !== 'pound' && now >= e.atkAt.rush && d > 9 && d < C.rush.max && e.seesPlayer) {
             e.action = { name: 'paw', t: 0, dur: C.rush.paw, lock: true };
-            e.atk.rush = now + C.rush.every[0] + Rng.ai() * (C.rush.every[1] - C.rush.every[0]);
-            e.atk.pound = Math.max(e.atk.pound, now + 3);
+            e.atkAt.rush = now + C.rush.every[0] + Rng.ai() * (C.rush.every[1] - C.rush.every[0]);
+            e.atkAt.pound = Math.max(e.atkAt.pound, now + 3);
             e.stop();
             e.face(T.pos.x, T.pos.z);
             e.intent = 'charge';
             e.thought = 'pawing the ground...';
             return true;
         }
-        if (only !== 'rush' && now >= e.atk.pound && d > 4 && d < 17 && e.onGround) {
+        if (only !== 'rush' && now >= e.atkAt.pound && d > 4 && d < 17 && e.onGround) {
             const P = this.predict(T, 0.9, _hkv);
             e.leap(P.x, Enemies.floorAt(P.x, T.pos.y + 0.5, P.z), P.z, e.pos.y + 4.5, 'pound');
             e.action.lock = true;
             e.pounding = true;
-            e.atk.pound = now + C.pound.every[0] + Rng.ai() * (C.pound.every[1] - C.pound.every[0]);
+            e.atkAt.pound = now + C.pound.every[0] + Rng.ai() * (C.pound.every[1] - C.pound.every[0]);
             e.thought = 'GROUND POUND';
             return true;
         }
@@ -2072,12 +2072,12 @@ class HoardKingMind extends HoardmaneMind {
             return;
         }
         const d = Math.hypot(T.pos.x - e.pos.x, T.pos.z - e.pos.z);
-        if (now >= e.atk.club) {
+        if (now >= e.atkAt.club) {
             const pick = this.pickClub(e, d, now);
             if (pick === 'pound' || pick === 'rush') {
                 if (this.attack3(e, now, pick)) {
                     this.noteClub(e, pick);
-                    e.atk.club = now + 1.5;
+                    e.atkAt.club = now + 1.5;
                     return;
                 }
             } else if (pick) {
@@ -2107,7 +2107,7 @@ class HoardKingMind extends HoardmaneMind {
                 opts.push([name, w]);
             }
         };
-        if (now >= (e.atk.tsunami || 0) && d > 8 && d < 34) {
+        if (now >= (e.atkAt.tsunami || 0) && d > 8 && d < 34) {
             add('tsunami', W.tsunami);
         }
         if (d < 15) {
@@ -2122,10 +2122,10 @@ class HoardKingMind extends HoardmaneMind {
         if (d > 11 && sees) {
             add('bowl', W.bowl * (d > 26 ? 2 : 1));
         }
-        if (now >= e.atk.pound && d > 4 && d < 17 && e.onGround) {
+        if (now >= e.atkAt.pound && d > 4 && d < 17 && e.onGround) {
             add('pound', W.pound);
         }
-        if (now >= e.atk.rush && d > 9 && d < C.rush.max && sees && T) {
+        if (now >= e.atkAt.rush && d > 9 && d < C.rush.max && sees && T) {
             add('rush', W.rush);
         }
         const hist = e.clubHist || [];
@@ -2216,14 +2216,14 @@ class HoardKingMind extends HoardmaneMind {
             }
             e.action = { name, t: 0, wind: S.wind, go: S.wind + 0.12, from, dir: new THREE.Vector3(fx, 0, fz), dist, gaps, lock: true };
             e.action.dur = e.action.go + dist / S.speed + 0.4;
-            e.atk.tsunami = now + S.every[0] + Rng.ai() * (S.every[1] - S.every[0]);
+            e.atkAt.tsunami = now + S.every[0] + Rng.ai() * (S.every[1] - S.every[0]);
             e.thought = 'TRASH TSUNAMI - find a gap and jump';
         } else {
             const S = C.bowl;
             e.action = { name: 'bowl', t: 0, wind: S.wind, rel: S.wind, dur: S.wind + 6, lock: true };
             e.thought = 'BOWLING the pillar';
         }
-        e.atk.club = Infinity;
+        e.atkAt.club = Infinity;
     }
 
     // Host side of the club moves: when each one hits, and who.
@@ -2244,7 +2244,7 @@ class HoardKingMind extends HoardmaneMind {
         const done = () => {
             if (a.t >= a.dur) {
                 e.action = null;
-                e.atk.club = now + C.every[0] + Rng.ai() * (C.every[1] - C.every[0]);
+                e.atkAt.club = now + C.every[0] + Rng.ai() * (C.every[1] - C.every[0]);
             }
         };
         // Faces where the target will be when the blow lands (harder to sidestep late).
@@ -2434,7 +2434,7 @@ class HoardKingMind extends HoardmaneMind {
             }
             if (a.t >= a.dur) {
                 e.action = null;
-                e.atk.club = now + 0.6;
+                e.atkAt.club = now + 0.6;
             }
             return;
         }
@@ -2445,7 +2445,7 @@ class HoardKingMind extends HoardmaneMind {
             }
             if (a.t >= a.dur) {
                 e.action = null;
-                e.atk.club = now + 0.6;
+                e.atkAt.club = now + 0.6;
             }
         }
     }
