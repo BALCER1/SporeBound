@@ -277,6 +277,7 @@ const Game = {
         Loading.cancel();
         BossBar.hide(true);
         BossCam.stop();
+        Sfx.stopMusic(1.5);
         Enemies.clear();
         Turrets.clear();
         GroundFX.clear();
@@ -327,6 +328,7 @@ const Game = {
         this.el.deadInfo.textContent = node ? `${who} on stage ${node.layer + 1} of ${RunMap.layers.length}.` : '';
         MapView.close();
         RunStats.show('dead', true);
+        Sfx.stopMusic(2);
         this.setState('dead');
         document.exitPointerLock();
         this.unloadRoom();

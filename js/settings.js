@@ -30,8 +30,7 @@ const Settings = {
         crossColor: '#ffffff',
         crossOpacity: 0.7,
         crossOutline: false,
-        // Audio (0..1). Only interface sounds exist yet (js/sfx.js); effects and music are saved
-        // for later.
+        // Audio (0..1): interface sounds, gameplay effects, music (the boss fight). js/sfx.js.
         volMaster: 0.8,
         volUi: 0.7,
         volSfx: 0.8,
@@ -266,7 +265,7 @@ const Settings = {
         root.classList.toggle('q-low', v.quality === 'low');
         root.style.setProperty('--ui-scale', v.uiScale);
         Crosshair.apply(v);
-        Sfx.setVolumes(v.volMaster, v.volUi, v.volSfx);
+        Sfx.setVolumes(v.volMaster, v.volUi, v.volSfx, v.volMusic);
 
         CONFIG.fov = v.fov;
         camera.fov = v.fov;

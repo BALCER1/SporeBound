@@ -471,6 +471,39 @@ class HoardKing extends Hoardmane {
         this.anger = 0;
         this.fellStage = 0;
         this.podAlive = 4;
+        // Sounds: grain timers for the rolling log and the tsunami, the log's last bounce, the
+        // whirl's last half turn.
+        this.logT = 0;
+        this.logFor = null;
+        this.logB = 0;
+        this.tsuT = 0;
+        this.whirlFor = null;
+        this.whirlN = -1;
+        Sfx.preload(Sfx.group('hk-').concat(['music-hoardking', 'roar', 'charge']));
+    }
+
+    // The recorded roar (media/audio/roar.mp3) when it wakes and when the Ruin starts; its other
+    // roars are the Hoardmane's, deeper.
+    roarSound(a) {
+        if ((a && a.wake) || this.bphase >= 4) {
+            Sfx.clip('roar', this.pos, { reach: 3, gap: 2 });
+        } else {
+            this.snd('roar');
+        }
+    }
+
+    landSound(at) {
+        Sfx.at('boomHeavy', at, 2);
+        this.snd('clatter', at);
+    }
+
+    // The boss music (media/audio/music-hoardking.mp3): fades in as it wakes and loops until it
+    // dies, while this player is in the hall (every client, so late joiners get it too).
+    musicFx() {
+        const a = this.action;
+        if (Game.present && (this.bphase >= 1 || (a && a.wake))) {
+            Sfx.music('music-hoardking');
+        }
     }
 
     buildModel() {
@@ -682,6 +715,10 @@ class HoardKing extends Hoardmane {
                 }
                 Enemies.shake(2);
                 Sfx.at('boomHeavy', this.pos);
+                if (phase === 3) {
+                    // The ceiling chains let go.
+                    Sfx.clip('hk-chains', this.pos, { reach: 3 });
+                }
                 for (let i = 0; i < 12; i++) {
                     HKPile.spillAt(1 + Math.random() * 4, 2);
                 }
@@ -760,6 +797,7 @@ class HoardKing extends Hoardmane {
             HoardmaneKit.spill(_hkv, DETAIL.deathFx === 'simple' ? 6 : 16, 6, HM_BITS);
             Enemies.shake(1.8);
             Sfx.at('boomHeavy', this.pos);
+            this.landSound(_hkv);
         }
         if (!this.puppet && this.mind && this.pounding) {
             this.pounding = false;
@@ -783,6 +821,7 @@ class HoardKing extends Hoardmane {
         }
         BossBar.victory(HK.win);
         Sfx.at('boomHeavy', this.pos);
+        Sfx.stopMusic();
         Enemies.shake(1.2);
     }
 
@@ -794,6 +833,7 @@ class HoardKing extends Hoardmane {
         this.waveFx(dt);
         this.tsunamiFx(dt);
         this.browFx(dt);
+        this.musicFx();
         // Asleep: a slow, rumbling snore, a puff of dust off its back.
         if (this.bphase === 0 && !this.engaged && (this.snoreT -= dt) <= 0) {
             this.snoreT = 2.6 + Math.random();
@@ -980,6 +1020,22 @@ class HoardKing extends Hoardmane {
                 this.log.position.set(x, R + hop + Enemies.floorAt(x, 3, z), z);
                 this.log.rotation.y = Math.atan2(a.dir.x, a.dir.z);
                 this.logSpin.rotation.x = s / R;
+                if (this.logFor !== a) {
+                    this.logFor = a;
+                    this.logB = 0;
+                }
+                if (s > 0 && s < a.dist) {
+                    // The roll's rumble follows the log; a knock at every bounce.
+                    if ((this.logT -= dt) <= 0) {
+                        this.logT = 0.2;
+                        this.snd('logRoll', this.log.position);
+                    }
+                    const b = Math.floor(s * 0.7 / Math.PI);
+                    if (b !== this.logB) {
+                        this.logB = b;
+                        this.snd('logBump', this.log.position);
+                    }
+                }
                 if (s < a.dist) {
                     const n = Math.random() < dt * 30 ? 2 : 0;
                     for (let i = 0; i < n; i++) {
@@ -1138,9 +1194,12 @@ class HoardKing extends Hoardmane {
         if (a.name === 'tear') {
             if (beat(1, 0)) {
                 Enemies.shake(0.6);
+                this.snd('growl');
             }
             if (beat(2, a.at)) {
                 HKPile.tear(room, a.pillar, false);
+                this.snd('tear');
+                this.snd('grunt');
             }
             if (beat(4, a.at + 0.6)) {
                 Enemies.shake(1.2);
@@ -1149,6 +1208,10 @@ class HoardKing extends Hoardmane {
             return true;
         }
         if (a.name === 'cslam') {
+            if (beat(8, Math.max(0, a.wind - 0.3))) {
+                this.snd('grunt');
+                this.snd('swing');
+            }
             if (beat(1, Math.max(0, a.wind - 0.45))) {
                 mark({ kind: 'strip', r0: 2, r1: C.slam.reach[1], w: C.slam.width * 2, turn: true, dur: Math.min(a.wind, 0.45) + a.strike });
             }
@@ -1160,6 +1223,10 @@ class HoardKing extends Hoardmane {
         if (a.name === 'tsunami') {
             if (beat(1, 0)) {
                 Sfx.at('mortarHeavy', this.pos);
+                this.snd('growl');
+                if (Math.random() < 0.5) {
+                    Sfx.clip('charge', this.pos, { reach: 2.5 });
+                }
             }
             if (beat(2, a.wind + 0.12)) {
                 impact(1.3);
@@ -1171,7 +1238,8 @@ class HoardKing extends Hoardmane {
                 mark({ kind: 'arc', a0: -C.slash.arc / 2, a1: C.slash.arc / 2, r0: 2, r1: C.slash.reach[1], dur: 0.35 + a.sweep * 0.5 });
             }
             if (beat(2, a.wind) || (a.n > 1 && beat(4, a.wind + a.sweep * (1 + C.slash.twice)))) {
-                Sfx.at('mortar', this.pos);
+                this.snd('grunt');
+                this.snd('swing');
             }
             if (a.t > a.wind && a.t < HK.slashEnd(a) && this.clubG && Math.random() < 0.6) {
                 _hkv.set(this.ctip.x, this.pos.y + 0.2, this.ctip.z);
@@ -1182,6 +1250,19 @@ class HoardKing extends Hoardmane {
         if (a.name === 'whirl') {
             if (beat(1, 0)) {
                 mark({ kind: 'ring', r0: C.whirl.reach[0], r1: C.whirl.reach[1], dur: a.wind + 0.4 });
+                this.snd('growl');
+            }
+            // A swing sound every half turn.
+            if (this.whirlFor !== a) {
+                this.whirlFor = a;
+                this.whirlN = -1;
+            }
+            if (a.t > a.wind) {
+                const n = Math.floor(HK.spinAt(a) / Math.PI);
+                if (n > this.whirlN) {
+                    this.whirlN = n;
+                    this.snd('swing', this.clubG ? this.ctip : this.pos);
+                }
             }
             if (a.t > a.wind && this.clubG && Math.random() < 0.7) {
                 _hkv.set(this.ctip.x, this.pos.y + 0.2, this.ctip.z);
@@ -1193,8 +1274,13 @@ class HoardKing extends Hoardmane {
             if (beat(1, Math.max(0, a.wind - 0.5))) {
                 mark({ kind: 'strip', r0: 3, r1: 45, w: (CONFIG.hoardKing.pillars.height - CONFIG.hoardKing.pillars.stump) + 1, turn: true, dur: 0.5 });
             }
+            if (beat(8, 0)) {
+                this.snd('growl');
+                Sfx.clip('charge', this.pos, { reach: 2.5 });
+            }
             if (beat(2, a.rel)) {
                 Sfx.at('mortarHeavy', this.pos);
+                this.snd('grunt');
                 Enemies.shake(1);
                 _hkv.set(this.pos.x + Math.sin(this.yaw) * 4, this.pos.y + 0.1, this.pos.z + Math.cos(this.yaw) * 4);
                 GroundFX.slam({ point: _hkv, radius: 5, color: floorC, glow: HK.glow, power: 0.8 });
@@ -1203,6 +1289,7 @@ class HoardKing extends Hoardmane {
                 Enemies.shake(1.2);
                 if (this.log) {
                     Sfx.at('boomHeavy', this.log.position);
+                    this.snd('clatter', this.log.position);
                     HoardmaneKit.spill(this.log.position, DETAIL.deathFx === 'simple' ? 4 : 12, 5, HM_BITS);
                     fx.burst(this.log.position, 30, HoardmaneKit.dust, 5, 1.1, { up: 0.6, grav: 1, drag: 2 });
                 }
@@ -1211,6 +1298,7 @@ class HoardKing extends Hoardmane {
         }
         if (a.name === 'lift') {
             if (beat(1, a.at)) {
+                this.snd('grunt');
                 Enemies.shake(0.5);
                 fx.burst(foot, 16, HoardmaneKit.dust, 4, 0.9, { up: 0.6, grav: 1, drag: 2 });
             }
@@ -1266,8 +1354,12 @@ class HoardKing extends Hoardmane {
         const x = a.from.x + a.dir.x * s;
         const z = a.from.z + a.dir.z * s;
         this.tsu.position.set(x, Enemies.floorAt(x, 3, z), z);
-        // Tumbling: the junk churns as it rolls.
+        // Tumbling: the junk churns as it rolls (and roars, the sound following the wall).
         this.tsu.children[0].position.y = 0.15 * Math.sin(a.t * 14);
+        if ((this.tsuT -= dt) <= 0) {
+            this.tsuT = 0.2;
+            this.snd('junkWave', this.tsu.position);
+        }
         const n = Math.min(8, Math.round(dt * 60 * DETAIL.particles));
         for (let i = 0; i < n; i++) {
             const off = (Math.random() - 0.5) * T.width;
@@ -1327,6 +1419,10 @@ class HoardKing extends Hoardmane {
                     fx.burst(at, 8, HoardmaneKit.dust, 2.5, 0.8, { up: 0.4, grav: 0.5, drag: 2 });
                 }
             }
+            // The roar (the recording's loud part starts 0.5 s in, so it lands with the shake).
+            if (beat(2048, 2.9)) {
+                this.roarSound(a);
+            }
             if (beat(1024, 3.4)) {
                 Enemies.shake(1.6);
                 Sfx.at('boomHeavy', this.pos);
@@ -1344,15 +1440,29 @@ class HoardKing extends Hoardmane {
             // Fists come down on the pile: a thud each time, a big one at the hit.
             if (a.kind === 'wreck' || a.kind === 'barrage') {
                 // Throws: a grunt and a shove of dust at each release, no ground slam.
+                if (beat(16, 0)) {
+                    this.snd('growl');
+                    if (Math.random() < (a.kind === 'wreck' ? 0.5 : 0.3)) {
+                        Sfx.clip('charge', this.pos, { reach: 2.5 });
+                    }
+                }
                 if (beat(1, a.wind)) {
                     Enemies.shake(a.kind === 'wreck' ? 0.9 : 0.4);
                     Sfx.at('mortarHeavy', this.pos);
+                    this.snd('grunt');
+                    this.snd('whoosh', this.j.arms[1].hold.getWorldPosition(_hkv));
                 }
-            } else if (beat(1, a.wind)) {
-                GroundFX.slam({ point: foot, radius: a.kind === 'slam' ? 9.5 : 6, color: new THREE.Color(HK.floor), glow: HK.glow, power: 1 });
-                Enemies.shake(a.kind === 'slam' ? 1.1 : 0.8);
-                Sfx.at('boomHeavy', this.pos);
-                fx.burst(foot, 30, HoardmaneKit.dust, 4, 1, { up: 0.6, grav: 1, drag: 2 });
+            } else {
+                // Slams: a grunt as the fists go up.
+                if (beat(16, Math.max(0, a.wind - 0.35))) {
+                    this.snd('grunt');
+                }
+                if (beat(1, a.wind)) {
+                    GroundFX.slam({ point: foot, radius: a.kind === 'slam' ? 9.5 : 6, color: new THREE.Color(HK.floor), glow: HK.glow, power: 1 });
+                    Enemies.shake(a.kind === 'slam' ? 1.1 : 0.8);
+                    Sfx.at('boomHeavy', this.pos);
+                    fx.burst(foot, 30, HoardmaneKit.dust, 4, 1, { up: 0.6, grav: 1, drag: 2 });
+                }
             }
             if (a.kind === 'avalanche' && (beat(2, a.wind + 0.45) || beat(4, a.wind + 0.9))) {
                 Enemies.shake(0.5);
@@ -1361,6 +1471,17 @@ class HoardKing extends Hoardmane {
         } else if (a.name === 'stagger' && beat(1, 0.05)) {
             fx.burst(foot, 30, HoardmaneKit.dust, 4, 1.1, { up: 0.6, grav: 1, drag: 2 });
             Enemies.shake(1);
+            this.snd('growl');
+        } else if (a.name === 'rush' && beat(1, 0)) {
+            // Bull rush: the charge sting and a growl as it breaks into a run.
+            Sfx.clip('charge', this.pos, { reach: 2.5 });
+            this.snd('growl');
+        } else if (a.name === 'skid' && beat(1, 0)) {
+            this.snd('skid');
+        } else if (a.name === 'dazed' && beat(1, 0)) {
+            // It ran into a wall.
+            Sfx.at('boom', this.pos, 2);
+            this.snd('growl');
         } else if (this.clubBeats(a, beat, foot)) {
             // (club moves)
         } else if (a.name === 'quake' && beat(1, 0)) {
@@ -2593,6 +2714,9 @@ const HOARDKING_DEF = (() => {
         navRadius: D.navRadius * s,
         move: Object.assign({}, D.move, { reach: D.move.reach * s, turn: 1.05 }),
         shotScale: C.shotScale,
+        // Sounds (`Hoardmane.snd`): its own bigger, lower takes (hk-*), heard across the hall.
+        sfx: 'hk',
+        earshot: 2,
         brain: Object.assign({}, D.brain, {
             sight: 55, near: 9, eye: D.brain.eye * s,
             swipeReach: C.swipeRange + 1.4, swipeDmg: Math.round(D.brain.swipeDmg * k), swipeKnock: D.brain.swipeKnock * k,
@@ -2655,7 +2779,8 @@ const HOARDKING_DEF = (() => {
             Enemies.fx.burst(at, 26, HoardmaneKit.dust, 4.5, 0.9, { up: 0.5, grav: 2, drag: 2 });
             HoardmaneKit.spill(at, DETAIL.deathFx === 'simple' ? 2 : 7, 4, HM_BITS);
             Enemies.shake(0.6, at);
-            Sfx.at('boom', at);
+            Sfx.at('boom', at, 1.5);
+            Sfx.clip('hk-clatter', at, { reach: 1.5, gap: 0.05 });
         },
         hit(p, at, who) {
             const d = p.data;
@@ -2700,7 +2825,8 @@ const HOARDKING_DEF = (() => {
             Enemies.fx.burst(at, simple ? 14 : 36, HoardmaneKit.dust, 7, 1.2, { up: 0.5, grav: 2, drag: 2 });
             HoardmaneKit.spill(at, simple ? 6 : 16, 8, HM_BITS);
             Enemies.shake(1.6, at);
-            Sfx.at('boomHeavy', at);
+            Sfx.at('boomHeavy', at, 2);
+            Sfx.clip('hk-clatter', at, { reach: 2, gap: 0.05 });
         },
         hit(p, at, who) {
             const d = p.data;
@@ -2732,7 +2858,22 @@ const HOARDKING_DEF = (() => {
             mesh: () => HKPile.xMesh(),
             draw: (obj, z, dt) => {
                 obj.scale.setScalar(z.radius);
-                HKPile.xDraw(obj, z.dur - 0.15 - z.t, z.dur - 0.15, dt || 0);
+                const left = z.dur - 0.15 - z.t;
+                HKPile.xDraw(obj, left, z.dur - 0.15, dt || 0);
+                // Sound warnings: a chain rattle and pings as the X appears, a whistle just before
+                // it lands (every client draws its own X, so every client hears them). The loading
+                // screen's hidden sample (id -1) stays silent.
+                if (z.id < 0) {
+                    return;
+                }
+                if (!z.warned) {
+                    z.warned = true;
+                    Sfx.clip('hk-fallwarn', z.pos, { reach: 1.6, gap: 0.05 });
+                }
+                if (!z.whistled && left < 0.75) {
+                    z.whistled = true;
+                    Sfx.clip('hk-whistle', z.pos, { reach: 1.4, gap: 0.05 });
+                }
             }
         } : { type: 'puddle', color: 0xff2a1a, color2: 0x801008, opacity: 0.5, spores: 0 }
     });

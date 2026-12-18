@@ -28,9 +28,13 @@ const CONFIG = {
     // low-pass that keeps them warm (Hz), and the room reverb (wet level, length in seconds).
     // `world`: gameplay sounds placed in the room (`Sfx.at`): full volume within `near` m of the
     // camera, silent at `far`, and the low-pass falls from `bright` to `dull` Hz with distance.
+    // `clips`: level of the recorded sounds (`Sfx.clip`, media/audio). `music`: level under the
+    // Music slider, fade-in and fade-out seconds.
     sfx: {
         level: 1, gap: { any: 0.04, hover: 0.06 }, warmth: 3200, reverb: 0.22, room: 1.1,
-        world: { near: 6, far: 70, bright: 2600, dull: 450 }
+        world: { near: 6, far: 70, bright: 2600, dull: 450 },
+        clips: 0.9,
+        music: { level: 0.55, fadeIn: 4, fadeOut: 5 }
     },
     // Crosshair base size in px per style, at Settings > Interface > Size 100% (js/crosshair.js).
     crosshair: { dot: 6, cross: 16, gap: 20, circle: 18 },

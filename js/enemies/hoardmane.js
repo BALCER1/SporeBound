@@ -730,6 +730,7 @@ class Hoardmane extends Enemy {
     constructor(def, x, y, z) {
         super(def, x, y, z);
         HoardmaneKit.build();
+        Sfx.preload(Sfx.group('hm-'));
         const C = CONFIG.hoardmane;
         this.parts = [];
         this.flashList = [];
@@ -1163,6 +1164,7 @@ class Hoardmane extends Enemy {
             return;
         }
         HoardmaneKit.spill(at, DETAIL.deathFx === 'simple' ? 6 : 20, 4.5, HM_BITS);
+        this.snd('rip', at);
         Enemies.fx.burst(at, 34, HoardmaneKit.scrap, 4, 0.7, { grav: 6 });
         Enemies.fx.burst(at, 20, HoardmaneKit.tarp, 3.5, 0.7, { grav: 6 });
         Enemies.fx.burst(at, 22, HoardmaneKit.dust, 3, 0.9, { up: 0.5, grav: 1, drag: 2 });
@@ -1199,6 +1201,15 @@ class Hoardmane extends Enemy {
         _hdv.set(this.pos.x, this.pos.y + 2.4, this.pos.z);
         Enemies.fx.burst(_hdv, simple ? 12 : 26, HoardmaneKit.flesh, 3, 0.8, { up: 0.5, grav: 2 });
         Enemies.shake(0.25, this.pos);
+        this.snd('growl');
+    }
+
+    // Its body hitting the floor when it dies.
+    landSound(at) {
+        Sfx.at('boom', at);
+        if (!this.ripped) {
+            this.snd('clatter', at);
+        }
     }
 
     updateDying(dt, now) {
@@ -1245,6 +1256,7 @@ class Hoardmane extends Enemy {
                 HoardmaneKit.spill(at, this.ripped ? 6 : 16, 3.5, HM_BITS);
             }
             Enemies.shake(0.7, this.pos);
+            this.landSound(at);
         }
         d.eye.color.copy(HoardmaneKit.eyeColor).multiplyScalar(Math.max(0, 1 - t / 2.2) * (Math.random() < 0.15 ? 0.4 : 1));
         if (t >= 5.5) {
@@ -1417,6 +1429,12 @@ class Hoardmane extends Enemy {
         if (a.name === 'dig') {
             // Noisy rummaging: the pile heaves and rattles, junk and scraps tumble out, and now
             // and then it tosses aside something it did not want.
+            if (beat(8, 0.05)) {
+                this.snd('grunt');
+            }
+            if (near && a.t > 0.2 && a.t < a.dur - 0.2 && Math.random() < dt * 3.5) {
+                this.snd('rummage', this.j.pack.getWorldPosition(_hdv));
+            }
             if (near && a.t > 0.3 && a.t < a.dur - 0.25 && Math.random() < dt * 4) {
                 const at = this.j.pack.localToWorld(_hdv.set((Math.random() - 0.5) * 1.8, 0.5 + Math.random() * 2.2, -0.6 - Math.random() * 0.7));
                 _hdv2.set((Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3);
@@ -1428,18 +1446,26 @@ class Hoardmane extends Enemy {
                 const at = this.holdPoint(_hdv);
                 _hdv2.set(-Math.sin(this.yaw) * 3 + (Math.random() - 0.5) * 3, 4 + Math.random() * 2, -Math.cos(this.yaw) * 3 + (Math.random() - 0.5) * 3);
                 HoardmaneKit.bit(HM_BITS[Math.floor(Math.random() * HM_BITS.length)], at, _hdv2, 2.5);
+                this.snd('whoosh', at);
             }
             if (near && Math.random() < dt * 10) {
                 const at = this.j.pack.localToWorld(_hdv.set((Math.random() - 0.5) * 1.8, 1 + Math.random() * 2, -0.7));
                 fx.emit(at.x, at.y, at.z, (Math.random() - 0.5) * 0.8, 0.8 + Math.random(), (Math.random() - 0.5) * 0.8, HoardmaneKit.scrap, 0.6, 4, 1);
             }
         } else if (a.name === 'pull') {
+            if (beat(2, 0.1)) {
+                this.snd('grunt');
+            }
             if (beat(1, 0.15) && a.item !== 'capling') {
                 const at = this.holdPoint(_hdv);
                 fx.burst(at, 14, HoardmaneKit.colors[a.variant || a.item], 2.5, 0.6, { grav: 1 });
                 fx.burst(at, 6, HoardmaneKit.scrap, 2, 0.5, { grav: 6 });
             }
         } else if (a.name === 'throw') {
+            if (beat(2, Math.max(0, a.release - 0.12))) {
+                this.snd('grunt');
+                this.snd('whoosh', this.holdPoint(_hdv));
+            }
             if (beat(1, a.release) && a.item !== 'capling') {
                 const at = this.holdPoint(_hdv);
                 fx.burst(at, 8, HoardmaneKit.colors[a.variant || a.item], 3, 0.4, { grav: 0.5 });
@@ -1448,6 +1474,7 @@ class Hoardmane extends Enemy {
             // No mouth: it crushes the mushroom into its chest and soaks the spores up.
             if (beat(1, a.bite)) {
                 this.spine().localToWorld(_hdv.set(0, 1.6, 1.2));
+                this.snd('squelch', _hdv);
                 fx.burst(_hdv, 26, HoardmaneKit.colors.heal, 2.5, 0.9, { up: 1.2, grav: -0.5 });
                 CommFX.ring(_hdv, HM_ITEM_COLOR.heal, 2.4, 0.7);
             }
@@ -1456,6 +1483,9 @@ class Hoardmane extends Enemy {
                 fx.emit(_hdv.x, _hdv.y, _hdv.z, 0, 0.9 + Math.random(), 0, HoardmaneKit.colors.heal, 0.9, -0.5, 1);
             }
         } else if (a.name === 'roar') {
+            if (beat(8, 0.1)) {
+                this.roarSound(a);
+            }
             if (beat(1, 0.25)) {
                 this.spine().localToWorld(_hdv.set(0, 1.8, 1.0));
                 fx.burst(_hdv, 40, HoardmaneKit.rage, 4, 0.9, { up: 0.6, grav: 1 });
@@ -1467,6 +1497,10 @@ class Hoardmane extends Enemy {
                 this.swKick(1);
             }
         } else if (a.name === 'swipe') {
+            if (beat(2, Math.max(0, a.wind - 0.2))) {
+                this.snd('grunt');
+                this.snd('whoosh', this.j.arms[a.side].hand.getWorldPosition(_hdv));
+            }
             if (beat(1, a.wind + 0.05)) {
                 this.j.arms[a.side].hand.getWorldPosition(_hdv);
                 fx.burst(_hdv, 10, HoardmaneKit.flesh, 4, 0.4, { grav: 2 });
@@ -1474,6 +1508,9 @@ class Hoardmane extends Enemy {
                 this.swKick(1.2);
             }
         } else if (a.name === 'rise') {
+            if (beat(2, 0.05)) {
+                this.snd('growl');
+            }
             if (beat(1, 0.1)) {
                 _hdv.set(this.pos.x, this.pos.y + 0.2, this.pos.z);
                 fx.burst(_hdv, 14, HoardmaneKit.dust, 2.5, 0.9, { up: 0.2, grav: 1, drag: 2 });
@@ -1484,6 +1521,20 @@ class Hoardmane extends Enemy {
     spine() {
         this.j.spine.updateWorldMatrix(true, false);
         return this.j.spine;
+    }
+
+    // One of its sound files (media/audio/sfx): `def.sfx` picks the set ('hm', or 'hk' for the
+    // Hoard King's bigger, lower takes; a sound the set lacks comes from 'hm'), `def.earshot`
+    // carries it further. A take at random, pitch varied a little. Every client plays its own.
+    snd(name, pos) {
+        const key = name.toLowerCase();
+        const own = (this.def.sfx || 'hm') + '-' + key;
+        Sfx.clip(Sfx.files[own] ? own : 'hm-' + key, pos || this.pos, { reach: this.def.earshot || 1, rate: 0.95 + Math.random() * 0.1, gap: 0.04 });
+    }
+
+    // The roar action's sound (the Hoard King plays a recording instead).
+    roarSound() {
+        this.snd('roar');
     }
 
     // Batched with vertex colours: three draw calls (matte, shiny, glow) inside a sphere that fits it
@@ -1545,6 +1596,7 @@ class Hoardmane extends Enemy {
                 Enemies.fx.burst(_hdv, 3, HoardmaneKit.dust, 1.2, 0.6, { up: 0.2, grav: 1, drag: 2 });
                 Enemies.shake(0.07 + 0.05 * run, _hdv);
                 this.sw.vx += 0.5 + 0.8 * run;
+                this.snd('step', _hdv);
             }
         }
         const s = Math.sin(this.phase);
@@ -3229,6 +3281,7 @@ const HOARDMANE_DEF = {
         trail: trail(spore, 30, -0.2),
         burst(p, at) {
             em(at, spore, 50, 5, 1, { up: 0.6, grav: 0.5 });
+            Sfx.clip('hm-puff', at);
             CommFX.ring(at, HM_ITEM_COLOR.spore, D.hazards.spores.radius, 0.6);
             Enemies.shake(0.3, at);
         },
@@ -3242,6 +3295,7 @@ const HOARDMANE_DEF = {
         trail: trail(slime, 25, 4),
         burst(p, at) {
             em(at, slime, 36, 4.5, 0.6, { grav: 8 });
+            Sfx.clip('hm-squelch', at);
             CommFX.ring(at, HM_ITEM_COLOR.slime, D.items.slime.splash, 0.5);
         },
         hit(p, at, who) {
@@ -3264,6 +3318,7 @@ const HOARDMANE_DEF = {
         trail: trail(gas, 30, -0.3),
         burst(p, at) {
             em(at, gas, 30, 3.5, 0.8, { up: 0.5, grav: 0 });
+            Sfx.clip('hm-hiss', at);
             HoardmaneKit.spill(at, 3, 2, ['bitBolt']);
         },
         hit(p, at) {
@@ -3281,6 +3336,8 @@ const HOARDMANE_DEF = {
                 CommFX.ring(at, HM_ITEM_COLOR[key], D.items[key].splash, 0.4);
                 HoardmaneKit.spill(at, DETAIL.deathFx === 'simple' ? 3 : 8, 3.5, [bits]);
                 Enemies.shake(0.5, at);
+                Sfx.at('boom', at);
+                Sfx.clip(key === 'rock' ? 'hm-clatter' : 'hm-logbump', at);
             },
             hit(p, at, who) {
                 direct(p, who, at);
@@ -3295,6 +3352,7 @@ const HOARDMANE_DEF = {
         trail: trail(col(0xff2626), 14, 1),
         burst(p, at) {
             em(at, col(0xd0d4d8), 8, 2.5, 0.35, { grav: 10 });
+            Sfx.clip('hm-clink', at);
         },
         hit(p, at, who) {
             const H = D.hazards.trap;
@@ -3320,6 +3378,7 @@ const HOARDMANE_DEF = {
                 if (sprung && !obj.userData.snapped) {
                     obj.userData.snapped = true;
                     em(obj.position, col(0xffd0a0), 14, 3.5, 0.3, { up: 1, grav: 10 });
+                    Sfx.clip('hm-snap', obj.position);
                     Enemies.shake(0.35, obj.position);
                 }
                 const end = clamp01((z.t - (z.dur - 0.4)) / 0.4);

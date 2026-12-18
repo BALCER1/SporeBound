@@ -1043,6 +1043,32 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   with distance from the camera (`CONFIG.sfx.world`: full within `near`, silent at `far`, low-pass
   `bright` to `dull`). `tone` and `noise` connect to `Sfx.dest` (a per-sound gain, filter and panner)
   while `at` runs, otherwise to the interface bus. Every client plays its own copy.
+- New sounds are mp3 files, never synthesized in code (the menu and Spitecap sounds predate this).
+  Files are listed in `Sfx.files` (a name -> one path, or several takes; `clip` picks a take at
+  random). `Sfx.preload(names)` fetches and decodes (`Sfx.group(prefix)` lists names; an enemy's
+  constructor preloads what it needs); `Sfx.clip(name, pos, { gain, rate, reach, gap })` plays one
+  placed in the room on the `clean` bus (effects volume x `CONFIG.sfx.clips`, no warm filter: the
+  files have it baked in). `Sfx.music(name)` (idempotent, so call it every frame) fades a looping
+  track in over `CONFIG.sfx.music.fadeIn` on the music bus (master x Music slider x `music.level`,
+  straight to the speakers); `Sfx.stopMusic(fade)` fades it out. `Game.unloadRoom` and `Game.die`
+  stop it. A take that fails to load is skipped; a sound with no takes loaded stays silent.
+  `Sfx.at(name, pos, reach)` still plays the old synthesized `world` sounds.
+- The user will replace every sound effect with their own files eventually: the generated ones are
+  placeholders. Keep each sound one clearly named file or set of numbered takes in `Sfx.files`, so
+  replacing a file (same name) is all it takes.
+- Hoardmane and Hoard King effects: `media/audio/sfx/hm-*` and `hk-*` (`<name>-<take>.mp3`), made
+  outside the repo by a generator the user keeps in `Downloads/sporebound-sound-tools` (rendered
+  offline, encoded with lameenc). `Hoardmane.snd(name, pos)` plays its def's set (`def.sfx`: 'hm',
+  or 'hk' for the King, falling back to 'hm') with a little pitch variation, `def.earshot` x the
+  distances. Sounds live in `beats` / `kingBeats` / `clubBeats` (cosmetic moments every client
+  works out from the action), footfalls in `drawPose`, impacts in the `EnemyShots` / `Hazards`
+  looks. Moving sounds (the rolling log, the trash tsunami) are short takes replayed every 0.2 s at
+  the moving position.
+- The Hoard King's audio: `music-hoardking` from the wake until it dies (`musicFx`, while
+  `Game.present`), the `roar` recording at the intro and when the Ruin starts (`roarSound`), the
+  `charge` recording on a bull rush, a bowl, sometimes a tsunami, wreck or barrage throw. The Falling's
+  `hk-fall` X plays `hk-fallwarn` when it appears and `hk-whistle` 0.75 s before impact (not for the
+  loading sample, id -1).
 - Sounds come from: `Menus` (hover and click on any `.screen` control, pause opening, run start
   from the menu or lobby, death, run complete), `Lobby.say` / `Profile.say` (error messages),
   `Lobby.showLobby` (roster grew or shrank, someone readied or un-readied), `Lobby.leave`, `MapView` (node hover and pick).
