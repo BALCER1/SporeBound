@@ -54,8 +54,16 @@ const Lobby = {
         Net.onClosed = text => this.kicked(text);
         Net.on('start', msg => {
             Coop.begin();
-            Game.startRun(msg.seed);
+            Game.startRun(msg.seed, Threat.valid(msg.diff));
         });
+        // Difficulty vote (js/threat.js): your own vote; the tally is in the host note line.
+        this.diffUi = Threat.picker(document.getElementById('lobbyDiff'),
+            () => Net.active ? Net.voteOf(Net.id) : 'normal',
+            d => {
+                if (Net.active && !Net.started) {
+                    Net.setVote(d);
+                }
+            });
         DB.watch(() => this.showMulti());
 
         const wanted = new URLSearchParams(location.search).get('lobby');
@@ -410,6 +418,12 @@ const Lobby = {
         e.lobbyHostNote.textContent = status + (Net.isHost
             ? waiting ? '  ·  Start unlocks when everyone is ready' : '  ·  Everyone is ready'
             : waiting ? '' : '  ·  Waiting for the host to start');
+        if (this.diffUi) {
+            this.diffUi.refresh();
+            const n = d => Net.roster.filter(p => Net.voteOf(p.id) === d).length;
+            document.getElementById('lobbyDiffTally').textContent =
+                Threat.LEVELS.map(d => Threat.NAMES[d] + ' ' + n(d)).join('  ·  ') + '  →  ' + Threat.NAMES[Net.voteResult()];
+        }
     },
 
     toggleReady() {
@@ -460,7 +474,7 @@ const Lobby = {
             return;
         }
         Coop.begin();
-        Game.startRun(seed);
+        Game.startRun(seed, Net.voteResult());
     },
 
     leave() {

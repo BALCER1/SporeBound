@@ -15,10 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 27,
-    coopEnemyCount: 0.3,
-    coopEnemyDamage: 0.3,
-    coopEnemyHealth: 0,
+    netVersion: 28,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -113,6 +110,45 @@ const CONFIG = {
         },
         // Highest multiplier each stat can reach from items (1 = no bonus).
         caps: { damage: 4, rate: 2.5, speed: 1.5 }
+    },
+    // Enemy scaling (js/threat.js). The host works out one threat number per room, when the room's
+    // enemies load:
+    //   threat = difficulty x (1 + depth x layer + minutes x fight minutes + items x party item power)
+    // `layer` is the map layer of the room (0 = first room), fight minutes count only while enemies
+    // are alive in a combat, elite or boss room, and party item power is the average over the party of
+    // each player's summed rarity `power` (CONFIG.items.rarities). Normal, first room, no items = 1.
+    // Each enemy stat is then 1 + stat.k x (threat - 1), kept between stat.min and stat.max:
+    // hp, damage (to players), rate (attack cooldowns run faster), speed (move speed), count.
+    // `party` is the extra per player beyond the first (applied on top, as before the threat score).
+    threat: {
+        difficulty: { easy: 0.8, normal: 1, hard: 1.3 },
+        depth: 0.06,        // per map layer
+        minutes: 0.025,     // per minute of fighting
+        items: 0.02,        // per point of average item power (a legendary is 12)
+        clockRooms: ['combat', 'elite', 'boss'],
+        clockNeedsEnemies: false,   // true: the clock only runs while enemies are alive in the room
+        // The run clock's tier strip (HUD, top right): name, threat where the tier starts, colour.
+        // Purely a readout of the live threat; nothing reads the tiers for gameplay.
+        tiers: [
+            ['Dormant', 0, '#8fc6b4'],
+            ['Stirring', 1.2, '#b5d48a'],
+            ['Sporing', 1.45, '#e6d277'],
+            ['Blooming', 1.75, '#efb460'],
+            ['Rampant', 2.1, '#ea8a55'],
+            ['Overgrown', 2.5, '#e0605a'],
+            ['Smothering', 3, '#c4456e'],
+            ['The Colony Knows', 3.6, '#9a3f8f'],
+            ['Consumed', 4.3, '#6b2f78']
+        ],
+        clockSync: 1,       // co-op: seconds between the host's clock messages (`clk`)
+        stats: {
+            hp:     { k: 1,    min: 0.5, max: 4 },
+            damage: { k: 0.6,  min: 0.5, max: 2.5 },
+            rate:   { k: 0.35, min: 0.7, max: 1.6 },
+            speed:  { k: 0.25, min: 0.8, max: 1.6 },
+            count:  { k: 0.4,  min: 0.6, max: 2 }
+        },
+        party: { hp: 0, damage: 0.3, count: 0.3 }
     },
     lobby: {
         heartbeat: 15,

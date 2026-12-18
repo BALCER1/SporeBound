@@ -14,6 +14,8 @@ const Settings = {
         // Dev start picked beside the main menu's DEV button: '' normal, 'arena' or an event id
         // (js/rooms/devarena.js checks it against the list once events are registered).
         devStart: '',
+        // Singleplayer difficulty (js/threat.js): 'easy', 'normal' or 'hard'. Co-op votes in the lobby.
+        difficulty: 'normal',
         // One preset (DETAIL.presets) instead of separate detail, lighting, particle, death effect
         // and antialiasing options.
         quality: 'high',

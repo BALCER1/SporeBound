@@ -298,6 +298,31 @@
     background: var(--panel);
 }
 
+/* Difficulty vote: your own pick, and the tally with the result. */
+.lobbyDiff {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .3rem;
+    padding: .45rem .8rem;
+    background: var(--panel);
+    border-radius: var(--radius-sm);
+}
+
+.lobbyDiff > span {
+    font-size: .8rem;
+    color: var(--muted);
+}
+
+#lobbyDiff button {
+    width: 6.5rem;
+}
+
+#lobbyDiffTally {
+    font-size: .8rem;
+    color: var(--muted);
+}
+
 .lobbyButtons {
     display: flex;
     flex-wrap: wrap;

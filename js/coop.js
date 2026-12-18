@@ -307,6 +307,10 @@ const Coop = {
         Net.on('hm', msg => this.hitReport(msg));
         Net.on('hurt', msg => this.hurt(msg));
         Net.on('slow', msg => this.slowed(msg));
+        // Run items: a guest sends its item ids to the host, the host passes everyone's on.
+        Net.on('inv', (msg, from) => this.inventory(msg, from));
+        Net.on('clk', msg => Threat.fromHost(msg));
+        Items.onChange = () => this.sendItems();
         Enemies.remote = {
             fire: shot => {
                 this.shotOut(shot).f = 1;
@@ -356,6 +360,38 @@ const Coop = {
         Players.onRemoteHurt = Net.isHost ? (p, dmg, o) => this.sendHurt(p, dmg, o) : null;
         Players.onRemoteSlow = Net.isHost ? (p, k, dur) => Net.sendTo(p.id, { t: 'slow', k: Math.round(k * 100) / 100, d: Math.round(dur * 100) / 100 }) : null;
         this.syncRoster();
+        this.sendItems();
+    },
+
+    // The local player's run item ids. A guest tells the host; the host tells every guest, with
+    // whose they are. Sent on every change (taking, dropping, bleeding out, a new run).
+    sendItems() {
+        if (!this.running) {
+            return;
+        }
+        const ids = Items.ids();
+        if (Net.isHost) {
+            Net.broadcast({ t: 'inv', p: Net.id, i: ids });
+        } else {
+            Net.send({ t: 'inv', i: ids });
+        }
+    },
+
+    inventory(msg, from) {
+        if (!this.running) {
+            return;
+        }
+        if (Net.isHost) {
+            if (!from || !Players.get(from)) {
+                return;
+            }
+            Items.setParty(from, msg.i);
+            Net.broadcast({ t: 'inv', p: from, i: Items.party[from] });
+            // A guest that joined after the host's last change has not heard the host's items yet.
+            Net.sendTo(from, { t: 'inv', p: Net.id, i: Items.ids() });
+        } else if (typeof msg.p === 'string' && msg.p !== Net.id) {
+            Items.setParty(msg.p, msg.i);
+        }
     },
 
     end() {
@@ -655,6 +691,8 @@ const Coop = {
             : mode === 'boomerang' ? (def.throwT ? def.throwT.damage : stats.damage)
             : mode === 'charged' ? stats.damage * 2 : stats.damage;
         const maxPellets = mode === 'charged' ? stats.pellets + 7 : stats.pellets;
+        // The guest's run items raise its damage (`Arsenal.shoot`), so the cap rises with them.
+        const boost = Items.modFor(Items.party[from], 'damage', String(msg.w));
         const vec = a => new THREE.Vector3(+a[0] || 0, +a[1] || 0, +a[2] || 0);
         const origin = Array.isArray(msg.o) ? vec(msg.o) : by.eye.clone();
         if (origin.distanceTo(by.eye) > (def.originReach || 4)) {
@@ -662,7 +700,7 @@ const Coop = {
         }
         const shot = {
             weapon: String(msg.w), mode, origin, by, remote: true, dealt: [],
-            damage: Math.max(0, Math.min(+msg.d || 0, by.god ? CONFIG.god.damage : maxDamage)),
+            damage: Math.max(0, Math.min(+msg.d || 0, by.god ? CONFIG.god.damage : maxDamage * boost + 0.01)),
             dirs: new Array(Math.max(0, Math.min(msg.p | 0, maxPellets)))
         };
         const maxHits = def.maxHits ? def.maxHits(mode) : Math.max(1, maxPellets);

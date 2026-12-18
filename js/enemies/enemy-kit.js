@@ -292,6 +292,10 @@ class Enemy {
         this.radius = def.radius;
         this.height = def.height;
         this.hp = this.maxHp = def.hp;
+        // Threat scaling (js/threat.js), set by `Enemies.spawn`: move speed (`locomote`) and attack
+        // rate (named cooldowns in `cd` run this much faster). Elite modifiers can raise them too.
+        this.spd = 1;
+        this.atk = 1;
         this.dr = 0;
         this.crouch = 0;
         this.crouchTarget = 0;
@@ -613,7 +617,7 @@ class Enemy {
             return;
         }
         for (const k in this.cd) {
-            this.cd[k] -= dt;
+            this.cd[k] -= dt * this.atk;
         }
         const a = this.action;
         if (a) {
@@ -726,8 +730,8 @@ class Enemy {
     }
 
     locomote(dt) {
-        let tx = this.wantS.x;
-        let tz = this.wantS.z;
+        let tx = this.wantS.x * this.spd;
+        let tz = this.wantS.z * this.spd;
         const ws = Math.hypot(tx, tz);
         if (ws > 0.05 && !this.strafe) {
             const diff = wrapAngle(Math.atan2(tx, tz) - this.yaw);
@@ -739,7 +743,7 @@ class Enemy {
         const dz = tz - this.vel.z;
         const dv = Math.hypot(dx, dz);
         const speeding = Math.hypot(tx, tz) > Math.hypot(this.vel.x, this.vel.z);
-        const lim = (this.onGround ? (speeding ? this.accel : this.decel) : 1.5) * dt;
+        const lim = (this.onGround ? (speeding ? this.accel : this.decel) : 1.5) * this.spd * dt;
         const k = dv > lim ? lim / dv : 1;
         this.vel.x += dx * k;
         this.vel.z += dz * k;
@@ -1201,6 +1205,8 @@ const Enemies = {
     partySize: 1,
     countScale: 1,
     healthScale: 1,
+    speedScale: 1,
+    rateScale: 1,
     netTick: 0,
     // Sent by index in snapshots: only ever add to the end.
     INTENTS: ['idle', 'roam', 'investigate', 'search', 'chase', 'rush', 'flank', 'lurk', 'retreat', 'regen',
@@ -1264,10 +1270,14 @@ const Enemies = {
     load(room) {
         this.clear();
         this.room = room;
-        const extra = Math.max(0, this.partySize - 1);
-        this.countScale = 1 + CONFIG.coopEnemyCount * extra;
-        this.healthScale = 1 + CONFIG.coopEnemyHealth * extra;
-        Players.damageScale = 1 + CONFIG.coopEnemyDamage * extra;
+        // Threat scaling for this room (js/threat.js): difficulty, depth, fight time, party items
+        // and party size.
+        const T = Threat.compute(this.partySize).mult;
+        this.countScale = T.count;
+        this.healthScale = T.hp;
+        this.speedScale = T.speed;
+        this.rateScale = T.rate;
+        Players.damageScale = T.damage;
         // `liveSpawns`: a room that starts empty but gets enemies later (the DEV arena's plates).
         if (!room.bounds || !((room.enemies && room.enemies.length) || room.liveSpawns)) {
             return;
@@ -1352,7 +1362,9 @@ const Enemies = {
             return;
         }
         const k = this.countScale;
-        const grow = n => Math.max(n + (k > 1 ? 1 : 0), Math.round(n * k));
+        // With teammates every spec gets at least one more (as before the threat score).
+        const floor = this.partySize > 1 && k > 1 ? 1 : 0;
+        const grow = n => floor ? Math.max(n + floor, Math.round(n * k)) : Math.round(n * k);
         let count = Array.isArray(spec.count)
             ? grow(spec.count[0]) + Math.floor(Rng.w() * (grow(spec.count[1]) - grow(spec.count[0]) + 1))
             : grow(spec.count || 1);
@@ -1408,6 +1420,8 @@ const Enemies = {
         if (this.healthScale !== 1) {
             e.scaleHealth(this.healthScale);
         }
+        e.spd = this.speedScale;
+        e.atk = this.rateScale;
         return e;
     },
 
@@ -2901,7 +2915,7 @@ const DevView = {
         this.labels.style.cssText = 'position:fixed;inset:0;pointer-events:none;font:11px/1.3 monospace;color:#fff';
         hud.appendChild(this.labels);
         this.panel = document.createElement('div');
-        this.panel.style.cssText = 'position:fixed;right:12px;top:calc(12px + var(--perf-r, 0px));pointer-events:none;font:12px/1.4 monospace;color:#9effc9;background:#000b;padding:6px 9px;border-radius:4px;white-space:pre';
+        this.panel.style.cssText = 'position:fixed;right:12px;top:calc(12px + var(--perf-r, 0px) + var(--clock-h, 0px));pointer-events:none;font:12px/1.4 monospace;color:#9effc9;background:#000b;padding:6px 9px;border-radius:4px;white-space:pre';
         hud.appendChild(this.panel);
         this.group = new THREE.Group();
         this.group.name = 'dev-overlay';
@@ -3183,6 +3197,7 @@ const DevView = {
                 `DEV MODE  (\` hides overlay)\n` +
                 `fps ${E.perf.fps.toFixed(0)}   enemy AI+anim ${E.perf.ms.toFixed(2)} ms\n` +
                 `enemies ${alive.length}   meshes/enemy ${meshes}   packs ${Object.values(E.minds).reduce((a, m) => a + m.packs.length, 0)}\n` +
+                Threat.devText() + '\n' +
                 `red = last seen   orange = predicted   blue = path/goal\n` +
                 `path: green = stairs   orange ^ = climb   purple v = drop`;
         }

@@ -11,6 +11,11 @@
 // Run items are lost at the start of every run and when the owner bleeds out (`Life.toSpectator`).
 // They are never saved to Supabase.
 //
+// Co-op: every change calls `onChange` (Coop sends the item ids: guest -> host `inv`, host -> all
+// `inv` with the player id). Every client keeps each teammate's ids in `party[id]`, so the host can
+// allow a guest's boosted damage (`modFor`), the threat score can use everyone's item power
+// (`powerOf`) and the party screen can show their max HP (`maxHpOf`).
+//
 // Dev console: `Items.give('sporeFang', 3)`, `Items.take('sporeFang')`, `Items.list()`,
 // `Items.clear()`, `Items.stats()`.
 const Items = {
@@ -21,6 +26,8 @@ const Items = {
     // Rolled-up bonuses from items that do not need a weapon, and per weapon id.
     sum: { damage: 0, rate: 0, speed: 0, maxHp: 0 },
     byWeapon: {},
+    party: {},          // teammates' item ids by player id (not the local player's)
+    onChange: null,
 
     register(id, def) {
         if (!CONFIG.items.rarities[def.rarity]) {
@@ -99,42 +106,91 @@ const Items = {
         return n;
     },
 
-    // Sum of the rarity power of every owned item (the threat score's item term, from stage 2).
+    // The local player's item ids, in the order they were taken.
+    ids() {
+        return this.owned.map(it => it.id);
+    },
+
+    // Sum of the rarity power of every owned item (the threat score's item term).
     power() {
+        return this.powerOf(this.ids());
+    },
+
+    powerOf(ids) {
         let p = 0;
-        for (const it of this.owned) {
-            p += CONFIG.items.rarities[this.defs[it.id].rarity].power;
+        for (const id of ids || []) {
+            const def = this.defs[id];
+            if (def) {
+                p += CONFIG.items.rarities[def.rarity].power;
+            }
         }
         return p;
     },
 
-    recompute() {
-        const s = this.sum;
-        s.damage = s.rate = s.speed = s.maxHp = 0;
-        this.byWeapon = {};
-        for (const it of this.owned) {
-            const def = this.defs[it.id];
+    // Rolled-up bonuses of a list of item ids: `{ sum, byWeapon }` (unknown ids are skipped).
+    rollup(ids) {
+        const sum = { damage: 0, rate: 0, speed: 0, maxHp: 0 };
+        const byWeapon = {};
+        for (const id of ids || []) {
+            const def = this.defs[id];
+            if (!def) {
+                continue;
+            }
             const st = def.stats;
             if (def.weapon) {
-                const w = this.byWeapon[def.weapon] || (this.byWeapon[def.weapon] = { damage: 0, rate: 0, speed: 0 });
+                const w = byWeapon[def.weapon] || (byWeapon[def.weapon] = { damage: 0, rate: 0, speed: 0 });
                 w.damage += st.damage || 0;
                 w.rate += st.rate || 0;
                 w.speed += st.speed || 0;
             } else {
-                s.damage += st.damage || 0;
-                s.rate += st.rate || 0;
-                s.speed += st.speed || 0;
+                sum.damage += st.damage || 0;
+                sum.rate += st.rate || 0;
+                sum.speed += st.speed || 0;
             }
-            s.maxHp += st.maxHp || 0;
+            sum.maxHp += st.maxHp || 0;
         }
+        return { sum, byWeapon };
+    },
+
+    recompute() {
+        const r = this.rollup(this.ids());
+        this.sum = r.sum;
+        this.byWeapon = r.byWeapon;
         this.applyMaxHp();
+        if (this.onChange) {
+            this.onChange();
+        }
     },
 
     // Multiplier for `damage`, `rate` or `speed` with `weapon` held (1 = no bonus).
     mod(key, weapon) {
-        const w = weapon && this.byWeapon[weapon];
-        const k = 1 + this.sum[key] + (w ? w[key] : 0);
+        return this.clampMod(key, this.sum, this.byWeapon, weapon);
+    },
+
+    // The same for any list of item ids (a teammate's, on the host).
+    modFor(ids, key, weapon) {
+        const r = this.rollup(ids);
+        return this.clampMod(key, r.sum, r.byWeapon, weapon);
+    },
+
+    clampMod(key, sum, byWeapon, weapon) {
+        const w = weapon && byWeapon[weapon];
+        const k = 1 + sum[key] + (w ? w[key] : 0);
         return Math.max(0.1, Math.min(CONFIG.items.caps[key] || Infinity, k));
+    },
+
+    maxHpOf(ids) {
+        return Math.max(1, Math.round(CONFIG.items.hp + this.rollup(ids).sum.maxHp));
+    },
+
+    // A teammate's item ids, from the network. Only known ids, at most 300.
+    setParty(id, ids) {
+        this.party[id] = Array.isArray(ids) ? ids.filter(x => typeof x === 'string' && this.defs[x]).slice(0, 300) : [];
+    },
+
+    // Item ids of any player record (the local one reads `owned`).
+    idsOf(p) {
+        return !p ? [] : p.local ? this.ids() : this.party[p.id] || [];
     },
 
     // Max HP follows the items. A gain heals by the same amount; a loss only clamps.

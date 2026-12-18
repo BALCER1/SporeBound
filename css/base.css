@@ -560,3 +560,20 @@ html.reduce-motion .screen button:active {
 html.reduce-motion .screen button::before {
     display: none;
 }
+
+/* ---------------------------------------------------------------- difficulty picker (js/threat.js) */
+
+.diffPick {
+    display: flex;
+    gap: .35rem;
+}
+
+.screen .diffPick button {
+    flex: 1;
+}
+
+.screen .diffPick button.on {
+    color: var(--accent-ink);
+    background: var(--accent-fill);
+    border-color: var(--accent-fill);
+}

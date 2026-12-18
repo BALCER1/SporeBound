@@ -364,3 +364,14 @@ html.reduce-motion #intro * {
     animation-duration: 0s;
     animation-delay: 0s;
 }
+
+/* Singleplayer difficulty under the Singleplayer button. */
+#mainMenu .menuStack .diffPick {
+    max-width: 22rem;
+}
+
+#mainMenu .menuStack .diffPick button {
+    width: auto;
+    padding: .4rem .6rem;
+    font-size: .85rem;
+}

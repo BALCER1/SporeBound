@@ -84,6 +84,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/vitals.js` | `Vitals`: local player HP, damage flash, hit direction marks |
 | `js/players.js` | `Players`: list of player records (local one mirrors `Player`/`Vitals`/`Arsenal`), `Players.hurt` (the one damage function) |
 | `js/items.js` | `Items`: run item registry and defs, the local player's run items (`{ uid, id, owner, x, y, rot }`, lost at run start and on bleed-out), stat roll-up `Items.mod(key, weapon)` for `damage` (`Arsenal.shoot`), `rate` (`Weapon.rateScale`), `speed` (`Player.moveScale` in `Arsenal.update`) and max HP (`Vitals.max`). Tunables in `CONFIG.items`. Dev console: `Items.give(id, n)`, `take`, `list`, `stats` |
+| `js/threat.js` | `Threat`: enemy scaling. Difficulty (Easy/Normal/Hard: main menu picker `#menuDiff`, `Settings.values.difficulty`; co-op lobby vote `#lobbyDiff`), the run clock (`tick`: runs while the local player is in a combat, elite or boss room, `clockNeedsEnemies` limits it to while enemies live; host owns it and sends `clk` every `clockSync` s; HUD `#runClock` top right with the time and the tier strip `CONFIG.threat.tiers`, which pushes the dev panel down through `--clock-h`), `compute(partySize)` (threat and per-stat multipliers, read in `Enemies.load`), `devText` (dev panel line), `picker` (the three-button control). Tunables in `CONFIG.threat` |
 | `js/damage-numbers.js` | `DamageNumbers`: floating damage numbers for the local player's own hits (Settings > Gameplay) |
 | `js/bossbar.js` | `BossBar`: Souls-style boss health bar, title card and victory text (`--boss-*` in `css/hud.css`, font `--font-boss`) |
 | `js/enemies/nav.js` | `NavGrid`: grid, A*, flow fields, line of sight |
@@ -353,9 +354,17 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `Players.onRemoteSlow` -> `slow` message -> `Players.applySlow` on the guest.
 - `Enemies.remoteShot` accepts a hit point up to `max(5, e.height + 1.5)` m from the enemy's feet
   (5 m for everything shorter than the Hoardmane).
-- Scaling: `Enemies.partySize` is set by `Coop.hostPick` and read once in `Enemies.load`. It sets
-  `Enemies.countScale`, `Enemies.healthScale` and `Players.damageScale` for that room, from
-  `CONFIG.coopEnemyCount`, `CONFIG.coopEnemyHealth` and `CONFIG.coopEnemyDamage`.
+- Scaling: `Enemies.partySize` is set by `Coop.hostPick` and read once in `Enemies.load`, which calls
+  `Threat.compute(partySize)` (js/threat.js, `CONFIG.threat`: difficulty, map layer, fight minutes,
+  party item power, plus `threat.party` per extra player). It sets `Enemies.countScale`,
+  `healthScale`, `speedScale`, `rateScale` and `Players.damageScale` for that room; `Enemies.spawn`
+  copies speed and rate onto each enemy as `e.spd` (used in `locomote`) and `e.atk` (named
+  cooldowns in `e.cd` run that much faster). Normal, the first room and no items give exactly 1.
+- Run items in co-op: `Items.onChange` -> `Coop.sendItems` (`inv`: guest -> host with ids, host ->
+  all with `p` = player id). Every client keeps teammates' ids in `Items.party`. The host widens a
+  guest's damage clamp by `Items.modFor(ids, 'damage', weapon)` and the hammer's swing-rate check by
+  the rate mod. Difficulty: lobby vote (`v` in the roster, guest message `vote`, `Net.voteResult`,
+  host breaks ties), sent as `diff` in `start`.
 
 ## Capling (minion)
 
@@ -825,7 +834,9 @@ proportions, rig points and springs in `TC`.
     the King got four phases (phase numbers in `packState` changed); it was 24 when the King became the
     final boss (the Boss room builds the Midden and Event rooms no longer roll for it, so room streams differ);
     it was 25 for the Falling's red X warning (hazard kind `hk-fall`); it was 26 for the wrench and sword
-    (messages `tp`, `tl`, `tf`); it is 27 since turrets aim (`tl` rows carry aim yaw and pitch).
+    (messages `tp`, `tl`, `tf`); it was 27 when turrets started aiming (`tl` rows carry aim yaw and pitch); it is 28 since the
+    threat score (run items `inv`, difficulty `vote` and `start.diff`, the run clock `clk`, guests'
+    damage clamp).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and

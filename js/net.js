@@ -323,7 +323,7 @@ const Net = {
         this.role = 'host';
         this.lobby = lobby;
         this.started = false;
-        this.roster = [{ id: this.id, name: DB.name || 'Host', host: true, ready: false, c: 0 }];
+        this.roster = [{ id: this.id, name: DB.name || 'Host', host: true, ready: false, c: 0, v: Threat.valid(Settings.values.difficulty) }];
         this.every(CONFIG.lobby.heartbeat, () => this.beat());
         this.every(CONFIG.lobby.pingEvery, () => this.ping());
         this.rosterChanged();
@@ -387,7 +387,7 @@ const Net = {
             g.ok = true;
             g.name = DB.cleanName(msg.name).slice(0, 16) || 'Player';
             this.guests.set(g.id, g);
-            this.roster.push({ id: g.id, name: g.name, host: false, ready: false, c: this.freeColor() });
+            this.roster.push({ id: g.id, name: g.name, host: false, ready: false, c: this.freeColor(), v: 'normal' });
             this.post(g.conn, { t: 'welcome', id: g.id, lobby: { id: this.lobby.id, name: this.lobby.name }, roster: this.roster });
             this.rosterChanged();
             return;
@@ -408,6 +408,16 @@ const Net = {
             const r = this.roster.find(p => p.id === g.id);
             if (r && !this.started && r.ready !== !!msg.r) {
                 r.ready = !!msg.r;
+                this.rosterChanged();
+            }
+            return;
+        }
+        // A guest's difficulty vote (js/threat.js). Only its own roster entry, only before the run.
+        if (msg.t === 'vote') {
+            const r = this.roster.find(p => p.id === g.id);
+            const v = Threat.valid(msg.v);
+            if (r && !this.started && r.v !== v) {
+                r.v = v;
                 this.rosterChanged();
             }
             return;
@@ -709,6 +719,43 @@ const Net = {
         }
     },
 
+    // Difficulty vote in the lobby. Like Ready, the host owns every vote; a guest asks with `vote`.
+    setVote(d) {
+        d = Threat.valid(d);
+        if (this.isHost) {
+            const me = this.roster.find(p => p.id === this.id);
+            if (me && !this.started && me.v !== d) {
+                me.v = d;
+                this.rosterChanged();
+            }
+        } else if (this.isGuest) {
+            this.send({ t: 'vote', v: d });
+        }
+    },
+
+    voteOf(id) {
+        const p = this.roster.find(r => r.id === id);
+        return Threat.valid(p && p.v);
+    },
+
+    // The difficulty with the most votes. A tie goes to the host's vote if it is one of the tied
+    // levels, otherwise to Normal.
+    voteResult() {
+        const n = {};
+        for (const p of this.roster) {
+            const v = Threat.valid(p.v);
+            n[v] = (n[v] || 0) + 1;
+        }
+        const top = Math.max(0, ...Object.values(n));
+        const tied = Threat.LEVELS.filter(d => n[d] === top);
+        if (tied.length === 1) {
+            return tied[0];
+        }
+        const host = this.roster.find(p => p.host);
+        const hv = Threat.valid(host && host.v);
+        return tied.includes(hv) ? hv : 'normal';
+    },
+
     isReady(id) {
         const p = this.roster.find(r => r.id === id);
         return !!(p && p.ready);
@@ -744,7 +791,7 @@ const Net = {
         const dev = DevArena.startSeed();
         const seed = dev === undefined ? Rng.fresh() : dev;
         this.started = true;
-        this.broadcast({ t: 'start', seed });
+        this.broadcast({ t: 'start', seed, diff: this.voteResult() });
         this.beat();
         return seed;
     },

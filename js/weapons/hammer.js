@@ -838,7 +838,9 @@ Weapons.register('hammer', {
         const a = new THREE.Vector3();
         const b = new THREE.Vector3();
         if (this.isSwipe(shot.mode)) {
-            if (!shot.aim || now - H.swipe < 0.55 / this.stats.rate) {
+            // Fire rate items (the guest's run items, `Items.party`) make swings come faster.
+            const rate = this.stats.rate * Items.modFor(Items.party[by.id], 'rate', 'hammer');
+            if (!shot.aim || now - H.swipe < 0.55 / rate) {
                 return null;
             }
             this.flat(shot.aim, a);

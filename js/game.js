@@ -35,6 +35,9 @@ const Game = {
 
         const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
         on('singleBtn', () => this.startRun());
+        Threat.initHud();
+        Threat.picker(document.getElementById('menuDiff'),
+            () => Threat.valid(Settings.values.difficulty), d => Settings.set('difficulty', d));
         on('multiBtn', () => Lobby.openMulti());
         on('profileBtn', () => Profile.open());
         on('profileBackBtn', () => this.setState('menu'));
@@ -166,9 +169,12 @@ const Game = {
         }
     },
 
-    startRun(seed) {
+    // `difficulty`: the co-op vote's result; singleplayer uses the main menu's pick.
+    startRun(seed, difficulty) {
         this.unloadRoom();
+        Items.party = {};
         Items.clear();
+        Threat.start(difficulty || Settings.values.difficulty);
         Vitals.reset();
         Life.reset();
         if (seed === undefined && Settings.values.devMode) {
@@ -388,7 +394,9 @@ const Game = {
             if (!Loading.holds()) {
                 Enemies.update(dt);
                 Turrets.update(dt);
+                Threat.tick(dt);
             }
+            Threat.updateHud(dt);
             this.updateRoom(dt);
             Arsenal.update(dt);
             GroundFX.update(dt);

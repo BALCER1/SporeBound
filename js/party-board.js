@@ -144,7 +144,8 @@ const PartyBoard = {
         r.status.textContent = status;
         r.row.dataset.state = state;
 
-        const max = Vitals.max;
+        // Max HP follows each player's run items.
+        const max = e.me ? Vitals.max : Items.maxHpOf(Items.idsOf(p));
         const hp = !p ? 0 : e.me ? Math.max(0, Math.ceil(Vitals.hp)) : Math.round(p.hpF * max);
         const f = p ? Math.max(0, Math.min(1, hp / max)) : 0;
         r.hp.style.width = (f * 100).toFixed(1) + '%';

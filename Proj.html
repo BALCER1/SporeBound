@@ -89,6 +89,7 @@
     <h1 class="logo">Spore<span>Bound</span></h1>
     <nav class="menuStack" aria-label="Main menu">
       <button id="singleBtn" class="primary" data-sfx="none">Singleplayer</button>
+      <div id="menuDiff" aria-label="Singleplayer difficulty" title="Singleplayer difficulty"></div>
       <button id="multiBtn" data-sfx="open">Multiplayer</button>
       <button id="profileBtn" data-sfx="open">Profile</button>
       <button id="optionsBtn" data-sfx="open">Settings</button>
@@ -165,6 +166,11 @@
   <div id="lobbyPlayers" aria-live="polite"></div>
   <div class="lobbyBar">
     <p id="lobbyMsg" class="msg"></p>
+    <div class="lobbyDiff">
+      <span>Difficulty vote</span>
+      <div id="lobbyDiff" aria-label="Your difficulty vote"></div>
+      <small id="lobbyDiffTally"></small>
+    </div>
     <div class="lobbyButtons">
       <button id="lobbyLeaveBtn" class="danger" data-sfx="none">Leave</button>
       <button id="lobbyReadyBtn" class="ready" data-sfx="none">Ready up</button>
@@ -516,6 +522,7 @@
 <script src="js/vitals.js"></script>
 <script src="js/players.js"></script>
 <script src="js/items.js"></script>
+<script src="js/threat.js"></script>
 <script src="js/enemies/nav.js"></script>
 <script src="js/damage-numbers.js"></script>
 <script src="js/bossbar.js"></script>
