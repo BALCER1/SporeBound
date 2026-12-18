@@ -168,6 +168,7 @@ const Game = {
 
     startRun(seed) {
         this.unloadRoom();
+        Items.clear();
         Vitals.reset();
         Life.reset();
         if (seed === undefined && Settings.values.devMode) {
@@ -182,6 +183,8 @@ const Game = {
         Rng.use('map');
         if (DevArena.is(Rng.seed)) {
             RunMap.single('devarena');
+        } else if (DevArena.isItems(Rng.seed)) {
+            RunMap.single('devitems');
         } else if (Events.fromSeed(Rng.seed)) {
             RunMap.single('event');
         } else {

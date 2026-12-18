@@ -81,8 +81,13 @@ const Life = {
             }
         });
         Keys.onPress('interact', e => {
-            if (!e.repeat && Game.state === 'playing' && this.nearVending()) {
+            if (e.repeat || Game.state !== 'playing') {
+                return;
+            }
+            if (this.nearVending()) {
                 this.useVending();
+            } else if (!this.target && this.roomUse()) {
+                this.roomUse().act();
             }
         });
     },
@@ -107,7 +112,14 @@ const Life = {
 
     // E is taken by reviving or the vending machine, so the door should ignore it.
     claimsE() {
-        return !!this.target || this.nearVending();
+        return !!this.target || this.nearVending() || !!this.roomUse();
+    },
+
+    // An E action the room offers the local player right now: `room.use` = { text, act }, set each
+    // frame by the room's `update` (the dev item room's stands). Shown as the centre prompt.
+    roomUse() {
+        const r = Game.room;
+        return r && r.use && Game.present && !Players.local.down ? r.use : null;
     },
 
     // ------------------------------------------------------------------ state changes
@@ -129,6 +141,8 @@ const Life = {
         this.watchId = '';
         this.stopReviving();
         Arsenal.reset();
+        // Bled out: every run item is lost (stage 4 turns them into Spores first).
+        Items.clear();
     },
 
     revived() {
@@ -451,6 +465,11 @@ const Life = {
                 : n ? Keys.key('interact') + ': respawn ' + n + ' fallen teammate' + (n > 1 ? 's' : '')
                     : 'Respawn machine - no fallen teammates';
             this.show(text, null, '', '');
+            return;
+        }
+        const use = this.roomUse();
+        if (use) {
+            this.show(use.text, null, '', '');
             return;
         }
         this.show('', null, '', '');

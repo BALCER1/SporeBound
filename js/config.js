@@ -97,6 +97,23 @@ const CONFIG = {
         hp: 1,
         range: 2
     },
+    // Run items (js/items.js). Lost when the run ends or when their owner bleeds out.
+    items: {
+        hp: 100,            // max HP with no items
+        // Per tier: colour (UI, placeholder icons), power (weight in the enemy threat score, from
+        // stage 2), value (Spores, from stage 4; the 30% / 40% conversions use it).
+        rarities: {
+            common:    { color: '#b9b8ae', power: 1,  value: 20 },
+            uncommon:  { color: '#7ccf78', power: 2,  value: 40 },
+            rare:      { color: '#6aa6ea', power: 4,  value: 80 },
+            epic:      { color: '#b07ae8', power: 7,  value: 140 },
+            legendary: { color: '#f0a23c', power: 12, value: 240 },
+            unique:    { color: '#e9d36a', power: 15, value: 300 },
+            cursed:    { color: '#c8404f', power: 6,  value: 60 }
+        },
+        // Highest multiplier each stat can reach from items (1 = no bonus).
+        caps: { damage: 4, rate: 2.5, speed: 1.5 }
+    },
     lobby: {
         heartbeat: 15,
         refresh: 4,
@@ -248,6 +265,9 @@ const CONFIG = {
         maxLive: 30,            // plates do nothing while this many enemies are alive
         alert: true             // summoned enemies hear whoever pressed the plate and come for them
     },
+    // The dev item room (js/rooms/devitems.js): smallest size, ceiling height, stands per row,
+    // metres between stands and between rows, and how close E reaches.
+    devItems: { width: 30, length: 24, height: 7, perRow: 8, gap: 3, rowGap: 4.5, range: 1.6 },
     // Event rooms (js/rooms/events.js). Each event: the first stage it can show up on (`from`, a
     // map layer index: 2 = stage 3) and the chance an Event room from then on is this event. Rolled
     // on the room stream, in registration order; no event = the plain Event arena. The Hoard King is

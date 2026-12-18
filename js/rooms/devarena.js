@@ -10,15 +10,19 @@
 // and clears (normal hits, so guests get the deaths as `d` events). No new messages.
 const DevArena = {
     SEED: Rng.hash('sporebound-dev-arena'),
+    ITEMS_SEED: Rng.hash('sporebound-dev-items'),     // the dev item room (js/rooms/devitems.js)
     tex: {},
 
     // The dev start picked on the main menu (`Settings.values.devStart`): '' a normal run, 'arena'
-    // this room, or an event id (a one-room map with that event, e.g. the Hoard King). Returns its
-    // seed, or undefined for a normal run. Dev mode only.
+    // this room, 'items' the item room, or an event id (a one-room map with that event, e.g. the
+    // Hoard King). Returns its seed, or undefined for a normal run. Dev mode only.
     startSeed() {
         const s = Settings.values.devMode ? Settings.values.devStart : '';
         if (s === 'arena') {
             return this.SEED;
+        }
+        if (s === 'items') {
+            return this.ITEMS_SEED;
         }
         if (s && Events.get(s)) {
             return Events.devSeed(s);
@@ -39,6 +43,7 @@ const DevArena = {
         };
         add('', 'Normal run');
         add('arena', 'Test arena');
+        add('items', 'Item room');
         for (const id of Events.order) {
             const def = Events.get(id);
             add(id, def.devName || def.name || id);
@@ -73,6 +78,10 @@ const DevArena = {
         return (seed >>> 0) === this.SEED;
     },
 
+    isItems(seed) {
+        return (seed >>> 0) === this.ITEMS_SEED;
+    },
+
     label(type, n) {
         if (type === 'clear') {
             return 'Clear all';
@@ -97,7 +106,13 @@ const DevArena = {
         g.fillStyle = '#' + new THREE.Color(color).getHexString();
         g.fillRect(0, 84, 256, 12);
         g.fillStyle = '#f2efe6';
-        g.font = 'bold 34px sans-serif';
+        // Long names shrink to fit.
+        let size = 34;
+        g.font = 'bold ' + size + 'px sans-serif';
+        while (size > 14 && g.measureText(text).width > 236) {
+            size -= 2;
+            g.font = 'bold ' + size + 'px sans-serif';
+        }
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.fillText(text, 128, 44);

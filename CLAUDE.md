@@ -83,6 +83,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/weapons/arsenal.js` | `Arsenal`: local player's weapons, input, HUD, two-pass render |
 | `js/vitals.js` | `Vitals`: local player HP, damage flash, hit direction marks |
 | `js/players.js` | `Players`: list of player records (local one mirrors `Player`/`Vitals`/`Arsenal`), `Players.hurt` (the one damage function) |
+| `js/items.js` | `Items`: run item registry and defs, the local player's run items (`{ uid, id, owner, x, y, rot }`, lost at run start and on bleed-out), stat roll-up `Items.mod(key, weapon)` for `damage` (`Arsenal.shoot`), `rate` (`Weapon.rateScale`), `speed` (`Player.moveScale` in `Arsenal.update`) and max HP (`Vitals.max`). Tunables in `CONFIG.items`. Dev console: `Items.give(id, n)`, `take`, `list`, `stats` |
 | `js/damage-numbers.js` | `DamageNumbers`: floating damage numbers for the local player's own hits (Settings > Gameplay) |
 | `js/bossbar.js` | `BossBar`: Souls-style boss health bar, title card and victory text (`--boss-*` in `css/hud.css`, font `--font-boss`) |
 | `js/enemies/nav.js` | `NavGrid`: grid, A*, flow fields, line of sight |
@@ -1251,6 +1252,11 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   `maxLive`, then a loud `Enemies.noise` at the presser when `alert`) or clears (`DevArena.clear`:
   one huge `Enemies.applyHit` per enemy, marked `remote` so it counts as nobody's kill). Guests get
   everything through the normal `n` and `d` events: no new messages.
+- Item room (`js/rooms/devitems.js`, `DevArena.ITEMS_SEED`, "Item room" in the dev start list): a
+  stand per item in `Items.order` (E: one copy), a chest (E: one of every item) and a red bin (E:
+  drop all). Local only, so no messages. Sizes in `CONFIG.devItems`. Its prompts use `room.use`
+  (`{ text, act }`, set each frame by a room's `update`), which `Life` shows as the centre prompt
+  and runs on E (`Life.roomUse`, also in `claimsE`, so the door ignores that E).
 
 ## Supabase
 

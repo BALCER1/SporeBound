@@ -1046,6 +1046,8 @@ class Weapon {
         this.zoom = 0;
         this.steady = 0;
         this.spreadScale = 1;
+        // Fire rate multiplier: the local player's run items (`Arsenal.update`). Teammates' copies keep 1.
+        this.rateScale = 1;
         this.smooth = 0;
         this.rigVel = new THREE.Vector3();
         this._prevRig = new THREE.Vector3();
@@ -1201,7 +1203,7 @@ class Weapon {
             this.ammo = Math.max(0, this.ammo - (o.ammo || 1));
         }
         this.shots++;
-        this.cooldown = o.cooldown !== undefined ? o.cooldown : 1 / this.stats.rate;
+        this.cooldown = (o.cooldown !== undefined ? o.cooldown : 1 / this.stats.rate) / this.rateScale;
         this.buffer = 0;
         this.fireT = 0;
         this.prevFireT = -1e-4;

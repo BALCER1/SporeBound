@@ -157,7 +157,9 @@ const Arsenal = {
             grounded: Player.onGround
         });
         const m = this.current.def.move ? this.current.def.move(this.current) : null;
-        Player.moveScale = m ? m.scale : 1;
+        // Run items: move speed and fire rate for the held weapon (1 with no items).
+        Player.moveScale = (m ? m.scale : 1) * Items.mod('speed', this.current.id);
+        this.current.rateScale = Items.mod('rate', this.current.id);
         Player.noJump = !!(m && m.noJump);
         const z = this.scope.update(this.current, camera, CONFIG.fov);
         const cross = this.cross;
@@ -253,6 +255,7 @@ const Arsenal = {
 
     shoot(shot) {
         shot.by = Players.local;
+        shot.damage *= Items.mod('damage', shot.weapon);
         if (Settings.god()) {
             shot.damage = CONFIG.god.damage;
         }
