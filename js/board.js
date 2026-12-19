@@ -1,0 +1,378 @@
+// Sealed rooms and the event board.
+//
+// A room def with `sealed: true` (combat, elite) keeps its door locked until every enemy that
+// counts (not `noKill`) is dead. The moment it is cleared (`update`, every client: the host from its
+// own enemies, a guest once it has the host's enemy list) the door unlocks, the run clock stops
+// (`CONFIG.threat.clockNeedsEnemies`) and a ROOM CLEARED note shows. The clear is remembered per
+// room key, so a guest whose puppets are reloaded later still counts it.
+//
+// Going through the door of a cleared sealed room opens the event board before the map
+// (`Game.leaveRoom`, and `Coop.travel` for a guest the party moved on without). Its first kind is
+// the pick 1 of 3: `CONFIG.board.cards` items rolled on a stream of their own for this room and
+// this player's slot (`offers`), so every player gets their own cards and the host can work out
+// anyone's. Click a card to take it; it goes to the first free spot of the grid, and if there is
+// none the inventory opens with it in hand (place it, swap something out, or turn what is left in
+// hand into Spores). Each card can also be turned into Spores instead (`CONFIG.items.convert`).
+// Later kinds (take a curse for a reward...) go in the same screen.
+//
+// Singleplayer pauses on the board. Co-op keeps running; once the host has chosen the next room,
+// anyone still on the board (or its inventory) gets `CONFIG.board.coopWait` seconds, then the
+// rarest card is taken for them (turned into Spores if it does not fit).
+//
+// Co-op checks: a guest sends `pk` (room key, card index or -1 for turned into Spores) before its
+// new layout. The host works out the same cards and allows that item once more for that guest;
+// `allowed` drops any item in a guest's `inv` that was never allowed (all are allowed while the
+// host has dev mode on, for the dev console and the Item room).
+const Board = {
+    active: false,
+    key: '',
+    cards: [],
+    done: null,
+    deadline: 0,
+    cleared: new Set(),     // room keys cleared this run
+    claimed: new Set(),     // room keys whose board this player has had
+    left: 0,                // enemies still alive in the current sealed room
+    noteT: 0,
+    granted: {},            // host: guest id -> Set of room keys already picked from
+    allow: {},              // host: guest id -> { item id: copies allowed }
+    el: {},
+
+    init() {
+        const $ = id => document.getElementById(id);
+        this.el = {
+            screen: $('boardScreen'),
+            title: $('boardTitle'),
+            lead: $('boardLead'),
+            cards: $('boardCards'),
+            timer: $('boardTimer'),
+            note: $('clearNote')
+        };
+    },
+
+    // ------------------------------------------------------------------ run and room
+
+    reset() {
+        this.cancel();
+        this.cleared.clear();
+        this.claimed.clear();
+        this.granted = {};
+        this.allow = {};
+        this.left = 0;
+        this.noteT = 0;
+        this.el.note.hidden = true;
+    },
+
+    // Called after a room is built: a sealed room starts with its door locked.
+    roomBuilt(room, def) {
+        if (def && def.sealed && room.door) {
+            room.door.locked = !this.cleared.has(Game.roomKey);
+        }
+    },
+
+    // Every frame the room runs: watches for the clear.
+    update(dt) {
+        const def = Game.def;
+        const room = Game.room;
+        if (this.noteT > 0) {
+            this.noteT -= dt;
+            if (this.noteT <= 0) {
+                this.el.note.hidden = true;
+            }
+        }
+        if (!room || !def || !def.sealed) {
+            this.left = 0;
+            return;
+        }
+        const key = Game.roomKey;
+        let left = 0;
+        for (const e of Enemies.list) {
+            if (!e.dead && !e.def.noKill) {
+                left++;
+            }
+        }
+        this.left = left;
+        if (!this.cleared.has(key) && Game.present && !left && (!Enemies.puppets || Enemies.synced)) {
+            this.cleared.add(key);
+            this.noteT = CONFIG.board.clearNote;
+            this.el.note.hidden = false;
+            this.el.note.classList.remove('show');
+            void this.el.note.offsetWidth;
+            this.el.note.classList.add('show');
+            Sfx.play('join');
+        }
+        if (room.door) {
+            room.door.locked = !this.cleared.has(key);
+        }
+    },
+
+    // Whether the local player still has this room's board to come.
+    owed() {
+        const key = Game.roomKey;
+        return !!key && !!Game.def && !!Game.def.sealed && this.cleared.has(key) && !this.claimed.has(key) &&
+            !Players.local.dead;
+    },
+
+    // ------------------------------------------------------------------ offers
+
+    // A player's slot: their party colour index in co-op (fixed for the session), 0 in singleplayer.
+    slotOf(id) {
+        if (!Coop.running) {
+            return 0;
+        }
+        const i = Net.roster.findIndex(r => r.id === id);
+        const r = Net.roster[i];
+        return r && Number.isInteger(r.c) ? r.c : Math.max(0, i);
+    },
+
+    // The cards for one room and slot: item ids, rolled on their own seeded stream (never the world
+    // stream), so they are the same on every client and whatever else was rolled.
+    offers(key, slot) {
+        const l = Number(String(key).split(':')[0]) || 0;
+        const t = Math.max(0, Math.min(1, l / Math.max(1, RunMap.layers.length - 1)));
+        const rnd = Rng.make(Rng.hash(Rng.seed + '/pick/' + key + '/' + slot));
+        const W = CONFIG.items.roll;
+        let pool = Items.order.filter(id => W[Items.defs[id].rarity]);
+        const out = [];
+        while (out.length < CONFIG.board.cards && pool.length) {
+            const weights = {};
+            let total = 0;
+            for (const id of pool) {
+                const r = Items.defs[id].rarity;
+                if (weights[r] === undefined) {
+                    weights[r] = W[r][0] + (W[r][1] - W[r][0]) * t;
+                    total += weights[r];
+                }
+            }
+            let x = rnd() * total;
+            let rarity = null;
+            for (const r in weights) {
+                rarity = r;
+                x -= weights[r];
+                if (x < 0) {
+                    break;
+                }
+            }
+            const some = pool.filter(id => Items.defs[id].rarity === rarity);
+            const id = some[Math.floor(rnd() * some.length)];
+            out.push(id);
+            pool = pool.filter(x => x !== id);
+        }
+        return out;
+    },
+
+    // ------------------------------------------------------------------ the board
+
+    open(done) {
+        if (this.active) {
+            return;
+        }
+        this.active = true;
+        this.key = Game.roomKey;
+        this.claimed.add(this.key);
+        this.done = done;
+        this.cards = this.offers(this.key, this.slotOf(Players.local.id));
+        this.deadline = 0;
+        // A guest whose party has already moved on gets the countdown at once.
+        if (Coop.running && Net.isGuest && Coop.partyKey && Coop.partyKey !== this.key) {
+            this.hostMoved();
+        }
+        this.build();
+        Game.setState('board');
+        if (document.pointerLockElement) {
+            document.exitPointerLock();
+        }
+    },
+
+    build() {
+        const box = this.el.cards;
+        box.textContent = '';
+        this.el.title.textContent = 'Spoils';
+        this.el.lead.textContent = 'Choose one to keep.';
+        const order = Object.keys(CONFIG.items.rarities);
+        this.cards.forEach((id, k) => {
+            const def = Items.get(id);
+            const R = CONFIG.items.rarities[def.rarity];
+            const card = document.createElement('div');
+            card.className = 'bCard';
+            card.style.setProperty('--rar', R.color);
+            card.style.animationDelay = (k * 0.06) + 's';
+            const take = document.createElement('button');
+            take.type = 'button';
+            take.className = 'bTake';
+            take.dataset.sfx = 'none';
+            take.innerHTML = '<span class="bRar"></span><span class="bArt"></span><b class="bName"></b>' +
+                '<span class="bStats"></span><span class="bTags"></span><span class="bDesc"></span>';
+            take.querySelector('.bRar').textContent = def.rarity;
+            take.querySelector('.bArt').appendChild(Inventory.picture(id, 0, 2.6));
+            take.querySelector('.bName').textContent = def.name;
+            const stats = take.querySelector('.bStats');
+            for (const [label, value] of Items.describe(def.stats)) {
+                const row = document.createElement('span');
+                row.innerHTML = '<i></i><em></em>';
+                row.firstChild.textContent = label;
+                row.lastChild.textContent = value;
+                stats.appendChild(row);
+            }
+            Inventory.tagChips(take.querySelector('.bTags'), def.tags);
+            take.querySelector('.bDesc').textContent = def.weapon ? 'Only while the ' + (Weapons.get(def.weapon) ? Weapons.get(def.weapon).name : def.weapon) + ' is held.' : '';
+            take.addEventListener('click', () => this.take(k));
+            const sell = document.createElement('button');
+            sell.type = 'button';
+            sell.className = 'bSell mini';
+            sell.textContent = `Turn into ${Items.worth(id)} Spores`;
+            sell.addEventListener('click', () => this.turnDown(k));
+            card.appendChild(take);
+            card.appendChild(sell);
+            card.dataset.rank = order.indexOf(def.rarity);
+            box.appendChild(card);
+        });
+        this.el.timer.hidden = true;
+    },
+
+    take(k, auto) {
+        if (!this.active || !this.cards[k]) {
+            return;
+        }
+        const id = this.cards[k];
+        this.send(k);
+        Sfx.play('click');
+        const it = Items.give(id)[0];
+        this.hide();
+        if (it.x >= 0) {
+            this.finish();
+        } else if (auto) {
+            Items.convert(it);
+            this.finish();
+        } else {
+            // No room: the inventory opens with it in hand.
+            Inventory.open({ hold: it, must: true, deadline: this.deadline, then: () => this.finish() });
+        }
+    },
+
+    turnDown(k) {
+        if (!this.active || !this.cards[k]) {
+            return;
+        }
+        this.send(-1);
+        Sfx.play('click');
+        Items.convert({ id: this.cards[k] });
+        this.hide();
+        this.finish();
+    },
+
+    // Guest: tells the host which card was taken, before the new layout goes out.
+    send(k) {
+        if (Coop.running && Net.isGuest) {
+            Net.send({ t: 'pk', r: this.key, k });
+        }
+    },
+
+    hide() {
+        this.el.timer.hidden = true;
+        this.el.cards.textContent = '';
+    },
+
+    finish() {
+        this.active = false;
+        this.deadline = 0;
+        const done = this.done;
+        this.done = null;
+        if (done) {
+            done();
+        }
+    },
+
+    // Leaving the run (menu, death, run complete): drop the board without going on.
+    cancel() {
+        if (this.active) {
+            this.active = false;
+            this.done = null;
+            this.deadline = 0;
+            this.hide();
+        }
+        if (Inventory.opts && Inventory.opts.must) {
+            Inventory.cancel();
+        }
+    },
+
+    // Co-op: the host has chosen the next room. Anyone still choosing gets `coopWait` seconds.
+    hostMoved() {
+        const until = performance.now() + CONFIG.board.coopWait * 1000;
+        if (this.active && !this.deadline) {
+            this.deadline = until;
+        }
+        if (Inventory.opts && Inventory.opts.must && !Inventory.opts.deadline) {
+            Inventory.opts.deadline = until;
+        }
+    },
+
+    // Every frame: the countdown and the pick made for a player who ran out of time.
+    frame() {
+        if (!this.active || !this.deadline) {
+            return;
+        }
+        const left = (this.deadline - performance.now()) / 1000;
+        if (left > 0) {
+            this.el.timer.hidden = false;
+            this.el.timer.textContent = `The party has moved on - choosing for you in ${Math.ceil(left)}s`;
+            return;
+        }
+        // The rarest card (the first of them on a tie).
+        const order = Object.keys(CONFIG.items.rarities);
+        let best = 0;
+        this.cards.forEach((id, k) => {
+            if (order.indexOf(Items.defs[id].rarity) > order.indexOf(Items.defs[this.cards[best]].rarity)) {
+                best = k;
+            }
+        });
+        this.take(best, true);
+    },
+
+    // ------------------------------------------------------------------ host checks
+
+    remotePick(msg, from) {
+        if (!Coop.running || !Net.isHost || !from) {
+            return;
+        }
+        const key = String(msg.r);
+        const [l, i] = key.split(':').map(Number);
+        const node = RunMap.layers[l] && RunMap.layers[l][i];
+        const def = node && Rooms.get(node.type);
+        const done = this.granted[from] || (this.granted[from] = new Set());
+        if (!def || !def.sealed || !node.visited || done.has(key)) {
+            return;
+        }
+        done.add(key);
+        const k = msg.k | 0;
+        const id = k >= 0 ? this.offers(key, this.slotOf(from))[k] : null;
+        if (id) {
+            const a = this.allow[from] || (this.allow[from] = {});
+            a[id] = (a[id] || 0) + 1;
+        }
+    },
+
+    // A guest's layout rows with every item it was never allowed taken out. What it holds now is
+    // then all it is allowed (an item it turned into Spores or lost cannot come back).
+    allowed(from, rows) {
+        if (!Array.isArray(rows)) {
+            return [];
+        }
+        if (Settings.values.devMode) {
+            return rows;
+        }
+        const left = Object.assign({}, this.allow[from] || {});
+        const out = [];
+        for (const r of rows) {
+            if (Array.isArray(r) && left[r[0]] > 0) {
+                left[r[0]]--;
+                out.push(r);
+            }
+        }
+        const now = {};
+        for (const r of out) {
+            now[r[0]] = (now[r[0]] || 0) + 1;
+        }
+        this.allow[from] = now;
+        return out;
+    }
+};

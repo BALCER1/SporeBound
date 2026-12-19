@@ -5,11 +5,11 @@ const Game = {
     optionsBack: 'menu',
     roomKey: '',
     present: false,
-    liveStates: { paused: true, options: true, mapview: true, entering: true, map: true },
+    liveStates: { paused: true, options: true, mapview: true, entering: true, map: true, inventory: true, board: true },
     el: {},
 
     init() {
-        for (const id of ['mainMenu', 'multiMenu', 'hostMenu', 'joinMenu', 'lobbyMenu', 'profileMenu', 'optionsMenu', 'pauseMenu', 'mapScreen', 'endScreen', 'deadScreen', 'deadInfo', 'quitScreen', 'hud', 'tip', 'mapBackBtn', 'stageLabel', 'warn', 'pauseTitle', 'pauseNote']) {
+        for (const id of ['mainMenu', 'multiMenu', 'hostMenu', 'joinMenu', 'lobbyMenu', 'profileMenu', 'optionsMenu', 'pauseMenu', 'mapScreen', 'boardScreen', 'invScreen', 'endScreen', 'deadScreen', 'deadInfo', 'quitScreen', 'hud', 'tip', 'mapBackBtn', 'stageLabel', 'warn', 'pauseTitle', 'pauseNote']) {
             this.el[id] = document.getElementById(id);
         }
         Input.init();
@@ -20,6 +20,8 @@ const Game = {
         Lobby.init();
         Coop.init();
         PartyBoard.init();
+        Inventory.init();
+        Board.init();
         Arsenal.init();
         Vitals.init();
         Players.init();
@@ -120,6 +122,8 @@ const Game = {
             paused: 'pauseMenu',
             map: 'mapScreen',
             mapview: 'mapScreen',
+            board: 'boardScreen',
+            inventory: 'invScreen',
             complete: 'endScreen',
             dead: 'deadScreen',
             quit: 'quitScreen'
@@ -173,6 +177,7 @@ const Game = {
     startRun(seed, difficulty) {
         this.unloadRoom();
         Items.party = {};
+        Board.reset();
         Items.clear();
         Threat.start(difficulty || Settings.values.difficulty);
         Vitals.reset();
@@ -255,6 +260,7 @@ const Game = {
         this.room = b;
         this.roomKey = key;
         this.present = true;
+        Board.roomBuilt(b, this.def);
         Player.reset(b);
         Life.enteredRoom();
         Arsenal.reset();
@@ -300,6 +306,14 @@ const Game = {
     },
 
     leaveRoom() {
+        // The event board first (a cleared combat or elite room), then on as before.
+        if (Board.active) {
+            return;
+        }
+        if (Board.owed()) {
+            Board.open(() => this.leaveRoom());
+            return;
+        }
         if (Coop.running) {
             Coop.atDoor();
             return;
@@ -313,6 +327,7 @@ const Game = {
 
     finishRun() {
         MapView.close();
+        Board.cancel();
         RunStats.show('end', false);
         this.setState('complete');
         if (document.pointerLockElement) {
@@ -323,6 +338,7 @@ const Game = {
 
     toMenu() {
         MapView.close();
+        Board.cancel();
         Coop.end();
         if (Net.active) {
             Net.leave();
@@ -336,6 +352,7 @@ const Game = {
         const who = Coop.running ? 'The party was consumed' : 'Consumed';
         this.el.deadInfo.textContent = node ? `${who} on stage ${node.layer + 1} of ${RunMap.layers.length}.` : '';
         MapView.close();
+        Board.cancel();
         RunStats.show('dead', true);
         Sfx.stopMusic(2);
         this.setState('dead');
@@ -362,9 +379,13 @@ const Game = {
             return;
         }
         this.el.tip.hidden = door.isOpen || !door.near(Player.pos) || Life.claimsE();
-        if (!this.el.tip.hidden && door.locked !== this.tipSealed) {
-            this.tipSealed = door.locked;
-            this.el.tip.classList.toggle('sealed', door.locked);
+        // A sealed combat or elite room says how many enemies are left.
+        const n = Board.left;
+        const sealed = !door.locked ? '' : this.def.sealed ? `Sealed - ${n} ${n === 1 ? 'enemy' : 'enemies'} left` : 'Sealed';
+        if (!this.el.tip.hidden && sealed !== this.tipSealed) {
+            this.tipSealed = sealed;
+            this.el.tip.dataset.sealed = sealed;
+            this.el.tip.classList.toggle('sealed', !!sealed);
         }
         if (door.passed(Player.pos)) {
             this.leaveRoom();
@@ -397,6 +418,7 @@ const Game = {
                 Threat.tick(dt);
             }
             Threat.updateHud(dt);
+            Board.update(dt);
             this.updateRoom(dt);
             Arsenal.update(dt);
             GroundFX.update(dt);
@@ -407,6 +429,8 @@ const Game = {
             Coop.frame(interval / 1000);
         }
         Loading.update(dt);
+        Board.frame();
+        Inventory.frame();
         if (this.room && this.state !== 'mapview' && this.state !== 'map') {
             Life.view(dt);
             BossCam.view(dt);

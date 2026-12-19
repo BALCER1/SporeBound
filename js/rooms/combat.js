@@ -1,6 +1,8 @@
 Rooms.register('combat', {
     name: 'Combat',
     color: 0xd9534f,
+    // The door stays locked until every enemy is dead; then the event board (js/board.js).
+    sealed: true,
     build(b, node) {
         RoomKit.arena(b, { color: this.color, width: 40, length: 60, height: 9 });
         const C = CONFIG.caplings;

@@ -81,7 +81,7 @@ const Threat = {
         }
         let sum = 0;
         for (const p of ps) {
-            sum += Items.powerOf(Items.idsOf(p));
+            sum += Items.powerOf(Items.of(p));
         }
         return sum / ps.length;
     },

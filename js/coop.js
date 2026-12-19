@@ -284,7 +284,7 @@ const Coop = {
         return this.COLORS[c % this.COLORS.length];
     },
     uiStates: { playing: true, paused: true, options: true, mapview: true, map: true, entering: true },
-    promptStates: { playing: true, paused: true, options: true, mapview: true, entering: true },
+    promptStates: { playing: true, paused: true, options: true, mapview: true, entering: true, inventory: true },
 
     init() {
         for (const id of ['party', 'travelPrompt', 'travelText', 'travelBtn']) {
@@ -307,10 +307,12 @@ const Coop = {
         Net.on('hm', msg => this.hitReport(msg));
         Net.on('hurt', msg => this.hurt(msg));
         Net.on('slow', msg => this.slowed(msg));
-        // Run items: a guest sends its item ids to the host, the host passes everyone's on.
+        // Run items: a guest sends its layout to the host, the host passes everyone's on. A guest's
+        // pick from the event board (`pk`) comes first, so the host knows the new item was offered.
         Net.on('inv', (msg, from) => this.inventory(msg, from));
+        Net.on('pk', (msg, from) => Board.remotePick(msg, from));
         Net.on('clk', msg => Threat.fromHost(msg));
-        Items.onChange = () => this.sendItems();
+        Items.watch(() => this.sendItems());
         Enemies.remote = {
             fire: shot => {
                 this.shotOut(shot).f = 1;
@@ -363,17 +365,18 @@ const Coop = {
         this.sendItems();
     },
 
-    // The local player's run item ids. A guest tells the host; the host tells every guest, with
-    // whose they are. Sent on every change (taking, dropping, bleeding out, a new run).
+    // The local player's run items: `g` is [id, x, y, rot] per item (x -1: loose). A guest tells
+    // the host; the host tells every guest, with whose they are. Sent on every change (taking,
+    // moving, dropping, bleeding out, a new run).
     sendItems() {
         if (!this.running) {
             return;
         }
-        const ids = Items.ids();
+        const g = Items.layout();
         if (Net.isHost) {
-            Net.broadcast({ t: 'inv', p: Net.id, i: ids });
+            Net.broadcast({ t: 'inv', p: Net.id, g });
         } else {
-            Net.send({ t: 'inv', i: ids });
+            Net.send({ t: 'inv', g });
         }
     },
 
@@ -385,12 +388,13 @@ const Coop = {
             if (!from || !Players.get(from)) {
                 return;
             }
-            Items.setParty(from, msg.i);
-            Net.broadcast({ t: 'inv', p: from, i: Items.party[from] });
+            // Only items the host offered this guest are kept (`Board.allowed`).
+            Items.setParty(from, Board.allowed(from, msg.g));
+            Net.broadcast({ t: 'inv', p: from, g: Items.party[from].map(it => [it.id, it.x, it.y, it.rot]) });
             // A guest that joined after the host's last change has not heard the host's items yet.
-            Net.sendTo(from, { t: 'inv', p: Net.id, i: Items.ids() });
+            Net.sendTo(from, { t: 'inv', p: Net.id, g: Items.layout() });
         } else if (typeof msg.p === 'string' && msg.p !== Net.id) {
-            Items.setParty(msg.p, msg.i);
+            Items.setParty(msg.p, msg.g);
         }
     },
 
@@ -872,6 +876,8 @@ const Coop = {
         }
         this.partyNode = node;
         this.partyKey = this.keyOf(node);
+        // Anyone still on the event board now has `CONFIG.board.coopWait` seconds to choose.
+        Board.hostMoved();
         if (Game.state === 'map' || Players.local.dead) {
             this.travel();
         } else if (Game.room) {
@@ -883,7 +889,12 @@ const Coop = {
     travel() {
         const node = this.partyNode;
         this.deadline = 0;
-        if (!node) {
+        if (!node || Board.active) {
+            return;
+        }
+        // Moved on before going through the door of a room it cleared: its board first.
+        if (Board.owed()) {
+            Board.open(() => this.travel());
             return;
         }
         MapView.close();

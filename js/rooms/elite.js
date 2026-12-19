@@ -1,6 +1,8 @@
 Rooms.register('elite', {
     name: 'Elite',
     color: 0xe67e22,
+    // The door stays locked until every enemy is dead; then the event board (js/board.js).
+    sealed: true,
     build(b, node) {
         RoomKit.arena(b, {
             color: this.color,

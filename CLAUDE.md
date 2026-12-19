@@ -64,7 +64,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/rng.js` | `Rng`: seeded random streams. `Rng.w()` for world generation, `Rng.ai()` for enemy decisions |
 | `js/engine.js` | `scene`, `camera`, `renderer`, `Input`, `Player`, `RoomBuilder`, `colTop`, `snapDown` |
 | `js/batch.js` | `MeshBatch`: merges a model into few draw calls, one per material (guns, hands and enemies, every detail level). Opt-in `colors` also merges vertex-coloured meshes (Capling) |
-| `css/*.css` | All page styles, linked from `Proj.html` in this order: `base.css` (palette variables for both themes, fonts, screens, buttons, panels, form controls, cursors, transitions, reduced motion), `menu.css` (main menu, quit, loading screen, intro), `options.css`, `lobby.css` (multiplayer, host, join, lobby, profile), `map.css`, `screens.css` (pause, run complete, death, run stats), `hud.css` (HUD, FPS counter, party board, `--hud-*` and `--dmg-*` variables). See "Menus, settings and audio" |
+| `css/*.css` | All page styles, linked from `Proj.html` in this order: `base.css` (palette variables for both themes, fonts, screens, buttons, panels, form controls, cursors, transitions, reduced motion), `menu.css` (main menu, quit, loading screen, intro), `options.css`, `lobby.css` (multiplayer, host, join, lobby, profile), `map.css`, `screens.css` (pause, run complete, death, run stats, event board, inventory, item pictures), `hud.css` (HUD, FPS counter, party board, item row, room cleared note, `--hud-*` and `--dmg-*` variables). See "Menus, settings and audio" |
 | `js/keys.js` | `Keys`: rebindable controls (saved as `sporebound.keys`), key-bind list on the Controls page, `Keys.resetDefaults(msg)` |
 | `js/sfx.js` | `Sfx`: synthesized interface sounds (Web Audio). Not `Audio`, which is the browser's own constructor |
 | `js/crosshair.js` | `Crosshair`: builds the `#cross` SVG and the options preview from the crosshair settings |
@@ -83,7 +83,9 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/weapons/arsenal.js` | `Arsenal`: local player's weapons, input, HUD, two-pass render |
 | `js/vitals.js` | `Vitals`: local player HP, damage flash, hit direction marks |
 | `js/players.js` | `Players`: list of player records (local one mirrors `Player`/`Vitals`/`Arsenal`), `Players.hurt` (the one damage function) |
-| `js/items.js` | `Items`: run item registry and defs, the local player's run items (`{ uid, id, owner, x, y, rot }`, lost at run start and on bleed-out), stat roll-up `Items.mod(key, weapon)` for `damage` (`Arsenal.shoot`), `rate` (`Weapon.rateScale`), `speed` (`Player.moveScale` in `Arsenal.update`) and max HP (`Vitals.max`). Tunables in `CONFIG.items`. Dev console: `Items.give(id, n)`, `take`, `list`, `stats` |
+| `js/items.js` | `Items`: run item registry and defs (16 stat items), the local player's run items (`{ uid, id, owner, x, y, rot }`: grid cell and quarter turns; x -1 = loose, which does not count; lost at run start and on bleed-out), the grid (`shape(id, rot)`, `occupied`, `covers`, `fits`, `findSpot`, `place`, `sanitize` for network layouts), tag sets (`sets`: biggest edge-touching group per tag, `CONFIG.items.sets`), stat roll-up of placed items plus set bonuses `Items.mod(key, weapon)` for `damage` (`Arsenal.shoot`), `rate` (`Weapon.rateScale`), `speed` (`Player.moveScale` in `Arsenal.update`) and max HP (`Vitals.max`), `convert` / `worth` (Spores, paid through `onConvert` once Spores exist), `watch(fn)` for changes. Tunables in `CONFIG.items`, grid size in `CONFIG.inventory`. Dev console: `Items.give(id, n)` (first free spot, else loose), `take`, `list`, `stats` |
+| `js/inventory.js` | `Inventory`: inventory screen (state `'inventory'`, key `inventory` = I; drag, R / right click / wheel to turn, drop on one item to swap, drop on "Turn into Spores"; totals; `drawLinks`: one outline round each linked group in the tag colour, solid for the group that gives the bonus, dashed for smaller ones, a knot where two items meet, one lane per tag), `open({ hold, must, deadline, then })` for the event board, the HUD item row `#itemRow`, `picture(id, rot, cellRem)` (`media/items/<id>.png`, 64 px a cell, drawn unturned, over coloured cells so a missing picture still shows the shape), `tiles` (party board) |
+| `js/board.js` | `Board`: sealed rooms (room def `sealed: true`: combat, elite; door locked until every non-`noKill` enemy is dead, `Board.left` for the tip, ROOM CLEARED note `#clearNote`, clears remembered per room key) and the event board (state `'board'`) opened from `Game.leaveRoom` / `Coop.travel`: pick 1 of 3 (`offers(key, slot)`: own seeded stream per room and party colour slot, rarity weights `CONFIG.items.roll` slide with depth), co-op countdown (`CONFIG.board.coopWait` after the host picks the next room, then the rarest card), host checks (`pk`, `remotePick`, `allowed`) |
 | `js/threat.js` | `Threat`: enemy scaling. Difficulty (Easy/Normal/Hard: main menu picker `#menuDiff`, `Settings.values.difficulty`; co-op lobby vote `#lobbyDiff`), the run clock (`tick`: runs while the local player is in a combat, elite or boss room, `clockNeedsEnemies` limits it to while enemies live; host owns it and sends `clk` every `clockSync` s; HUD `#runClock` top right: stage, difficulty, tier icon, time with hundredths and the tier strip `CONFIG.threat.tiers` (the last, HAHAHAHA, glitches endlessly), drawn from the art in `media/hud/runclock/` (`Threat.ART`; tier names are drawn into `tiers/tier-N.png`, so renaming a tier needs new pictures), font Barlow Condensed; it pushes the dev panel down through `--clock-h`), `compute(partySize)` (threat and per-stat multipliers, read in `Enemies.load`), `devText` (dev panel line), `picker` (the three-button control). Tunables in `CONFIG.threat` |
 | `js/damage-numbers.js` | `DamageNumbers`: floating damage numbers for the local player's own hits (Settings > Gameplay) |
 | `js/bossbar.js` | `BossBar`: Souls-style boss health bar, title card and victory text (`--boss-*` in `css/hud.css`, font `--font-boss`) |
@@ -116,7 +118,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -294,6 +296,11 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `CONFIG.travelCountdown` seconds, or as soon as they are back in `'playing'`.
 - Passing the door calls `Coop.atDoor()`. A guest unloads its room and waits on a read-only map.
   The host keeps the old room loaded and simulated until it picks the next one.
+- Combat and elite rooms are sealed until cleared, and their door opens the event board first
+  (`Board`, js/board.js): `Game.leaveRoom` runs `Board.open(then)` and goes on to `Coop.atDoor`
+  after it. A guest moved on by the travel countdown gets its board from `Coop.travel`. Once the
+  host picks the next room (`room`, `Board.hostMoved`), anyone still on the board or its inventory
+  has `CONFIG.board.coopWait` seconds. `'board'` and `'inventory'` are in `Game.liveStates`.
 - Every player sends its state `CONFIG.netRate` times a second: guests send `st` to the host, the
   host broadcasts `ps` with everyone. The array layout is in `Coop.mine` and `Coop.apply`. The
   state includes the room key, which is how `inRoom` is decided on every client.
@@ -364,9 +371,13 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `healthScale`, `speedScale`, `rateScale` and `Players.damageScale` for that room; `Enemies.spawn`
   copies speed and rate onto each enemy as `e.spd` (used in `locomote`) and `e.atk` (named
   cooldowns in `e.cd` run that much faster). Normal, the first room and no items give exactly 1.
-- Run items in co-op: `Items.onChange` -> `Coop.sendItems` (`inv`: guest -> host with ids, host ->
-  all with `p` = player id). Every client keeps teammates' ids in `Items.party`. The host widens a
-  guest's damage clamp by `Items.modFor(ids, 'damage', weapon)` and the hammer's swing-rate check by
+- Run items in co-op: `Items.watch` -> `Coop.sendItems` (`inv`: `g` = `[id, x, y, rot]` per item;
+  guest -> host, host -> all with `p` = player id). Every client keeps teammates' items, places
+  included (`Items.sanitize`: off-grid or overlapping ones turn loose), in `Items.party`, so set
+  bonuses count for them too. A guest sends `pk` (room key, card or -1) before the layout with a
+  board item; the host only keeps items it offered that guest (`Board.allowed`; everything while the
+  host has dev mode on). The host widens a
+  guest's damage clamp by `Items.modFor(list, 'damage', weapon)` and the hammer's swing-rate check by
   the rate mod. Difficulty: lobby vote (`v` in the roster, guest message `vote`, `Net.voteResult`,
   host breaks ties), sent as `diff` in `start`.
 
@@ -838,9 +849,9 @@ proportions, rig points and springs in `TC`.
     the King got four phases (phase numbers in `packState` changed); it was 24 when the King became the
     final boss (the Boss room builds the Midden and Event rooms no longer roll for it, so room streams differ);
     it was 25 for the Falling's red X warning (hazard kind `hk-fall`); it was 26 for the wrench and sword
-    (messages `tp`, `tl`, `tf`); it was 27 when turrets started aiming (`tl` rows carry aim yaw and pitch); it is 28 since the
+    (messages `tp`, `tl`, `tf`); it was 27 when turrets started aiming (`tl` rows carry aim yaw and pitch); it was 28 for the
     threat score (run items `inv`, difficulty `vote` and `start.diff`, the run clock `clk`, guests'
-    damage clamp).
+    damage clamp); it is 29 since the inventory grid (`inv` carries layouts `g`, the board's `pk`).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and

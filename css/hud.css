@@ -733,7 +733,7 @@ html.reduce-motion #bossWin.on {
 }
 
 #tip.sealed::after {
-    content: 'Sealed';
+    content: attr(data-sealed);
     font-size: .8125rem;
     color: var(--hud-coral);
 }
@@ -1384,3 +1384,114 @@ html.reduce-motion #runClock *::after {
     animation: none !important;
 }
 
+/* ---------------------------------------------------------------- run items (js/inventory.js)
+   The item row sits above the HP bar; the same tiles show each player's items on the party
+   board. `--rar` is the item's rarity colour. */
+
+#itemRow {
+    position: fixed;
+    left: 16px;
+    bottom: calc(16px + 2.6rem);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 18rem;
+}
+
+.itemTile {
+    position: relative;
+    display: inline-block;
+    width: 1.6rem;
+    height: 1.6rem;
+    background: rgba(10, 13, 20, .55);
+    border: 1px solid var(--rar);
+    border-radius: 3px;
+    box-shadow: inset 0 0 .5rem color-mix(in srgb, var(--rar) 35%, transparent);
+}
+
+.itemTile img {
+    position: absolute;
+    inset: 2px;
+    width: calc(100% - 4px);
+    height: calc(100% - 4px);
+    object-fit: contain;
+}
+
+.itemTile b {
+    position: absolute;
+    right: -3px;
+    bottom: -4px;
+    padding: 0 2px;
+    font: 700 .65rem/1 var(--hud-font);
+    color: var(--hud-text);
+    text-shadow: var(--hud-shadow);
+}
+
+.itemMore {
+    align-self: center;
+    font: 600 .75rem var(--hud-font);
+    color: var(--hud-muted);
+}
+
+#partyBoard .pbItems {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-top: 4px;
+}
+
+#partyBoard .pbItems:empty {
+    display: none;
+}
+
+#partyBoard .pbItems .itemTile {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+#partyBoard .pbItems .itemTile b {
+    font-size: .55rem;
+}
+
+/* Room cleared (js/board.js): a short note under the stage label's height, centred. */
+#clearNote {
+    position: fixed;
+    left: 50%;
+    top: 18%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: var(--hud-text);
+    text-shadow: var(--hud-shadow);
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+#clearNote b {
+    font: 700 1.6rem var(--hud-font);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--hud-accent);
+}
+
+#clearNote span {
+    font: 600 .8125rem var(--hud-font);
+    letter-spacing: .06em;
+    color: var(--hud-muted);
+}
+
+#clearNote.show {
+    animation: clearNote 2.6s ease-out both;
+}
+
+@keyframes clearNote {
+    0% { opacity: 0; transform: translate(-50%, .5rem); }
+    10% { opacity: 1; transform: translate(-50%, 0); }
+    75% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+html.reduce-motion #clearNote.show {
+    animation: none;
+}

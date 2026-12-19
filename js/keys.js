@@ -34,6 +34,7 @@ const Keys = {
         ['Other', [
             ['interact', 'Interact / revive', 'KeyE'],
             ['map', 'Map', 'KeyM'],
+            ['inventory', 'Inventory', 'KeyI'],
             ['travel', 'Travel now (co-op)', 'KeyT'],
             ['party', 'Party and ping (hold)', 'Tab'],
             ['devOverlay', 'Dev overlay (dev mode)', 'Backquote']

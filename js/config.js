@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 28,
+    netVersion: 29,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -109,7 +109,46 @@ const CONFIG = {
             cursed:    { color: '#c8404f', power: 6,  value: 60 }
         },
         // Highest multiplier each stat can reach from items (1 = no bonus).
-        caps: { damage: 4, rate: 2.5, speed: 1.5 }
+        caps: { damage: 4, rate: 2.5, speed: 1.5 },
+        // Rarity roll weights for the pick 1 of 3, [first layer, last layer]; in between they slide
+        // with depth. Unique and cursed items are never rolled here.
+        roll: {
+            common:    [55, 35],
+            uncommon:  [25, 28],
+            rare:      [12, 20],
+            epic:      [6, 12],
+            legendary: [2, 5]
+        },
+        // An item turned down or swapped out of a full grid is worth this share of its `value` in
+        // Spores (paid out once Spores exist).
+        convert: 0.3,
+        // Tag sets: edge-touching items that share a tag form a group. Only the biggest group of
+        // each tag counts, and gives the bonus of the highest step it reaches: [items, amount].
+        // `stat` is one of damage, rate, speed (fractions) or maxHp (flat).
+        sets: {
+            spore: { stat: 'speed', name: 'Spore', color: '#8fd6a4', steps: [[2, 0.03], [3, 0.06], [5, 0.12]] },
+            rot:   { stat: 'maxHp', name: 'Rot', color: '#c99872', steps: [[2, 5], [3, 10], [5, 20]] },
+            shell: { stat: 'damage', name: 'Shell', color: '#9fc3d8', steps: [[2, 0.03], [3, 0.06], [5, 0.12]] },
+            brass: { stat: 'rate', name: 'Brass', color: '#e8c36a', steps: [[2, 0.03], [3, 0.06], [5, 0.12]] }
+        }
+    },
+    // The inventory grid (js/inventory.js). Every player's grid starts this size (growth comes with
+    // the shop). `cell` is the size of one grid square on screen, in px at UI scale 1, and of one
+    // cell of a placeholder icon (media/items/<id>.png, 64 px a cell).
+    inventory: {
+        w: 6,
+        h: 5,
+        cell: 64,
+        hudMax: 14          // item icons in the HUD row (repeats are shown once with a count)
+    },
+    // The event board after a sealed room (js/board.js): its pick 1 of 3. Combat and elite rooms stay
+    // sealed until every enemy is dead; going through the door opens the board. In co-op, once the
+    // host has chosen the next room, anyone still choosing gets `coopWait` seconds, then the rarest
+    // card is taken for them.
+    board: {
+        cards: 3,
+        coopWait: 20,
+        clearNote: 2.6      // seconds the ROOM CLEARED note stays up
     },
     // Enemy scaling (js/threat.js). The host works out one threat number per room, when the room's
     // enemies load:
@@ -126,7 +165,7 @@ const CONFIG = {
         minutes: 0.025,     // per minute of fighting
         items: 0.02,        // per point of average item power (a legendary is 12)
         clockRooms: ['combat', 'elite', 'boss'],
-        clockNeedsEnemies: false,   // true: the clock only runs while enemies are alive in the room
+        clockNeedsEnemies: true,    // true: the clock only runs while enemies are alive in the room (it stops once the room is cleared)
         // The run clock's tier strip (HUD, top right): name, threat where the tier starts, colour.
         // Purely a readout of the live threat; nothing reads the tiers for gameplay.
         tiers: [
@@ -187,7 +226,8 @@ const CONFIG = {
         bars: [60, 120, 200],
         stale: 2.5,
         refresh: 5,
-        routeEvery: 5
+        routeEvery: 5,
+        items: 16           // item tiles per player (repeats shown once with a count)
     },
     relay: {
         fn: 'turn',

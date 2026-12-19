@@ -177,3 +177,501 @@ html.q-low #pauseMenu {
     margin-top: .2rem;
     text-align: center;
 }
+
+/* ---------------------------------------------------------------- event board (js/board.js)
+   Over the room, dimmed and blurred like the pause menu. One card per offered item; `--rar` is its
+   rarity colour. */
+
+#boardScreen,
+#invScreen {
+    background: var(--dim);
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
+}
+
+html.q-low #boardScreen,
+html.q-low #invScreen {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+.boardPanel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.boardPanel h1 {
+    margin: 0;
+    color: #f3f1ea;
+    text-shadow: 0 .1rem .8rem rgba(0, 0, 0, .55);
+}
+
+/* The board has no panel behind it, only the dimmed room, so its own text is always light. */
+.screen #boardLead {
+    color: rgba(243, 241, 234, .8);
+    text-shadow: 0 .1rem .5rem rgba(0, 0, 0, .5);
+}
+
+#boardCards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.1rem;
+    margin: 1.2rem 0 .6rem;
+}
+
+.bCard {
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+    width: 14.5rem;
+    animation: panelIn .25s ease-out both;
+}
+
+.screen button.bTake {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .55rem;
+    width: 100%;
+    min-height: 19rem;
+    padding: 1rem 1rem 1.1rem;
+    text-align: center;
+    text-transform: none;
+    letter-spacing: normal;
+    background: var(--panel-solid);
+    border: 1px solid var(--line-2);
+    border-top: 4px solid var(--rar);
+    border-radius: 4px;
+}
+
+.screen button.bTake:hover:not(:disabled) {
+    border-color: var(--rar);
+    box-shadow: 0 .2rem 0 var(--slab-edge), 0 0 1.4rem color-mix(in srgb, var(--rar) 30%, transparent);
+}
+
+.bRar {
+    font: 600 .75rem var(--font-head);
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--rar);
+}
+
+.bArt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 7rem;
+}
+
+.bName {
+    font: 700 1.3rem var(--font-head);
+    letter-spacing: .03em;
+    color: var(--text);
+}
+
+.bStats {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    width: 100%;
+    font: .85rem var(--font-body);
+}
+
+.bStats span {
+    display: flex;
+    justify-content: space-between;
+    padding: .15rem .4rem;
+    background: var(--slab);
+    border-radius: 3px;
+}
+
+.bStats i {
+    font-style: normal;
+    color: var(--muted);
+}
+
+.bStats em {
+    font-style: normal;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.bTags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .3rem;
+}
+
+.bDesc {
+    font: .8rem var(--font-body);
+    color: var(--faint);
+}
+
+.screen button.bSell {
+    align-self: center;
+}
+
+#boardTimer {
+    color: var(--coral);
+    font-weight: 600;
+}
+
+/* Tag chips (cards and the inventory): `--tag` is the tag's set colour. */
+.tagChip {
+    padding: .1rem .45rem;
+    font: 600 .7rem var(--font-body);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text);
+    background: color-mix(in srgb, var(--tag, #888) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tag, #888) 70%, transparent);
+    border-radius: 999px;
+}
+
+/* ---------------------------------------------------------------- item pictures
+   Coloured cells in the item's shape with media/items/<id>.png on top (turned by CSS). */
+
+.itemPic {
+    position: relative;
+    flex: none;
+}
+
+.itemPic i {
+    position: absolute;
+    box-sizing: border-box;
+    background: color-mix(in srgb, var(--rar) 30%, transparent);
+    border: 1px solid color-mix(in srgb, var(--rar) 75%, transparent);
+    border-radius: 3px;
+}
+
+.itemPic img {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    max-width: none;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* ---------------------------------------------------------------- inventory (js/inventory.js)
+   `--cell` is one grid square (CONFIG.inventory.cell), `--gw` / `--gh` the grid size. */
+
+/* A fixed width (grid, gap, side column, padding), so changing text never moves the grid. */
+.invPanel {
+    width: calc(var(--cell) * var(--gw) + 1.4rem + 16rem + 2.8rem + 1rem);
+    max-width: 96vw;
+    max-height: calc(100vh - 2rem);
+    padding: 1.1rem 1.4rem 1.3rem;
+    animation: panelIn .2s ease-out both;
+    user-select: none;
+}
+
+.invHead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin-bottom: .9rem;
+}
+
+.invHead h1 {
+    margin: 0;
+}
+
+#invHint {
+    color: var(--faint);
+    text-align: right;
+}
+
+.invBody {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.4rem;
+}
+
+#invGrid {
+    position: relative;
+    width: calc(var(--cell) * var(--gw));
+    height: calc(var(--cell) * var(--gh));
+    background:
+        linear-gradient(var(--line-2) 1px, transparent 1px) 0 0 / var(--cell) var(--cell),
+        linear-gradient(90deg, var(--line-2) 1px, transparent 1px) 0 0 / var(--cell) var(--cell),
+        var(--input);
+    border: 1px solid var(--line-2);
+    border-radius: 3px;
+}
+
+#invItems,
+#invPreview {
+    position: absolute;
+    inset: 0;
+}
+
+#invItems .itemPic {
+    position: absolute;
+    cursor: var(--cur-grab);
+}
+
+#invItems .itemPic:hover i {
+    background: color-mix(in srgb, var(--rar) 45%, transparent);
+}
+
+/* Linked groups (js/inventory.js drawLinks): one outline round each group, over the pictures,
+   with a dark edge behind the colour so it reads on any item. Solid with a glow for the group that
+   gives the bonus, dashed for smaller ones. A knot sits on every edge where two items meet. */
+#invLinks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+#invLinks i {
+    position: absolute;
+    box-sizing: border-box;
+    border-style: dashed;
+    border-color: var(--tag);
+    filter: drop-shadow(0 0 1px rgba(10, 12, 18, .9)) drop-shadow(0 0 1px rgba(10, 12, 18, .6));
+    opacity: .85;
+}
+
+#invLinks i.on {
+    border-style: solid;
+    opacity: 1;
+    filter: drop-shadow(0 0 1px rgba(10, 12, 18, .95)) drop-shadow(0 0 1px rgba(10, 12, 18, .7))
+        drop-shadow(0 0 .35rem var(--tag));
+}
+
+#invLinks b {
+    position: absolute;
+    width: .7rem;
+    height: .7rem;
+    margin: -.35rem 0 0 -.35rem;
+    box-sizing: border-box;
+    background: var(--tag);
+    border: 2px solid rgba(10, 12, 18, .85);
+    border-radius: 2px;
+    transform: rotate(45deg);
+    opacity: .85;
+}
+
+#invLinks b.on {
+    opacity: 1;
+    box-shadow: 0 0 .4rem var(--tag);
+}
+
+#invPreview i {
+    position: absolute;
+    width: var(--cell);
+    height: var(--cell);
+    box-sizing: border-box;
+    border-radius: 3px;
+    background: rgba(120, 200, 150, .25);
+    border: 2px solid rgba(120, 200, 150, .8);
+}
+
+#invPreview i.swap {
+    background: rgba(236, 200, 110, .25);
+    border-color: rgba(236, 200, 110, .85);
+}
+
+#invPreview i.bad {
+    background: rgba(220, 110, 110, .22);
+    border-color: rgba(220, 110, 110, .8);
+}
+
+#invLoose {
+    margin-top: .8rem;
+    max-width: calc(var(--cell) * var(--gw));
+}
+
+#invLooseBox {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+}
+
+#invLooseBox .itemPic {
+    cursor: var(--cur-grab);
+}
+
+.invSide {
+    display: flex;
+    flex-direction: column;
+    gap: .7rem;
+    width: 16rem;
+}
+
+/* A fixed height: hovering an item swaps totals for details, and a panel that changed size would
+   move the grid under the pointer (the screen is centred). */
+#invInfo {
+    height: 18rem;
+    overflow-y: auto;
+    font: .875rem var(--font-body);
+}
+
+#invInfo h3 {
+    margin: 0 0 .35rem;
+    font: 600 .8rem var(--font-head);
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.invInfoHead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem;
+    padding-bottom: .35rem;
+    margin-bottom: .5rem;
+    border-bottom: 2px solid var(--rar);
+}
+
+.invInfoHead b {
+    font: 700 1.2rem var(--font-head);
+}
+
+.invInfoHead span {
+    font: 600 .72rem var(--font-head);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--rar);
+}
+
+.invLines {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    margin-bottom: .7rem;
+}
+
+.invLines div {
+    display: flex;
+    justify-content: space-between;
+}
+
+.invLines span {
+    color: var(--muted);
+}
+
+.invLines b {
+    color: var(--accent);
+}
+
+.invTags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+    margin-bottom: .5rem;
+}
+
+.screen p.invNote {
+    font-size: .8rem;
+    color: var(--faint);
+}
+
+.screen p.invWorth {
+    color: var(--cream);
+}
+
+.invSets {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+}
+
+.invSets div {
+    display: grid;
+    grid-template-columns: .6rem 1fr auto auto;
+    align-items: center;
+    gap: .45rem;
+    color: var(--faint);
+}
+
+.invSets div.on {
+    color: var(--text);
+}
+
+.invSets i {
+    width: .6rem;
+    height: .6rem;
+    border-radius: 50%;
+    background: var(--tag);
+    opacity: .4;
+}
+
+.invSets div.on i {
+    opacity: 1;
+    box-shadow: 0 0 .4rem var(--tag);
+}
+
+.invSets b {
+    font-weight: 600;
+}
+
+.invSets div.on b {
+    color: var(--accent);
+}
+
+.invSets em {
+    font-style: normal;
+    font-size: .75rem;
+    color: var(--faint);
+}
+
+#invSell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .1rem;
+    padding: .7rem;
+    color: var(--muted);
+    border: 2px dashed var(--line-2);
+    border-radius: 4px;
+}
+
+#invSell b {
+    font: 600 .9rem var(--font-head);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+#invSell span {
+    font-size: .8rem;
+    color: var(--faint);
+}
+
+#invSell.armed {
+    color: var(--coral);
+    border-color: var(--coral);
+    background: color-mix(in srgb, var(--coral) 12%, transparent);
+}
+
+#invTimer {
+    color: var(--coral);
+    font-weight: 600;
+}
+
+#invClose {
+    width: 100%;
+    text-align: center;
+}
+
+/* The item in hand: on the page, not in the screen (whose entrance animation would move it). */
+#invHand {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: .9;
+    filter: drop-shadow(0 .4rem .6rem rgba(0, 0, 0, .35));
+    --cell: 4rem;
+}
+
+#invHand .itemPic i {
+    background: color-mix(in srgb, var(--rar) 40%, transparent);
+}

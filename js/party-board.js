@@ -1,6 +1,6 @@
 // Party screen: hold the party key (Tab) while playing. One row per player: a small static picture
 // of their blob in their party colour (tipped over when downed, grey when dead), name, status and
-// held weapon, health, ping with signal bars, and how the connection travels (direct, LAN, relay).
+// held weapon and run items, health, ping with signal bars, and how the connection travels (direct, LAN, relay).
 // Ping and route come from Net.links (measured by the host, see Net.ping). Singleplayer shows
 // just you. Rows are rebuilt when the roster changes; values refresh CONFIG.party.refresh times
 // a second while it is open, and nothing runs while it is closed.
@@ -107,7 +107,7 @@ const PartyBoard = {
             row.innerHTML =
                 '<img alt="">' +
                 '<div class="pbWho"><div class="pbName"><b data-r="name"></b><span data-r="tags"></span></div>' +
-                '<div class="pbStatus" data-r="status"></div></div>' +
+                '<div class="pbStatus" data-r="status"></div><div class="pbItems" data-r="items"></div></div>' +
                 '<div class="pbHp"><div class="pbBar"><i data-r="hp"></i></div><span data-r="hpText"></span></div>' +
                 '<div class="pbPing"><span class="pbSig" data-r="sig"><i></i><i></i><i></i><i></i></span><span data-r="ms"></span></div>' +
                 '<div class="pbRoute" data-r="route"></div>';
@@ -144,8 +144,16 @@ const PartyBoard = {
         r.status.textContent = status;
         r.row.dataset.state = state;
 
+        // Run items in their grid (each item once, with a count for repeats).
+        const counts = Inventory.countsOf(Items.of(p));
+        const key = [...counts].map(([id, n]) => id + n).join(',');
+        if (r.itemKey !== key) {
+            r.itemKey = key;
+            Inventory.tiles(r.items, counts, CONFIG.party.items);
+        }
+
         // Max HP follows each player's run items.
-        const max = e.me ? Vitals.max : Items.maxHpOf(Items.idsOf(p));
+        const max = e.me ? Vitals.max : Items.maxHpOf(Items.of(p));
         const hp = !p ? 0 : e.me ? Math.max(0, Math.ceil(Vitals.hp)) : Math.round(p.hpF * max);
         const f = p ? Math.max(0, Math.min(1, hp / max)) : 0;
         r.hp.style.width = (f * 100).toFixed(1) + '%';
