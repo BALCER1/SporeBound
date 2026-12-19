@@ -194,8 +194,26 @@ const Threat = {
         }
         Object.assign(H, { text: '', cs: '', stageN: -1, diffK: '', tierI: -1, h: -1, x: null });
         this.hudT = 0;
+        this.paintTier(0);
         H.el.classList.remove('haha', 'tierup');
         this.replay(H.el, 'intro');
+    },
+
+    // The menus' accent follows the threat tier (css/glass.css): `--tier` is the tier's glow colour
+    // (bright enough to read on the dark glass) and `--tier-ink` the text colour on a `--tier` fill,
+    // dark or white, whichever contrasts more. Tier 0 outside a run.
+    paintTier(i) {
+        const T = CONFIG.threat.tiers;
+        i = Math.max(0, Math.min(T.length - 1, i | 0));
+        const hex = i === T.length - 1 ? this.LAST_TINT : this.glowColor(T[i][2]);
+        const n = parseInt(hex.slice(1), 16);
+        const lin = v => (v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        const L = 0.2126 * lin(n >> 16) + 0.7152 * lin(n >> 8 & 255) + 0.0722 * lin(n & 255);
+        const dark = (L + 0.05) / (0.012 + 0.05);   // against #16181d
+        const white = 1.05 / (L + 0.05);
+        const root = document.documentElement.style;
+        root.setProperty('--tier', hex);
+        root.setProperty('--tier-ink', dark >= white ? '#16181d' : '#ffffff');
     },
 
     // A tier colour bright enough to glow: dark ones (deep purples) are lifted to 62% lightness.
@@ -305,6 +323,7 @@ const Threat = {
             segs[k].classList.toggle('now', k === i);
         }
         H.el.style.setProperty('--rc-tint', last ? this.LAST_TINT : this.glowColor(T[i][2]));
+        this.paintTier(i);
         H.el.classList.toggle('haha', last);
         // Two icon layers: the new icon fades in on the one that's hidden.
         H.embI ^= 1;

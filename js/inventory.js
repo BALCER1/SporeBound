@@ -41,6 +41,7 @@ const Inventory = {
             close: $('invClose'),
             timer: $('invTimer'),
             hint: $('invHint'),
+            count: $('invCount'),
             hand: $('invHand'),
             row: $('itemRow')
         };
@@ -443,8 +444,18 @@ const Inventory = {
         const must = this.opts && this.opts.must;
         this.el.close.textContent = must ? (h ? `Turn ${Items.get(h.it.id).name} into ${Items.worth(h.it.id)} Spores and go on` : 'Done') : 'Close';
         this.el.close.classList.toggle('danger', !!(must && h));
-        this.el.hint.textContent = must && h ? 'No room: place it, swap something out, or turn something into Spores.'
-            : 'Drag to move  ·  R, right click or wheel to turn  ·  drop on another item to swap';
+        this.el.close.classList.toggle('esc', !must);
+        const warn = !!(must && h);
+        this.el.hint.classList.toggle('warn', warn);
+        this.el.hint.innerHTML = warn ? 'No room: place it, swap something out, or turn something into Spores.'
+            : '<span>Drag to move</span><span><kbd>R</kbd> or right click to turn</span><span>Drop on an item to swap</span>' +
+              '<span>Touching items that share a tag link up; your biggest group of each tag counts</span>';
+        const placed = Items.placed();
+        let used = 0;
+        for (const it of placed) {
+            used += Items.shape(it.id, it.rot).cells.length;
+        }
+        this.el.count.textContent = `${placed.length} item${placed.length === 1 ? '' : 's'}  ·  ${used} / ${CONFIG.inventory.w * CONFIG.inventory.h} cells`;
         this.el.sell.querySelector('span').textContent = h ? `${Items.worth(h.it.id)} Spores` : 'Drop an item here';
         this.drawInfo();
         this.drawHeld();
@@ -573,7 +584,7 @@ const Inventory = {
             ['Fire rate', pct(Items.mod('rate', w))],
             ['Move speed', pct(Items.mod('speed', w))],
             ['Max HP', String(Vitals.max)]
-        ], 'invLines');
+        ], 'invTotals');
         add('h3', '', 'Sets');
         const sets = add('div', 'invSets');
         for (const tag in CONFIG.items.sets) {
@@ -592,7 +603,6 @@ const Inventory = {
             row.children[3].textContent = next ? `next at ${next[0]}` : 'full';
             sets.appendChild(row);
         }
-        add('p', 'invNote', 'Items that share a tag and touch along an edge link up. Only your biggest group of each tag counts.');
     },
 
     // ------------------------------------------------------------------ HUD row

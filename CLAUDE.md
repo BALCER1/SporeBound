@@ -64,7 +64,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/rng.js` | `Rng`: seeded random streams. `Rng.w()` for world generation, `Rng.ai()` for enemy decisions |
 | `js/engine.js` | `scene`, `camera`, `renderer`, `Input`, `Player`, `RoomBuilder`, `colTop`, `snapDown` |
 | `js/batch.js` | `MeshBatch`: merges a model into few draw calls, one per material (guns, hands and enemies, every detail level). Opt-in `colors` also merges vertex-coloured meshes (Capling) |
-| `css/*.css` | All page styles, linked from `Proj.html` in this order: `base.css` (palette variables for both themes, fonts, screens, buttons, panels, form controls, cursors, transitions, reduced motion), `menu.css` (main menu, quit, loading screen, intro), `options.css`, `lobby.css` (multiplayer, host, join, lobby, profile), `map.css`, `screens.css` (pause, run complete, death, run stats, event board, inventory, item pictures), `hud.css` (HUD, FPS counter, party board, item row, room cleared note, `--hud-*` and `--dmg-*` variables). See "Menus, settings and audio" |
+| `css/*.css` | All page styles, linked from `Proj.html` in this order: `base.css` (palette variables (only the dark one is used), fonts, screens, buttons, panels, form controls, cursors, transitions, reduced motion), `menu.css` (main menu, quit, loading screen, intro), `options.css`, `lobby.css` (multiplayer, host, join, lobby, profile), `map.css`, `screens.css` (pause, run complete, death, run stats, event board, inventory, item pictures), `hud.css` (HUD, FPS counter, party board, item row, room cleared note, `--hud-*` and `--dmg-*` variables), `glass.css` (last: the dark frosted glass menu look, see "Glass menus"). See "Menus, settings and audio" |
 | `js/keys.js` | `Keys`: rebindable controls (saved as `sporebound.keys`), key-bind list on the Controls page, `Keys.resetDefaults(msg)` |
 | `js/sfx.js` | `Sfx`: synthesized interface sounds (Web Audio). Not `Audio`, which is the browser's own constructor |
 | `js/crosshair.js` | `Crosshair`: builds the `#cross` SVG and the options preview from the crosshair settings |
@@ -85,8 +85,8 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/players.js` | `Players`: list of player records (local one mirrors `Player`/`Vitals`/`Arsenal`), `Players.hurt` (the one damage function) |
 | `js/items.js` | `Items`: run item registry and defs (16 stat items), the local player's run items (`{ uid, id, owner, x, y, rot }`: grid cell and quarter turns; x -1 = loose, which does not count; lost at run start and on bleed-out), the grid (`shape(id, rot)`, `occupied`, `covers`, `fits`, `findSpot`, `place`, `sanitize` for network layouts), tag sets (`sets`: biggest edge-touching group per tag, `CONFIG.items.sets`), stat roll-up of placed items plus set bonuses `Items.mod(key, weapon)` for `damage` (`Arsenal.shoot`), `rate` (`Weapon.rateScale`), `speed` (`Player.moveScale` in `Arsenal.update`) and max HP (`Vitals.max`), `convert` / `worth` (Spores, paid through `onConvert` once Spores exist), `watch(fn)` for changes. Tunables in `CONFIG.items`, grid size in `CONFIG.inventory`. Dev console: `Items.give(id, n)` (first free spot, else loose), `take`, `list`, `stats` |
 | `js/inventory.js` | `Inventory`: inventory screen (state `'inventory'`, key `inventory` = I; drag, R / right click / wheel to turn, drop on one item to swap, drop on "Turn into Spores"; totals; `drawLinks`: one outline round each linked group in the tag colour, solid for the group that gives the bonus, dashed for smaller ones, a knot where two items meet, one lane per tag), `open({ hold, must, deadline, then })` for the event board, the HUD item row `#itemRow`, `picture(id, rot, cellRem)` (`media/items/<id>.png`, 64 px a cell, drawn unturned, over coloured cells so a missing picture still shows the shape), `tiles` (party board) |
-| `js/board.js` | `Board`: sealed rooms (room def `sealed: true`: combat, elite; door locked until every non-`noKill` enemy is dead, `Board.left` for the tip, ROOM CLEARED note `#clearNote`, clears remembered per room key) and the event board (state `'board'`) opened from `Game.leaveRoom` / `Coop.travel`: pick 1 of 3 (`offers(key, slot)`: own seeded stream per room and party colour slot, rarity weights `CONFIG.items.roll` slide with depth), co-op countdown (`CONFIG.board.coopWait` after the host picks the next room, then the rarest card), host checks (`pk`, `remotePick`, `allowed`) |
-| `js/threat.js` | `Threat`: enemy scaling. Difficulty (Easy/Normal/Hard: main menu picker `#menuDiff`, `Settings.values.difficulty`; co-op lobby vote `#lobbyDiff`), the run clock (`tick`: runs while the local player is in a combat, elite or boss room, `clockNeedsEnemies` limits it to while enemies live; host owns it and sends `clk` every `clockSync` s; HUD `#runClock` top right: stage, difficulty, tier icon, time with hundredths and the tier strip `CONFIG.threat.tiers` (the last, HAHAHAHA, glitches endlessly), drawn from the art in `media/hud/runclock/` (`Threat.ART`; tier names are drawn into `tiers/tier-N.png`, so renaming a tier needs new pictures), font Barlow Condensed; it pushes the dev panel down through `--clock-h`), `compute(partySize)` (threat and per-stat multipliers, read in `Enemies.load`), `devText` (dev panel line), `picker` (the three-button control). Tunables in `CONFIG.threat` |
+| `js/board.js` | `Board`: sealed rooms (room def `sealed: true`: combat, elite; door locked until every non-`noKill` enemy is dead, `Board.left` for the tip, ROOM CLEARED note `#clearNote`, clears remembered per room key) and the event board (state `'board'`) opened from `Game.leaveRoom` / `Coop.travel`: pick 1 of 3 (keys 1-3 take a card; `offers(key, slot)`: own seeded stream per room and party colour slot, rarity weights `CONFIG.items.roll` slide with depth), co-op countdown (`CONFIG.board.coopWait` after the host picks the next room, then the rarest card), host checks (`pk`, `remotePick`, `allowed`) |
+| `js/threat.js` | `Threat`: enemy scaling. Difficulty (Easy/Normal/Hard: main menu picker `#menuDiff`, `Settings.values.difficulty`; co-op lobby vote `#lobbyDiff`), the run clock (`tick`: runs while the local player is in a combat, elite or boss room, `clockNeedsEnemies` limits it to while enemies live; host owns it and sends `clk` every `clockSync` s; HUD `#runClock` top right: stage, difficulty, tier icon, time with hundredths and the tier strip `CONFIG.threat.tiers` (the last, HAHAHAHA, glitches endlessly), drawn from the art in `media/hud/runclock/` (`Threat.ART`; tier names are drawn into `tiers/tier-N.png`, so renaming a tier needs new pictures), font Barlow Condensed; `paintTier(i)` puts the tier colour on the page root as `--tier` / `--tier-ink` for the menus; it pushes the dev panel down through `--clock-h`), `compute(partySize)` (threat and per-stat multipliers, read in `Enemies.load`), `devText` (dev panel line), `picker` (the three-button control). Tunables in `CONFIG.threat` |
 | `js/damage-numbers.js` | `DamageNumbers`: floating damage numbers for the local player's own hits (Settings > Gameplay) |
 | `js/bossbar.js` | `BossBar`: Souls-style boss health bar, title card and victory text (`--boss-*` in `css/hud.css`, font `--font-boss`) |
 | `js/enemies/nav.js` | `NavGrid`: grid, A*, flow fields, line of sight |
@@ -96,7 +96,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/enemies/hoardmane.js` | `HoardmaneKit` (body, mane, trash pile, items), `Hoardmane` (rare hoarding brute, mini-boss), `HoardmaneMind` (its own brain: predictive aim, positioning, fleeing, digs items out of its pile), its `EnemyShots` / `Hazards` kinds, `HOARDMANE_DEF` |
 | `js/enemies/thumpcap.js` | The Spitecap (internal id `thumpcap`): `ThumpcapKit` (biped body, hood and crest, one big fungal cannon, pods, seed shells, smoke puffs, landing marker), `Thumpcap` (uncommon fungal glass cannon: model, IK rig, springs, poses, reload, death), `ThumpcapMind` (extends `HoardmaneMind`: spots, shared vision, salvo patterns, panic), its `EnemyShots` / `Hazards` kinds, `THUMPCAP_DEF`. See "Spitecap" |
 | `js/enemies/hoardking.js` | `HK`, `HKProp` / `HKPropMind` (pile supports, healing pods; the old Rot Heart is registered but unused), `HoardKing extends Hoardmane`, `HoardKingMind extends HoardmaneMind`, `HOARDKING_DEF`, kinds `hk-junk` / `hk-mark`. See "Event rooms and the Hoard King" |
-| `js/map.js` | `RunMap` (run graph), `MapView` (2D map screen: `themes` per light/dark, `nodeColors` per room type, `ICONS` drawn with `Path2D` on nodes and as SVG in the legend) |
+| `js/map.js` | `RunMap` (run graph), `MapView` (2D map screen: `themes` per light/dark (always dark now), `nodeColors` per room type, `ICONS` drawn with `Path2D` on nodes and as SVG in the legend) |
 | `js/net.js` | `Net`: PeerJS connection, host and guest roles, roster, lobby heartbeat, message handlers |
 | `js/lobby.js` | `Lobby`: Multiplayer, Host, Join and Lobby screens (Ready, Start, Kick), invite links |
 | `js/lobby-stage.js` | `LobbyStage`: the 3D waiting room behind the Lobby screen (podiums, player `Avatar`s, name plates). See "Lobby waiting room". Tunables in `CONFIG.lobbyStage` |
@@ -1011,8 +1011,10 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 
 - All screens are `.screen` elements in `Proj.html`, shown one at a time by `Game.setState`
   (`hidden`). Every element id the game logic uses is unchanged by the redesign. The only inline
-  script in `<head>` is the theme script: it reads `sporebound.settings` and sets `html.dark`,
-  `--ui-scale` and `html.reduce-motion` before the first paint (no white flash).
+  script in `<head>` reads `sporebound.settings` and sets `--ui-scale` and `html.reduce-motion`
+  before the first paint. The page is always dark: `class="dark"` is on `<html>` and
+  `Settings.apply` keeps it there (there is no Dark mode switch any more; the light palette in
+  `:root` is unused).
 - Browser icon: the user's own drawing (SB letters in a Hoardmane's trash basket) in `media/icon/`:
   `icon-32`, `icon-48`, `icon-192`, `icon-512` (transparent outside the outline) and
   `apple-touch-icon` (180, on the light `--bg`, since iOS fills transparency with black). Linked from
@@ -1023,29 +1025,45 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   mode, so fills stay pastel while `--accent` text stays readable). Glows are low-alpha. HUD colours are `--hud-*`, damage-number and hit-marker colours `--dmg-*`
   (`css/hud.css`); `DamageNumbers.colors` holds `var(...)` strings, so JS-built HUD pieces follow
   the variables. `MapView.themes` mirrors the palette for the canvas.
-- Fonts: Grenze (halfway between a plain serif and blackletter gothic) from Google Fonts (preconnect, `display=swap`) for the logo, headings, buttons and
-  HUD numbers (`--font-head`, `--hud-font`); body text is the system font (`--font-body`). Every
+- Glass menus (`css/glass.css`, loaded last, on every screen; the party board and loading screen
+  are styled there too): a screen with the class `glass` re-sets the palette variables inside it,
+  blurs the game once (the screen's backdrop; none at `html.q-low` or with reduced transparency)
+  and holds translucent panels with hairline borders. Screens with nothing behind them (main menu,
+  multiplayer, host, join, profile, quit; class `home`) and Settings outside a run sit on a still
+  backdrop instead (`--g-home`: near black with two soft glows, one in the tier colour). The lobby
+  stays see-through over its 3D stage; the map has no blur (its canvas covers it). The rules in the
+  older files (`base.css`, `menu.css`, `options.css`, `lobby.css`, `screens.css`) still give layout;
+  `glass.css` overrides their looks. Accent: `--tier` (the run clock's
+  tier colour, `Threat.paintTier`; tier 0's #8fc6b4 outside a run), `--tier-ink` for text on it. Type:
+  `--font-ui` (system font) for text and controls, `--font-num` (Barlow Condensed) for titles (italic,
+  upper case, after a slanted tier-coloured bar like the clock's) and numbers. Buttons are rounded,
+  sentence case and centred; `primary` is the tier fill, `primary danger` a coral fill. Key hints use
+  `<kbd>`.
+- Fonts: Grenze (halfway between a plain serif and blackletter gothic) from Google Fonts (preconnect, `display=swap`) for the logo, boss names and
+  HUD numbers (`--font-head`, `--hud-font`); menu titles and numbers are Barlow Condensed
+  (`--font-num`), menu text and buttons the system font (`--font-ui`, `--font-body`). Every
   stack falls back to system fonts, so offline it still works. Google Fonts URLs cannot be pinned
   to a version.
 - UI scale: `html { font-size: calc(16px * var(--ui-scale)) }` and all menu and HUD text and panel
   sizes are in `rem`. HUD positions stay in px. The 3D canvas is not affected.
-- Buttons are slabs with rounded corners (`--radius`, `--radius-sm` for key-bind slots): `::before` is the hover sweep, `:active` pushes down,
-  `:focus-visible` has an accent outline. Variants: `.primary`, `.danger`, `.ghost`, `.mini`,
+- Buttons (in `glass.css`): rounded, sentence case, no hover sweep (`::before` is hidden), a slight
+  press on `:active`, `:focus-visible` has a tier outline. Variants: `.primary`, `.danger`, `.ghost`, `.mini`,
   `.key`. A button's `data-sfx` picks its click sound (`none` when the screen change plays one).
 - Transitions: `.screen` has a 0.2 s CSS entrance animation each time it is shown. Nothing waits
   for it. `html.reduce-motion` turns off every animation inside `.screen` and the hover sweep.
-- Menu screens have a plain background (`--bg`). There is no animated background, fog, film
-  grain or scanlines: they were tried and removed.
-- Main menu: a column on the left (`.menuCol`) on the solid `--bg` (no gradient) with the logo,
-  the button stack and the player line. Over 1600 x 860 it is zoomed 1.2.
-- Death and run complete are one centred `.endBox` panel each (title, line, stats, seed, button);
-  death sits on `--dead-bg` and appears with no animation, run complete on `--bg`.
+- There is no animated background, fog, film grain or scanlines: they were tried and removed. The
+  `--g-home` backdrop is still.
+- Main menu: a column on the left (`.menuCol`) on the `--g-home` backdrop with the logo (Grenze,
+  "Bound" in the tier colour), the button stack (left-aligned) with the difficulty segmented
+  control, and the player line. Over 1600 x 860 it is zoomed 1.2.
+- Death and run complete are one centred `.endBox` glass panel each (title, line, stats, seed,
+  button) over the blurred room; death has a red-tinted dim, a coral title and button, and appears
+  with no animation.
 - Cursors: SVG data URIs in `--cur`, `--cur-hand`, `--cur-grab`, `--cur-grabbing`. The map
   canvas sets `style.cursor = 'var(--cur-grab)'` etc. from JS.
 - Pause (and options opened from it, `html.in-run`): dim plus `backdrop-filter: blur`, skipped at
   Graphics quality Low (`html.q-low`, set by `Settings.apply`) because co-op keeps drawing.
-- Settings pages (`data-tab`): `video` (render scale, FOV, quality, resolution, window mode, dark
-  mode), `gameplay` (sensitivity, hit markers, damage numbers), `controls` (key binds),
+- Settings pages (`data-tab`): `video` (render scale, FOV, quality, resolution, window mode), `gameplay` (sensitivity, hit markers, damage numbers), `controls` (key binds),
   `interface` (UI scale, reduced motion, crosshair), `audio` (volumes), `developer` (label "Dev":
   dev mode, god mode, seed, FPS counter). Under 760 px wide the sidebar becomes a row of tabs.
   "Reset all settings" (header, two-step confirm) restores `Settings.defaults` and the key binds.

@@ -339,6 +339,7 @@ const Game = {
     toMenu() {
         MapView.close();
         Board.cancel();
+        Threat.paintTier(0);
         Coop.end();
         if (Net.active) {
             Net.leave();

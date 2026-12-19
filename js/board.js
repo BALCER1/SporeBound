@@ -47,6 +47,17 @@ const Board = {
             timer: $('boardTimer'),
             note: $('clearNote')
         };
+        // 1, 2, 3 take a card (the number shown in its corner).
+        addEventListener('keydown', e => {
+            if (!this.active || Game.state !== 'board' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) {
+                return;
+            }
+            const k = /^Digit([1-9])$/.exec(e.code);
+            if (k && this.cards[+k[1] - 1]) {
+                e.preventDefault();
+                this.take(+k[1] - 1);
+            }
+        });
     },
 
     // ------------------------------------------------------------------ run and room
@@ -200,8 +211,9 @@ const Board = {
             take.type = 'button';
             take.className = 'bTake';
             take.dataset.sfx = 'none';
-            take.innerHTML = '<span class="bRar"></span><span class="bArt"></span><b class="bName"></b>' +
-                '<span class="bStats"></span><span class="bTags"></span><span class="bDesc"></span>';
+            take.innerHTML = '<kbd class="bKey"></kbd><span class="bRar"></span><span class="bArt"></span><b class="bName"></b>' +
+                '<span class="bStats"></span><span class="bTags"></span><span class="bDesc"></span><span class="bCta">Take</span>';
+            take.querySelector('.bKey').textContent = k + 1;
             take.querySelector('.bRar').textContent = def.rarity;
             take.querySelector('.bArt').appendChild(Inventory.picture(id, 0, 2.6));
             take.querySelector('.bName').textContent = def.name;

@@ -8,7 +8,6 @@ const Settings = {
         fov: CONFIG.fov,
         sensitivity: 4,
         fullscreen: false,
-        darkMode: false,
         devMode: false,
         godMode: false,
         // Dev start picked beside the main menu's DEV button: '' normal, 'arena' or an event id
@@ -62,7 +61,6 @@ const Settings = {
     ],
     // Checkboxes: element id, value name.
     toggles: [
-        ['setDark', 'darkMode'],
         ['setDev', 'devMode'],
         ['setGod', 'godMode'],
         ['setCrossOutline', 'crossOutline']
@@ -261,7 +259,7 @@ const Settings = {
         }
         this.applyResolution();
         const root = document.documentElement;
-        root.classList.toggle('dark', v.darkMode);
+        root.classList.add('dark');   // always dark (css/glass.css)
         root.classList.toggle('reduce-motion', this.reducedMotion());
         // Low quality skips the blur behind the pause menu (the run keeps drawing in co-op).
         root.classList.toggle('q-low', v.quality === 'low');

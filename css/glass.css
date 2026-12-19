@@ -1,0 +1,1578 @@
+/* Dark frosted glass: the shared look of the menus (loaded last, after hud.css).
+
+   A screen with the class `glass` sits over the blurred game with one translucent panel on it.
+   It is always dark, whatever Settings > Video > Dark mode says, so the palette variables are
+   re-set inside it and everything that already reads var(--text), var(--accent) and so on follows.
+
+   - Accent: `--tier`, the run clock's current threat tier colour (js/threat.js paintTier: on the
+     root, tier 0's #8fc6b4 outside a run), with `--tier-ink` for text on a tier fill.
+   - Type: the system font for text and controls, Barlow Condensed for titles and numbers (the
+     run clock's face: italic, upper case for titles). Grenze stays for the logo and boss names.
+   - One backdrop blur per screen (the screen's own), skipped at Graphics quality Low (html.q-low)
+     and with reduced transparency. Panels are translucent on top of it, not blurred again.
+     Screens with nothing behind them (class `home`) sit on a still backdrop instead (--g-home).
+   - The page is always dark (class `dark` on <html>; Settings has no Dark mode switch any more),
+     so the map, intro and lobby stage use the dark palette too.
+   Contrast on the panel (about #1a1c22): text 15:1, muted 6.7:1, faint 4.7:1. */
+
+:root {
+    --tier: #8fc6b4;
+    --tier-ink: #16181d;
+    --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", sans-serif;
+    --font-num: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", var(--font-ui);
+
+    --g-panel: rgba(22, 24, 30, .78);
+    --g-raised: rgba(255, 255, 255, .055);
+    --g-raised-hi: rgba(255, 255, 255, .1);
+    --g-well: rgba(0, 0, 0, .22);
+    --g-line: rgba(255, 255, 255, .08);
+    --g-line-2: rgba(255, 255, 255, .15);
+    --g-radius: 1.1rem;
+    --g-radius-sm: .6rem;
+    --g-shadow: 0 1.75rem 4.5rem rgba(0, 0, 0, .5), 0 .25rem 1rem rgba(0, 0, 0, .25);
+}
+
+.glass {
+    /* The menu palette, always dark. */
+    --text: #f2f3f5;
+    --muted: rgba(235, 238, 245, .64);
+    --faint: rgba(235, 238, 245, .52);
+    --line: var(--g-line);
+    --line-2: var(--g-line-2);
+    --accent: var(--tier);
+    --accent-fill: var(--tier);
+    --accent-ink: var(--tier-ink);
+    --coral: #ff8f80;
+    --cream: #f0dfb8;
+    --slab: var(--g-raised);
+    --slab-hi: var(--g-raised-hi);
+    --input: var(--g-well);
+    --panel: var(--g-panel);
+    --panel-solid: #1c1e25;
+    --glow: color-mix(in srgb, var(--tier) 22%, transparent);
+
+    color: var(--text);
+    font-family: var(--font-ui);
+    background: rgba(6, 7, 10, .42);
+    -webkit-backdrop-filter: blur(16px) saturate(1.35);
+    backdrop-filter: blur(16px) saturate(1.35);
+}
+
+html.q-low .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(6, 7, 10, .72);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .glass {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background: rgba(6, 7, 10, .72);
+    }
+}
+
+/* ---------------------------------------------------------------- panel */
+
+.glass .panel,
+.glass .gPanel {
+    position: relative;
+    background: var(--g-panel);
+    border: 1px solid var(--g-line);
+    border-radius: var(--g-radius);
+    box-shadow: var(--g-shadow), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+html.q-low .glass .panel,
+html.q-low .glass .gPanel {
+    background: #1a1c22;
+}
+
+/* ---------------------------------------------------------------- type */
+
+/* Titles: the clock's face. A short slanted bar in the tier colour leads the title, like the
+   clock's accent panel. */
+.glass h1:not(.logo) {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin: 0 0 1rem;
+    font: italic 700 2rem/1 var(--font-num);
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    text-shadow: none;
+    color: var(--text);
+}
+
+.glass h1:not(.logo)::before {
+    content: "";
+    flex: none;
+    width: .25em;
+    height: .62em;
+    background: var(--tier);
+    border-radius: 2px;
+    transform: skewX(-14deg);
+    transition: background-color 1.2s ease;
+}
+
+.glass h2,
+.glass h3 {
+    margin: 0 0 .5rem;
+    font: 600 .72rem/1.2 var(--font-ui);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--faint);
+}
+
+.glass p {
+    font-family: var(--font-ui);
+    font-size: .875rem;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+.glass kbd {
+    display: inline-block;
+    min-width: 1.2rem;
+    padding: .05rem .35rem;
+    font: 600 .72rem/1.3 var(--font-ui);
+    text-align: center;
+    color: var(--text);
+    background: var(--g-raised-hi);
+    border: 1px solid var(--g-line-2);
+    border-bottom-width: 2px;
+    border-radius: .3rem;
+}
+
+/* ---------------------------------------------------------------- buttons
+   Rounded, sentence case, centred; no sweep, no slab edge. Primary is the tier fill. */
+
+.glass button {
+    padding: .62rem 1rem;
+    font: 600 .95rem/1.2 var(--font-ui);
+    letter-spacing: 0;
+    text-transform: none;
+    text-align: center;
+    color: var(--text);
+    background: var(--g-raised);
+    border: 1px solid var(--g-line);
+    border-radius: var(--g-radius-sm);
+    box-shadow: none;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .08s ease, filter .15s ease;
+}
+
+.glass button::before {
+    display: none;
+}
+
+.glass button:hover:not(:disabled) {
+    background: var(--g-raised-hi);
+    border-color: var(--g-line-2);
+    box-shadow: none;
+    transform: none;
+}
+
+.glass button:active:not(:disabled) {
+    box-shadow: none;
+    transform: scale(.98);
+}
+
+.glass button:focus-visible {
+    outline: 2px solid var(--tier);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+.glass button.primary,
+.glass button.primary:hover:not(:disabled) {
+    color: var(--tier-ink);
+    background: var(--tier);
+    border-color: transparent;
+}
+
+.glass button.primary:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.glass button.danger {
+    color: var(--coral);
+    border-color: var(--g-line);
+}
+
+.glass button.danger:hover:not(:disabled) {
+    color: var(--coral);
+    background: color-mix(in srgb, var(--coral) 14%, transparent);
+    border-color: color-mix(in srgb, var(--coral) 40%, transparent);
+    box-shadow: none;
+}
+
+/* A primary action that throws something away (the inventory's "turn it into Spores and go on"). */
+.glass button.primary.danger,
+.glass button.primary.danger:hover:not(:disabled) {
+    color: #2b1310;
+    background: var(--coral);
+    border-color: transparent;
+}
+
+.glass button.ghost,
+.glass button.mini {
+    width: auto;
+    padding: .42rem .85rem;
+    font-size: .82rem;
+    color: var(--muted);
+    background: transparent;
+    border-color: transparent;
+}
+
+.glass button.ghost:hover:not(:disabled),
+.glass button.mini:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--g-raised);
+    border-color: var(--g-line);
+}
+
+/* Small buttons that are still the main action (Create, Join, Save account). */
+.glass button.mini.primary,
+.glass button.mini.primary:hover:not(:disabled) {
+    color: var(--tier-ink);
+    background: var(--tier);
+    border-color: transparent;
+}
+
+html.reduce-motion .glass button:active:not(:disabled) {
+    transform: none;
+}
+
+/* ---------------------------------------------------------------- pause */
+
+#pauseMenu.glass {
+    gap: 0;
+}
+
+#pauseMenu .pausePanel button {
+    padding-top: .7rem;
+    padding-bottom: .7rem;
+}
+
+#pauseMenu .pausePanel {
+    gap: .5rem;
+    width: 20rem;
+    min-width: 0;
+    padding: 1.6rem 1.4rem 1.4rem;
+}
+
+#pauseMenu .pausePanel h1 {
+    justify-content: center;
+    margin: 0 0 .9rem;
+}
+
+#pauseMenu .pausePanel p {
+    max-width: none;
+    margin: -.4rem 0 .6rem;
+    font-size: .8rem;
+}
+
+#pauseMenu #warn {
+    margin: .4rem 0 0;
+    color: var(--coral);
+}
+
+/* Quit sits apart from the two everyday choices. */
+#pauseMenu #abandonBtn {
+    margin-top: .5rem;
+}
+
+/* ---------------------------------------------------------------- event board */
+
+#boardScreen .boardPanel {
+    align-items: center;
+    padding: 0;
+}
+
+#boardScreen .boardPanel h1 {
+    margin: 0 0 .35rem;
+    font-size: 2.4rem;
+}
+
+#boardScreen.glass #boardLead {
+    margin: 0;
+    font-size: .95rem;
+    color: var(--muted);
+    text-shadow: none;
+}
+
+#boardScreen #boardCards {
+    gap: 1rem;
+    margin: 1.6rem 0 1rem;
+}
+
+#boardScreen .bCard {
+    width: 15rem;
+    gap: .35rem;
+}
+
+#boardScreen button.bTake {
+    position: relative;
+    gap: .5rem;
+    min-height: 20rem;
+    padding: 1.1rem 1.1rem 1rem;
+    text-align: center;
+    background: var(--g-panel);
+    border: 1px solid var(--g-line);
+    border-radius: var(--g-radius);
+    box-shadow: var(--g-shadow);
+    overflow: hidden;
+    transition: transform .18s cubic-bezier(.2, .8, .3, 1), border-color .18s ease, box-shadow .18s ease;
+}
+
+/* The rarity as a soft wash at the top of the card instead of a hard bar. */
+#boardScreen button.bTake::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 9rem;
+    background: radial-gradient(120% 100% at 50% 0, color-mix(in srgb, var(--rar) 22%, transparent), transparent 70%);
+    pointer-events: none;
+}
+
+#boardScreen button.bTake > * {
+    position: relative;
+    z-index: 1;
+}
+
+#boardScreen button.bTake > .bKey {
+    position: absolute;
+    top: .75rem;
+    left: .8rem;
+}
+
+#boardScreen button.bTake:hover:not(:disabled),
+#boardScreen button.bTake:focus-visible {
+    background: var(--g-panel);
+    border-color: color-mix(in srgb, var(--rar) 55%, transparent);
+    box-shadow: var(--g-shadow), 0 0 0 1px color-mix(in srgb, var(--rar) 30%, transparent);
+    transform: translateY(-4px);
+}
+
+#boardScreen button.bTake:active:not(:disabled) {
+    transform: translateY(-1px) scale(.99);
+}
+
+html.reduce-motion #boardScreen button.bTake:hover:not(:disabled),
+html.reduce-motion #boardScreen button.bTake:active:not(:disabled) {
+    transform: none;
+}
+
+#boardScreen .bRar {
+    font: italic 700 .8rem var(--font-num);
+    letter-spacing: .12em;
+    color: var(--rar);
+}
+
+#boardScreen .bArt {
+    min-height: 7.5rem;
+    margin: .2rem 0;
+}
+
+#boardScreen .bName {
+    font: 600 1.15rem/1.2 var(--font-ui);
+    letter-spacing: -.01em;
+    color: var(--text);
+}
+
+#boardScreen .bStats {
+    gap: 0;
+    margin-top: .2rem;
+    font: .85rem var(--font-ui);
+    background: var(--g-well);
+    border-radius: var(--g-radius-sm);
+    overflow: hidden;
+}
+
+#boardScreen .bStats span {
+    padding: .4rem .65rem;
+    background: none;
+    border-radius: 0;
+}
+
+#boardScreen .bStats span + span {
+    border-top: 1px solid var(--g-line);
+}
+
+#boardScreen .bStats i {
+    color: var(--muted);
+}
+
+#boardScreen .bStats em {
+    font: 700 1rem/1 var(--font-num);
+    letter-spacing: .02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+}
+
+#boardScreen .bDesc {
+    font-size: .78rem;
+    color: var(--faint);
+}
+
+#boardScreen .bDesc:empty {
+    display: none;
+}
+
+#boardScreen .bCta {
+    margin-top: auto;
+    padding-top: .4rem;
+    font: 600 .82rem var(--font-ui);
+    color: var(--faint);
+    transition: color .15s ease;
+}
+
+#boardScreen button.bTake:hover .bCta,
+#boardScreen button.bTake:focus-visible .bCta {
+    color: var(--rar);
+}
+
+#boardScreen button.bSell {
+    align-self: center;
+}
+
+#boardScreen #boardTimer,
+#invScreen #invTimer {
+    padding: .45rem .9rem;
+    font: 600 .85rem var(--font-ui);
+    color: var(--coral);
+    background: color-mix(in srgb, var(--coral) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--coral) 30%, transparent);
+    border-radius: 999px;
+}
+
+/* Tag chips everywhere inside glass. */
+.glass .tagChip {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .15rem .5rem;
+    font: 600 .7rem/1.3 var(--font-ui);
+    letter-spacing: .04em;
+    color: var(--text);
+    background: color-mix(in srgb, var(--tag, #888) 16%, transparent);
+    border: 0;
+    border-radius: 999px;
+}
+
+.glass .tagChip::before {
+    content: "";
+    width: .4rem;
+    height: .4rem;
+    border-radius: 50%;
+    background: var(--tag, #888);
+}
+
+/* ---------------------------------------------------------------- inventory */
+
+#invScreen .invPanel {
+    padding: 1.3rem 1.5rem 1.2rem;
+}
+
+#invScreen .invHead {
+    align-items: center;
+    margin-bottom: 1.1rem;
+}
+
+#invScreen .invHead h1 {
+    margin: 0;
+}
+
+#invScreen #invCount {
+    margin: 0;
+    font: italic 600 1.05rem var(--font-num);
+    letter-spacing: .04em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+#invScreen .invBody {
+    gap: 1.4rem;
+}
+
+/* The grid: a recessed well, cells as soft rounded slots. */
+#invScreen #invGrid {
+    background:
+        radial-gradient(circle at center, rgba(255, 255, 255, .035) 58%, transparent 60%) 0 0 / var(--cell) var(--cell),
+        linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px) 0 0 / var(--cell) var(--cell),
+        linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px) 0 0 / var(--cell) var(--cell),
+        var(--g-well);
+    border: 1px solid var(--g-line);
+    border-radius: var(--g-radius-sm);
+    box-shadow: inset 0 1px 6px rgba(0, 0, 0, .35);
+}
+
+#invScreen .itemPic i,
+#invHand .itemPic i {
+    border-radius: .45rem;
+}
+
+#invScreen #invItems .itemPic i {
+    background: color-mix(in srgb, var(--rar) 24%, rgba(28, 30, 37, .9));
+    border-color: color-mix(in srgb, var(--rar) 60%, transparent);
+    transition: background-color .12s ease;
+}
+
+#invScreen #invItems .itemPic:hover i {
+    background: color-mix(in srgb, var(--rar) 38%, rgba(28, 30, 37, .9));
+}
+
+#invScreen #invPreview i {
+    border-radius: .45rem;
+    background: color-mix(in srgb, var(--tier) 22%, transparent);
+    border: 2px solid color-mix(in srgb, var(--tier) 80%, transparent);
+}
+
+#invScreen #invPreview i.swap {
+    background: rgba(240, 210, 130, .2);
+    border-color: rgba(240, 210, 130, .85);
+}
+
+#invScreen #invPreview i.bad {
+    background: rgba(255, 143, 128, .18);
+    border-color: rgba(255, 143, 128, .85);
+}
+
+#invScreen #invLoose h2 {
+    margin-bottom: .4rem;
+}
+
+#invScreen .invSide {
+    width: 17rem;
+}
+
+#invScreen .invPanel {
+    width: calc(var(--cell) * var(--gw) + 1.4rem + 17rem + 3rem + 1rem);
+}
+
+/* Details and totals: grouped rows, like a settings list. */
+#invScreen #invInfo {
+    height: calc(var(--cell) * var(--gh));
+    font: .85rem var(--font-ui);
+    scrollbar-width: thin;
+}
+
+/* Totals: four number tiles in the clock's face. */
+#invScreen .invTotals {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .4rem;
+    margin-bottom: .9rem;
+}
+
+#invScreen .invTotals div {
+    display: flex;
+    flex-direction: column;
+    gap: .1rem;
+    padding: .45rem .65rem .4rem;
+    background: var(--g-raised);
+    border: 1px solid var(--g-line);
+    border-radius: var(--g-radius-sm);
+}
+
+#invScreen .invTotals span {
+    font-size: .72rem;
+    color: var(--muted);
+}
+
+#invScreen .invTotals b {
+    font: italic 700 1.4rem/1 var(--font-num);
+    letter-spacing: .02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+}
+
+#invScreen #invInfo h3 {
+    margin: .2rem 0 .4rem .2rem;
+    font: 600 .72rem/1.2 var(--font-ui);
+    letter-spacing: .08em;
+    color: var(--faint);
+}
+
+#invScreen .invInfoHead {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .15rem;
+    padding: 0 .2rem .6rem;
+    margin-bottom: .6rem;
+    border-bottom: 1px solid var(--g-line);
+}
+
+#invScreen .invInfoHead b {
+    font: 600 1.15rem/1.2 var(--font-ui);
+    letter-spacing: -.01em;
+}
+
+#invScreen .invInfoHead span {
+    order: -1;
+    font: italic 700 .8rem var(--font-num);
+    letter-spacing: .12em;
+}
+
+#invScreen .invLines,
+#invScreen .invSets {
+    gap: 0;
+    margin-bottom: .8rem;
+    background: var(--g-raised);
+    border: 1px solid var(--g-line);
+    border-radius: var(--g-radius-sm);
+    overflow: hidden;
+}
+
+#invScreen .invLines div,
+#invScreen .invSets div {
+    align-items: center;
+    min-height: 1.7rem;
+    padding: 0 .7rem;
+}
+
+#invScreen .invLines div + div,
+#invScreen .invSets div + div {
+    border-top: 1px solid var(--g-line);
+}
+
+#invScreen .invLines b {
+    font: 700 1.05rem/1 var(--font-num);
+    letter-spacing: .02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+}
+
+#invScreen .invSets div {
+    color: var(--faint);
+}
+
+#invScreen .invSets div.on {
+    color: var(--text);
+}
+
+#invScreen .invSets div.on b {
+    color: var(--tag);
+}
+
+#invScreen .invSets em {
+    font-size: .72rem;
+}
+
+#invScreen .invTags {
+    margin: 0 .2rem .6rem;
+}
+
+#invScreen p.invNote {
+    margin: .2rem .2rem 0;
+    font-size: .76rem;
+    color: var(--faint);
+}
+
+#invScreen p.invWorth {
+    margin: .3rem .2rem 0;
+    color: var(--cream);
+}
+
+/* The bar under the grid: key hints, then the sell zone and Close on the right. */
+#invScreen .invBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .6rem;
+    margin-top: 1.1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--g-line);
+}
+
+/* The sell zone: quiet until an item is held over it. */
+#invScreen #invSell {
+    flex-direction: row;
+    align-items: baseline;
+    gap: .5rem;
+    min-width: 13rem;
+    min-height: 2.5rem;
+    box-sizing: border-box;
+    justify-content: center;
+    padding: .5rem .9rem;
+    color: var(--muted);
+    background: transparent;
+    border: 1.5px dashed var(--g-line-2);
+    border-radius: var(--g-radius-sm);
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+#invScreen #invSell b {
+    font: 600 .85rem var(--font-ui);
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+#invScreen #invSell span {
+    font: italic 600 .95rem var(--font-num);
+    letter-spacing: .03em;
+    color: var(--faint);
+}
+
+#invScreen #invSell.armed {
+    color: var(--coral);
+    background: color-mix(in srgb, var(--coral) 12%, transparent);
+    border-color: var(--coral);
+}
+
+#invScreen #invSell.armed span {
+    color: var(--coral);
+}
+
+#invScreen #invTimer {
+    margin: 0 0 0 auto;
+    text-align: center;
+}
+
+#invScreen #invTimer:not([hidden]) + #invCount {
+    display: none;
+}
+
+#invScreen #invClose {
+    width: auto;
+    padding-top: .7rem;
+    padding-bottom: .7rem;
+    min-width: 7.5rem;
+}
+
+/* Esc closes it (not while it must be sorted out): shown as a key on the button. */
+#invScreen #invClose.esc::after {
+    content: "Esc";
+    margin-left: .55rem;
+    padding: .05rem .35rem;
+    font: 600 .68rem/1.3 var(--font-ui);
+    vertical-align: .1em;
+    color: var(--tier-ink);
+    border: 1px solid color-mix(in srgb, var(--tier-ink) 35%, transparent);
+    border-radius: .3rem;
+    opacity: .75;
+}
+
+#invScreen .invFoot {
+    display: flex;
+    flex: 1 1 14rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .9rem;
+    text-align: left;
+    font-size: .76rem;
+    color: var(--faint);
+}
+
+#invScreen .invFoot span {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+#invScreen .invFoot.warn {
+    color: var(--coral);
+}
+
+#invHand {
+    filter: drop-shadow(0 .6rem 1rem rgba(0, 0, 0, .5));
+}
+
+#invHand .itemPic i {
+    background: color-mix(in srgb, var(--rar) 34%, rgba(28, 30, 37, .92));
+    border: 1px solid color-mix(in srgb, var(--rar) 75%, transparent);
+}
+
+/* ================================================================ every other screen */
+
+/* Screens with nothing behind them (main menu, multiplayer, profile, quit; Settings outside a
+   run): a still, dark backdrop with two soft glows (one in the tier colour) for the glass to sit
+   on. Nothing moves. */
+:root {
+    --g-home:
+        radial-gradient(70rem 45rem at 92% -10%, color-mix(in srgb, var(--tier) 13%, transparent), transparent 62%),
+        radial-gradient(60rem 45rem at -10% 110%, rgba(150, 132, 220, .11), transparent 60%),
+        #121419;
+}
+
+.glass.home,
+html:not(.in-run) #optionsMenu.glass {
+    background: var(--g-home);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+/* ---------------------------------------------------------------- shared controls */
+
+.glass select {
+    padding: .45rem .65rem;
+    font: 500 .88rem var(--font-ui);
+    color: var(--text);
+    background-color: var(--g-raised);
+    border: 1px solid var(--g-line);
+    border-radius: .5rem;
+}
+
+.glass select:hover {
+    border-color: var(--g-line-2);
+}
+
+.glass select option {
+    color: #f2f3f5;
+    background: #1c1e25;
+}
+
+.glass .panel input[type=text],
+.glass .panel input[type=email],
+.glass .panel input[type=password] {
+    padding: .55rem .7rem;
+    font: .92rem var(--font-ui);
+    background: var(--g-well);
+    border: 1px solid var(--g-line);
+    border-radius: .5rem;
+}
+
+.glass .panel input[type=text]:focus,
+.glass .panel input[type=email]:focus,
+.glass .panel input[type=password]:focus {
+    border-color: var(--tier);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tier) 25%, transparent);
+}
+
+/* Sliders: a neutral track and a white knob. */
+.glass input[type=range]::-webkit-slider-runnable-track {
+    height: 4px;
+    background: rgba(255, 255, 255, .16);
+    border-radius: 2px;
+    opacity: 1;
+}
+
+.glass input[type=range]::-moz-range-track {
+    height: 4px;
+    background: rgba(255, 255, 255, .16);
+    border-radius: 2px;
+    opacity: 1;
+}
+
+.glass input[type=range]::-moz-range-progress {
+    height: 4px;
+    background: var(--tier);
+    border-radius: 2px;
+}
+
+.glass input[type=range]::-webkit-slider-thumb {
+    width: 1.05rem;
+    height: 1.05rem;
+    margin-top: calc(2px - .525rem);
+    background: #f4f5f7;
+    border: 0;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .15);
+}
+
+.glass input[type=range]::-moz-range-thumb {
+    width: 1.05rem;
+    height: 1.05rem;
+    background: #f4f5f7;
+    border: 0;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
+}
+
+.glass input[type=range]:hover::-webkit-slider-thumb,
+.glass input[type=range]:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .45), 0 0 0 4px color-mix(in srgb, var(--tier) 35%, transparent);
+}
+
+/* Switches: tier colour when on, a white knob. */
+.glass input[type=checkbox] {
+    width: 2.6rem;
+    height: 1.5rem;
+    background: rgba(255, 255, 255, .14);
+    border: 0;
+}
+
+.glass input[type=checkbox]::after {
+    left: .15rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    margin-top: -.6rem;
+    background: #f4f5f7;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+}
+
+.glass input[type=checkbox]:checked {
+    background: var(--tier);
+}
+
+.glass input[type=checkbox]:checked::after {
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+    transform: translateX(1.1rem);
+}
+
+.glass input[type=checkbox]:focus-visible {
+    outline: 2px solid var(--tier);
+    outline-offset: 2px;
+}
+
+.glass .row output {
+    width: 3.2rem;
+    font: italic 700 1.05rem var(--font-num);
+    color: var(--text);
+}
+
+.glass .row {
+    font-size: .9rem;
+}
+
+/* Difficulty pickers (main menu, lobby vote): a segmented control. */
+.glass .diffPick {
+    gap: 2px;
+    padding: 2px;
+    background: var(--g-well);
+    border: 1px solid var(--g-line);
+    border-radius: .6rem;
+}
+
+.glass .diffPick button {
+    padding: .4rem .6rem;
+    font-size: .85rem;
+    color: var(--muted);
+    background: transparent;
+    border: 0;
+    border-radius: .45rem;
+}
+
+.glass .diffPick button:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--g-raised);
+    border: 0;
+}
+
+.glass .diffPick button.on,
+.glass .diffPick button.on:hover:not(:disabled) {
+    color: var(--text);
+    background: rgba(255, 255, 255, .14);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+}
+
+.glass p.msg:not(:empty) {
+    color: var(--muted);
+}
+
+.glass p.err,
+.glass .msg.err {
+    color: var(--coral);
+}
+
+/* ---------------------------------------------------------------- main menu */
+
+#mainMenu .menuCol {
+    gap: .55rem;
+}
+
+#mainMenu .logo {
+    margin-bottom: .9rem;
+    color: #f4f5f7;
+}
+
+#mainMenu .logo span {
+    color: var(--tier);
+}
+
+#mainMenu .menuStack {
+    gap: .45rem;
+}
+
+#mainMenu .menuStack button {
+    max-width: 21rem;
+    padding: .85rem 1.1rem;
+    font-size: 1.02rem;
+    text-align: left;
+}
+
+#mainMenu .menuStack button.primary {
+    font-weight: 700;
+}
+
+#mainMenu .menuStack .diffPick {
+    max-width: 21rem;
+    box-sizing: border-box;
+}
+
+#mainMenu .menuStack .diffPick button {
+    padding: .4rem .6rem;
+    font-size: .85rem;
+    text-align: center;
+}
+
+/* Quit sits apart from the others. */
+#mainMenu #quitBtn {
+    margin-top: .4rem;
+}
+
+#mainMenu #menuPlayer {
+    max-width: 21rem;
+    font-size: .85rem;
+    border-top-color: var(--g-line);
+}
+
+#mainMenu #menuVersion {
+    font: italic 600 .8rem var(--font-num);
+    letter-spacing: .08em;
+}
+
+#mainMenu #devBtn {
+    padding: .35rem .75rem;
+    font: 700 .78rem var(--font-ui);
+    letter-spacing: .14em;
+    border-radius: .45rem;
+    box-shadow: none;
+}
+
+#mainMenu #devBtn:hover:not(:disabled),
+#mainMenu #devBtn:active:not(:disabled) {
+    box-shadow: none;
+}
+
+#mainMenu #devBtn.on {
+    box-shadow: 0 0 0 2px rgba(198, 40, 40, .35), 0 0 .9rem rgba(198, 40, 40, .45);
+}
+
+/* ---------------------------------------------------------------- sheets: multiplayer, host, join, profile, quit */
+
+.glass.sheet h1,
+#profileMenu h1 {
+    text-shadow: none;
+}
+
+#multiMenu .menuStack {
+    width: 18rem;
+}
+
+#multiMenu .menuStack button,
+#quitScreen button {
+    width: 100%;
+    text-align: center;
+}
+
+#multiMenu .menuStack button.ghost {
+    margin-top: .3rem;
+}
+
+#hostMenu .panel,
+#profileMenu .panel {
+    width: min(32rem, 92vw);
+    padding: 1.2rem 1.4rem;
+}
+
+#hostMenu .panel .row,
+#profileMenu .panel .row {
+    min-height: 2.6rem;
+    border-bottom: 1px solid var(--g-line);
+}
+
+#hostMenu .actions,
+#profileMenu .actions {
+    justify-content: flex-end;
+}
+
+#joinMenu .panel {
+    padding: 1rem;
+}
+
+#joinMenu .joinHead {
+    font: 600 .7rem var(--font-ui);
+    letter-spacing: .08em;
+}
+
+#joinMenu button.lobbyRow {
+    padding: .7rem .9rem;
+    font: 400 .92rem/1.25 var(--font-ui);
+    text-align: left;
+    background: var(--g-raised);
+    border: 1px solid var(--g-line);
+    border-radius: var(--g-radius-sm);
+    box-shadow: none;
+}
+
+#joinMenu button.lobbyRow:hover:not(:disabled) {
+    background: var(--g-raised-hi);
+    border-color: color-mix(in srgb, var(--tier) 45%, transparent);
+}
+
+#joinMenu .lobbyRow .lobbyName {
+    font: 600 .98rem var(--font-ui);
+    letter-spacing: 0;
+}
+
+#joinMenu .lobbyRow .lobbyCount {
+    font: italic 700 1.1rem var(--font-num);
+    color: var(--text);
+}
+
+#joinMenu .lobbyRow.full .lobbyCount {
+    color: var(--coral);
+}
+
+.glass .lobbyTag {
+    padding: 0 .4rem;
+    font: 700 .62rem/1.6 var(--font-ui);
+    letter-spacing: .06em;
+    color: var(--tier-ink);
+    background: var(--tier);
+    border: 0;
+    border-radius: 999px;
+    box-shadow: none;
+}
+
+#joinMenu .lobbyRow .lobbyIcon svg {
+    color: var(--muted);
+}
+
+#quitScreen h1 {
+    font-size: 2.4rem;
+    text-shadow: none;
+}
+
+#quitScreen button {
+    width: 16rem;
+}
+
+/* ---------------------------------------------------------------- lobby (over the 3D stage) */
+
+#lobbyMenu.glass {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+#lobbyMenu .lobbyHead h1 {
+    margin: 0;
+    font-size: 2.2rem;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, .35);
+}
+
+#lobbyMenu .lPlate {
+    background: var(--g-panel);
+    border: 1px solid var(--g-line);
+    border-top: 3px solid var(--pc, var(--g-line-2));
+    border-radius: .8rem;
+    box-shadow: 0 .6rem 1.6rem rgba(0, 0, 0, .35);
+}
+
+#lobbyMenu .lPlate.empty {
+    background: transparent;
+    border: 1px dashed var(--g-line-2);
+    box-shadow: none;
+}
+
+#lobbyMenu .lName {
+    font: 600 1.05rem var(--font-ui);
+}
+
+#lobbyMenu .lPlate .badge.you {
+    font: 700 .6rem/1.6 var(--font-ui);
+    color: var(--tier-ink);
+    background: var(--tier);
+    border: 0;
+    border-radius: 999px;
+    padding: 0 .4rem;
+}
+
+#lobbyMenu .lReady {
+    border-color: var(--g-line-2);
+}
+
+#lobbyMenu .lPing {
+    font: italic 600 .9rem var(--font-num);
+}
+
+#lobbyMenu #lobbyMsg:not(:empty),
+#lobbyMenu .lobbyDiff {
+    background: var(--g-panel);
+    border: 1px solid var(--g-line);
+    border-radius: var(--g-radius-sm);
+}
+
+#lobbyMenu .lobbyDiff {
+    padding: .5rem .8rem;
+}
+
+#lobbyMenu #lobbyDiff button {
+    width: 6rem;
+}
+
+#lobbyMenu .lobbyButtons button {
+    width: 11rem;
+    padding: .72rem 1rem;
+}
+
+#lobbyMenu .lobbyButtons button.ready.on {
+    color: var(--tier-ink);
+    background: var(--tier);
+    border-color: transparent;
+}
+
+#lobbyMenu .lobbyButtons #lobbyLeaveBtn {
+    background: var(--g-panel);
+}
+
+#lobbyMenu .lobbyButtons #lobbyReadyBtn:not(.on) {
+    background: var(--g-panel);
+}
+
+#lobbyMenu #lobbyCopyBtn {
+    color: var(--text);
+    background: var(--g-panel);
+    border-color: var(--g-line);
+}
+
+/* ---------------------------------------------------------------- settings */
+
+#optionsMenu .optWrap {
+    border-radius: var(--g-radius);
+}
+
+#optionsMenu .optHead {
+    padding: 1rem 1.2rem;
+    border-bottom-color: var(--g-line);
+}
+
+#optionsMenu .optHead h1 {
+    margin: 0;
+    font-size: 1.7rem;
+}
+
+#optionsMenu #optionsBackBtn {
+    color: var(--tier-ink);
+    background: var(--tier);
+    border-color: transparent;
+}
+
+#optionsMenu #optionsBackBtn:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+/* Category list: rounded rows, the open one filled. */
+#optionsMenu .tabs {
+    gap: .15rem;
+    padding: .8rem .6rem;
+    border-right-color: var(--g-line);
+    background: rgba(0, 0, 0, .12);
+}
+
+#optionsMenu .tabs button {
+    padding: .55rem .8rem;
+    font: 500 .9rem var(--font-ui);
+    letter-spacing: 0;
+    text-transform: none;
+    text-align: left;
+    color: var(--muted);
+    border: 0;
+    border-radius: .5rem;
+}
+
+#optionsMenu .tabs button:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--g-raised);
+    border: 0;
+}
+
+#optionsMenu .tabs button.active,
+#optionsMenu .tabs button.active:hover:not(:disabled) {
+    color: var(--text);
+    background: color-mix(in srgb, var(--tier) 18%, transparent);
+    box-shadow: inset 3px 0 0 var(--tier);
+}
+
+#optionsMenu .tabs button:active:not(:disabled) {
+    transform: none;
+}
+
+#optionsMenu .optPages {
+    padding: .4rem 1.6rem 1.4rem;
+    scrollbar-width: thin;
+}
+
+#optionsMenu .tab > h2 {
+    margin: 1.4rem 0 .3rem;
+    padding-bottom: .35rem;
+    border-bottom: 0;
+}
+
+#optionsMenu .tab > h2:first-child {
+    margin-top: .8rem;
+}
+
+#optionsMenu .row {
+    min-height: 2.6rem;
+    padding: .35rem 0;
+    border-bottom: 1px solid var(--g-line);
+}
+
+#optionsMenu p {
+    margin: .5rem 0 .2rem;
+    font-size: .78rem;
+    color: var(--faint);
+}
+
+#optionsMenu .bindHead {
+    margin: 1.4rem 0 .2rem;
+    font: 600 .72rem var(--font-ui);
+    letter-spacing: .08em;
+    color: var(--faint);
+}
+
+#optionsMenu .row.bind {
+    min-height: 2.3rem;
+}
+
+.glass button.key {
+    width: 6.4rem;
+    padding: .32rem .4rem;
+    font: 600 .8rem/1.2 var(--font-ui);
+    text-align: center;
+    color: var(--text);
+    background: var(--g-raised-hi);
+    border: 1px solid var(--g-line-2);
+    border-bottom-width: 2px;
+    border-radius: .45rem;
+    box-shadow: none;
+}
+
+.glass button.key:hover:not(:disabled) {
+    background: rgba(255, 255, 255, .14);
+    border-color: var(--g-line-2);
+}
+
+.glass button.key.wait {
+    color: var(--tier);
+    border-color: var(--tier);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tier) 25%, transparent);
+}
+
+.glass button.key.swatchBtn {
+    width: 7.6rem;
+    text-align: left;
+}
+
+#optionsMenu #crossPreview {
+    border: 1px solid var(--g-line);
+    border-radius: var(--g-radius-sm);
+}
+
+@media (max-width: 760px) {
+    #optionsMenu .tabs button.active,
+    #optionsMenu .tabs button.active:hover:not(:disabled) {
+        box-shadow: inset 0 -2px 0 var(--tier);
+    }
+}
+
+/* ---------------------------------------------------------------- run map */
+
+/* The map canvas covers the screen, so no blur or dim behind it. */
+#mapScreen.glass {
+    background: var(--map-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+#mapScreen #mapInfo {
+    font: italic 700 1.35rem var(--font-num);
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--text);
+}
+
+#mapScreen #mapHint {
+    top: 3.1rem;
+    font: .8rem var(--font-ui);
+    letter-spacing: 0;
+    color: var(--faint);
+}
+
+#mapScreen #legend {
+    font: .78rem var(--font-ui);
+    color: var(--muted);
+}
+
+#mapScreen #mapBackBtn {
+    color: var(--text);
+    background: var(--g-panel);
+    border: 1px solid var(--g-line);
+}
+
+/* ---------------------------------------------------------------- run complete and death */
+
+#endScreen .endBox,
+#deadScreen .endBox {
+    gap: .3rem;
+    width: min(31rem, 92vw);
+    padding: 1.8rem 1.6rem 1.5rem;
+    border-top: 1px solid var(--g-line);
+}
+
+#endScreen .endBox h1,
+#deadScreen .endBox h1 {
+    justify-content: center;
+    margin: 0 0 .2rem;
+    font-size: 2.8rem;
+    text-shadow: none;
+}
+
+#endScreen .endBox h1 {
+    color: var(--text);
+}
+
+/* Death: a heavier, red-tinted dim and a coral title. Still appears at once. */
+#deadScreen.glass {
+    background: radial-gradient(ellipse at center, rgba(60, 12, 14, .55), rgba(8, 6, 8, .88) 75%);
+}
+
+#deadScreen .endBox h1 {
+    color: var(--coral);
+}
+
+#deadScreen .endBox h1::before {
+    background: var(--coral);
+}
+
+.glass .runStats {
+    gap: .45rem;
+}
+
+.glass .runStats .stat,
+.glass .endBox .runStats .stat {
+    padding: .6rem .5rem .55rem;
+    background: var(--g-raised);
+    border: 1px solid var(--g-line);
+    border-radius: var(--g-radius-sm);
+}
+
+.glass .runStats .stat span {
+    font: 500 .72rem var(--font-ui);
+    letter-spacing: .02em;
+    text-transform: none;
+    color: var(--muted);
+}
+
+.glass .runStats .stat b {
+    font: italic 700 1.75rem/1.1 var(--font-num);
+    letter-spacing: .02em;
+}
+
+.glass .runSeed code {
+    padding: .2rem .5rem;
+    font: italic 600 1rem var(--font-num);
+    background: var(--g-well);
+    border: 1px solid var(--g-line);
+    border-radius: .4rem;
+}
+
+.glass .endBox button:not(.mini) {
+    width: 100%;
+    margin-top: .5rem;
+    padding: .75rem 1rem;
+}
+
+#deadScreen .endBox #deadMenuBtn {
+    color: #2b1310;
+    background: var(--coral);
+    border-color: transparent;
+}
+
+/* ---------------------------------------------------------------- party screen (Tab, js/party-board.js) */
+
+#partyBoard {
+    background: rgba(22, 24, 30, .84);
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: var(--g-radius);
+    box-shadow: var(--g-shadow);
+    font-family: var(--font-ui);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    backdrop-filter: blur(14px) saturate(1.3);
+}
+
+html.q-low #partyBoard {
+    background: rgba(22, 24, 30, .95);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    #partyBoard {
+        background: rgba(22, 24, 30, .95);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+
+#partyBoard .pbHead {
+    align-items: center;
+    border-bottom-color: rgba(255, 255, 255, .08);
+}
+
+#partyBoard .pbHead b {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    font: italic 700 1.3rem/1 var(--font-num);
+    letter-spacing: .03em;
+    text-transform: uppercase;
+}
+
+#partyBoard .pbHead b::before {
+    content: "";
+    flex: none;
+    width: .42rem;
+    height: 1rem;
+    background: var(--tier);
+    border-radius: 2px;
+    transform: skewX(-14deg);
+}
+
+#partyBoard .pbHead span {
+    font: italic 600 .95rem var(--font-num);
+    letter-spacing: .04em;
+}
+
+#partyBoard .pbCols {
+    font: 600 .66rem var(--font-ui);
+    letter-spacing: .06em;
+}
+
+#partyBoard .pbRow {
+    border-radius: .6rem;
+    background: rgba(255, 255, 255, .045);
+}
+
+#partyBoard .pbRow.me {
+    background: color-mix(in srgb, var(--tier) 14%, rgba(255, 255, 255, .04));
+}
+
+/* ---------------------------------------------------------------- loading screen */
+
+#loading #loadTitle {
+    font: italic 800 clamp(30px, 4.6vw, 60px)/1 var(--font-num);
+    letter-spacing: .02em;
+    text-transform: uppercase;
+}
+
+#loading #loadRow {
+    font: 14px var(--font-ui);
+}
+
+#loading #loadPct {
+    font: italic 700 18px var(--font-num);
+}
+
+#loading #loadBar {
+    height: 5px;
+    background: rgba(255, 255, 255, .16);
+}
+
+#loading #loadFill {
+    background: var(--tier);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--tier) 60%, transparent);
+}
