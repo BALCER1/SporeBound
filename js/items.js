@@ -217,8 +217,9 @@ const Items = {
 
     // ------------------------------------------------------------------ grid
 
+    // The party's level grows it (`Levels.grid`).
     gridSize() {
-        return { w: CONFIG.inventory.w, h: CONFIG.inventory.h };
+        return Levels.grid();
     },
 
     // An item's shape turned `rot` quarter turns clockwise: its width, height and cells ([x, y]).
@@ -442,11 +443,12 @@ const Items = {
     clampMod(key, sum, byWeapon, weapon) {
         const w = weapon && byWeapon[weapon];
         const k = 1 + sum[key] + (w ? w[key] : 0);
-        return Math.max(0.1, Math.min(CONFIG.items.caps[key] || Infinity, k));
+        // The party's level bonus (+1% damage a level) goes on top of the item cap.
+        return Math.max(0.1, Math.min(CONFIG.items.caps[key] || Infinity, k)) * Levels.bonus(key);
     },
 
     maxHpOf(list) {
-        return Math.max(1, Math.round(CONFIG.items.hp + this.rollup(list).sum.maxHp));
+        return Math.max(1, Math.round((CONFIG.items.hp + this.rollup(list).sum.maxHp) * Levels.bonus('maxHp')));
     },
 
     // A teammate's items, from the network.
@@ -459,9 +461,9 @@ const Items = {
         return !p ? [] : p.local ? this.owned : this.party[p.id] || [];
     },
 
-    // Max HP follows the items. A gain heals by the same amount; a loss only clamps.
+    // Max HP follows the items and the party's level. A gain heals by the same amount; a loss only clamps.
     applyMaxHp() {
-        const max = Math.max(1, Math.round(CONFIG.items.hp + this.sum.maxHp));
+        const max = Math.max(1, Math.round((CONFIG.items.hp + this.sum.maxHp) * Levels.bonus('maxHp')));
         const gain = max - Vitals.max;
         Vitals.max = max;
         if (gain > 0 && !Vitals.dead) {

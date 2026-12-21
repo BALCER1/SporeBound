@@ -83,10 +83,11 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/weapons/arsenal.js` | `Arsenal`: local player's weapons, input, HUD, two-pass render |
 | `js/vitals.js` | `Vitals`: local player HP, damage flash, hit direction marks |
 | `js/players.js` | `Players`: list of player records (local one mirrors `Player`/`Vitals`/`Arsenal`), `Players.hurt` (the one damage function) |
-| `js/items.js` | `Items`: run item registry and defs (16 stat items), the local player's run items (`{ uid, id, owner, x, y, rot }`: grid cell and quarter turns; x -1 = loose, which does not count; lost at run start and on bleed-out), the grid (`shape(id, rot)`, `occupied`, `covers`, `fits`, `findSpot`, `place`, `sanitize` for network layouts), tag sets (`sets`: biggest edge-touching group per tag, `CONFIG.items.sets`), stat roll-up of placed items plus set bonuses `Items.mod(key, weapon)` for `damage` (`Arsenal.shoot`), `rate` (`Weapon.rateScale`), `speed` (`Player.moveScale` in `Arsenal.update`) and max HP (`Vitals.max`), `convert` / `worth` / `value` (Spores; `onConvert` runs before an owned item leaves, see "Spores"), `watch(fn)` for changes. Tunables in `CONFIG.items`, grid size in `CONFIG.inventory`. Dev console: `Items.give(id, n)` (first free spot, else loose), `take`, `list`, `stats` |
+| `js/items.js` | `Items`: run item registry and defs (16 stat items), the local player's run items (`{ uid, id, owner, x, y, rot }`: grid cell and quarter turns; x -1 = loose, which does not count; lost at run start and on bleed-out), the grid (`shape(id, rot)`, `occupied`, `covers`, `fits`, `findSpot`, `place`, `sanitize` for network layouts), tag sets (`sets`: biggest edge-touching group per tag, `CONFIG.items.sets`), stat roll-up of placed items plus set bonuses `Items.mod(key, weapon)` for `damage` (`Arsenal.shoot`), `rate` (`Weapon.rateScale`), `speed` (`Player.moveScale` in `Arsenal.update`) and max HP (`Vitals.max`), `convert` / `worth` / `value` (Spores; `onConvert` runs before an owned item leaves, see "Spores"), `watch(fn)` for changes. Tunables in `CONFIG.items`, starting grid size in `CONFIG.inventory` (`gridSize()` is `Levels.grid()`). Dev console: `Items.give(id, n)` (first free spot, else loose), `take`, `list`, `stats` |
 | `js/inventory.js` | `Inventory`: inventory screen (state `'inventory'`, key `inventory` = I; drag, R / right click / wheel to turn, drop on one item to swap, drop on "Turn into Spores"; totals; `drawLinks`: one outline round each linked group in the tag colour, solid for the group that gives the bonus, dashed for smaller ones, a knot where two items meet, one lane per tag), `open({ hold, must, deadline, then })` for the event board, the HUD item row `#itemRow`, `picture(id, rot, cellRem)` (`media/items/<id>.png`, 64 px a cell, drawn unturned, over coloured cells so a missing picture still shows the shape), `tiles` (party board) |
 | `js/board.js` | `Board`: sealed rooms (room def `sealed: true`: combat, elite; door locked until every non-`noKill` enemy is dead, `Board.left` for the tip, ROOM CLEARED note `#clearNote`, clears remembered per room key) and the event board (state `'board'`) opened from `Game.leaveRoom` / `Coop.travel`: pick 1 of 3 (keys 1-3 take a card; `offers(key, slot)`: own seeded stream per room and party colour slot, rarity weights `CONFIG.items.roll` slide with depth; `offers(key, slot, n)` after `n` rerolls), the Reroll button (`reroll`, `Spores.kinds.reroll`, `rolls` per guest on the host), the room clear heal (`CONFIG.spores.clearHeal`), co-op countdown (`CONFIG.board.coopWait` after the host picks the next room, then the rarest card), host checks (`pk`, `remotePick`, `allowed`) |
 | `js/spores.js` | `Spores`: the party's wallet for the run (host-owned, mirrored on guests), HUD `#wallet` beside the HP bar with "+n" kill popups, kill drops, conversions, bleed-out payout, `spend(kind, data, done)` with `kinds`. See "Spores". Tunables in `CONFIG.spores`; icon `media/hud/spore.png` |
+| `js/levels.js` | `Levels`: the party's shared EXP bar and level for the run (HUD `#level`, a slim bar centred along the top, `#levelNote`). See "Levels". Tunables in `CONFIG.levels`; pictures in `media/hud/level/` |
 | `js/shop.js` | `Shop`: the shop room's market stalls, healing stall and 2D shopkeepers (stock, sold state, buying, the `shop` and `heal` spend kinds). See "Shop". Tunables in `CONFIG.shop`; pictures in `media/shop/` |
 | `js/threat.js` | `Threat`: enemy scaling. Difficulty (Easy/Normal/Hard: main menu picker `#menuDiff`, `Settings.values.difficulty`; co-op lobby vote `#lobbyDiff`), the run clock (`tick`: runs while the local player is in a combat, elite or boss room, `clockNeedsEnemies` limits it to while enemies live; host owns it and sends `clk` every `clockSync` s; HUD `#runClock` top right: stage, difficulty, tier icon, time with hundredths and the tier strip `CONFIG.threat.tiers` (the last, HAHAHAHA, glitches endlessly), drawn from the art in `media/hud/runclock/` (`Threat.ART`; tier names are drawn into `tiers/tier-N.png`, so renaming a tier needs new pictures), font Barlow Condensed; `paintTier(i)` puts the tier colour on the page root as `--tier` / `--tier-ink` for the menus; it pushes the dev panel down through `--clock-h`), `compute(partySize)` (threat and per-stat multipliers, read in `Enemies.load`), `devText` (dev panel line), `picker` (the three-button control). Tunables in `CONFIG.threat` |
 | `js/damage-numbers.js` | `DamageNumbers`: floating damage numbers for the local player's own hits (Settings > Gameplay) |
@@ -120,7 +121,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -365,6 +366,42 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 - Clearing a sealed room heals every player in it `clearHeal` of max HP (in `Board.update`, each
   client its own player, not while down).
 
+## Levels
+
+`js/levels.js`, the party's one EXP bar for the run. Tunables in `CONFIG.levels`. Lost when the run ends
+(`Levels.reset` in `Game.startRun`), never saved.
+
+- Only the host (or singleplayer) adds EXP (`Levels.writer()`, `add`); it broadcasts `xp` { l: level,
+  e: EXP into it } on every change and guests mirror it (`fromHost`). Everyone has the same level.
+- Kills: `Enemies.kill` on the host calls `Levels.onKill` next to `Spores.onKill` (same rules: no
+  puppets, `noLoot`, `noKill`). `exp[type]`, divided by the number of players while `Coop.running`.
+- Curve: level n needs `need(n)` = `base` x `growth`^(n - 1); leftover EXP carries over, several levels
+  can come at once. A run's fights hold about 270-370 EXP, level 5-6 solo.
+- Each level past 1: `perLevel` (+1% damage, +1% max HP), as `Levels.bonus(key)` multiplied on after
+  the item caps in `Items.clampMod` (so `mod`, and `modFor` for the host's guest damage clamp) and in
+  `applyMaxHp` / `maxHpOf`. Every `gridEvery`-th level the grid gains a column, then a row, from
+  `CONFIG.inventory` (6 x 5) up to `gridMax` (8 x 6: three steps) (`Levels.grid()`, read through `Items.gridSize()`; the inventory
+  screen sets `--gw` / `--gh` in `render`). The grid never shrinks during a run.
+- Threat: `Levels.power()` (`power` item points a level) is added to `Threat.partyPower`.
+- HUD: `#level`, a slim bar centred along the top in the run clock's style (slanted slate plates cut
+  with `clip-path`, hairline edge, outlined Barlow Condensed italic numbers, gill stripes drifting on
+  the fill), the EXP count inside it and the level on a plate off its left end
+  (`.lvBadge`, absolutely placed so the bar stays centred). Colour: `--lv-color` from the page root's
+  `--exp-color`, which `Settings.apply` sets from `expColor` (Settings > Interface > HUD > EXP bar
+  colour). Placeholder pictures in `media/hud/level/`: `frame.png` (bar plate), `badge.png` (level
+  plate), `fill.png` (grey shading, `soft-light` over the colour, so any colour works), `gills.png`
+  (stripe mask); CSS colours under them. Everything that moves is a composited transform, never a
+  width or a mask position (measured: no layouts at rest, about 4 a second while gliding, down from
+  one every frame): `Levels.frame` glides `shown` (level + fraction) toward the real EXP every frame
+  by the wall clock (`ease`, `minSpeed`, `maxSpeed` in levels a second) and `paint` slides the
+  full-width fill and trail with `translateX`, writing only what changed; the gills slide by a
+  transform; `--lv-shake` moves in quarter steps so the shake animation rarely restarts. Keep it so. The light `.lvTrail` marks the real EXP at
+  once. A level-up keeps flowing: the fill runs to the end, wraps (the level number ticks up there and
+  pulses, `.up`) and goes on to the leftover. From `shakeAt` full the bar and level plate shake
+  (`.near`, `--lv-shake` 0..1, harder toward the end; off with reduced motion). `#levelNote`
+  (level, gains, the new grid size) shows under the room cleared note and plays
+  `complete`.
+
 ## Shop
 
 `js/shop.js` and `js/rooms/shop.js` (a market hall built `Shop.WALL` x 2 wide, which calls
@@ -434,7 +471,7 @@ unchanged.
   (5 m for everything shorter than the Hoardmane).
 - Scaling: `Enemies.partySize` is set by `Coop.hostPick` and read once in `Enemies.load`, which calls
   `Threat.compute(partySize)` (js/threat.js, `CONFIG.threat`: difficulty, map layer, fight minutes,
-  party item power, plus `threat.party` per extra player). It sets `Enemies.countScale`,
+  party item power and level, plus `threat.party` per extra player). It sets `Enemies.countScale`,
   `healthScale`, `speedScale`, `rateScale` and `Players.damageScale` for that room; `Enemies.spawn`
   copies speed and rate onto each enemy as `e.spd` (used in `locomote`) and `e.atk` (named
   cooldowns in `e.cd` run that much faster). Normal, the first room and no items give exactly 1.
@@ -920,7 +957,7 @@ proportions, rig points and springs in `TC`.
     threat score (run items `inv`, difficulty `vote` and `start.diff`, the run clock `clk`, guests'
     damage clamp); it was 29 for the inventory grid (`inv` carries layouts `g`, the board's `pk`); it was 30 for Spores
     (`sw`, `cv`, `bo`, `buy`, `pk` carries `c` on a turned-down card); it is 31 since the shop (`shop`, `buy` kinds
-    `shop` and `heal`).
+    `shop` and `heal`); it is 32 since levels (`xp`).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and
@@ -1139,7 +1176,7 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 - `Settings.values` added for the redesign: `uiScale` (0.8-1.3), `reducedMotion` (null = follow
   `prefers-reduced-motion`, else true/false), `crossStyle` (`dot`, `cross`, `gap`, `circle`),
   `crossSize` (x the base size in `CONFIG.crosshair`), `crossColor`, `crossOpacity`,
-  `crossOutline`, `volMaster`, `volUi`, `volSfx`, `volMusic`. Only known keys are read back.
+  `crossOutline`, `expColor` (the EXP bar), `volMaster`, `volUi`, `volSfx`, `volMusic`. Only known keys are read back.
   Storage keys are `sporebound.settings` and `sporebound.keys`; keys from before the rename are
   not read (settings and binds reset once).
 - Sliders and checkboxes are tables in `Settings` (`ranges`: id, value, format; `toggles`). A new

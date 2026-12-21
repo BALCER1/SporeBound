@@ -1764,10 +1764,11 @@ const Enemies = {
     kill(e) {
         e.dead = true;
         this.byId.delete(e.id);
-        // Spores for the kill: host side only (puppet deaths are the host's kills), never for enemies
+        // Spores and EXP for the kill: host side only (puppet deaths are the host's kills), never for enemies
         // that joined mid-fight (`noLoot`) or are no kill.
         if (!this.puppets && !e.noLoot && !e.def.noKill) {
             Spores.onKill(e);
+            Levels.onKill(e);
         }
         e.dropBatch();
         if (e.mind) {

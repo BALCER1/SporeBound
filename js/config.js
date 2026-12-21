@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 31,
+    netVersion: 32,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -132,8 +132,8 @@ const CONFIG = {
             brass: { stat: 'rate', name: 'Brass', color: '#e8c36a', steps: [[2, 0.03], [3, 0.06], [5, 0.12]] }
         }
     },
-    // The inventory grid (js/inventory.js). Every player's grid starts this size (growth comes with
-    // the shop). `cell` is the size of one grid square on screen, in px at UI scale 1, and of one
+    // The inventory grid (js/inventory.js). Every player's grid starts this size and grows with the
+    // party's level (`CONFIG.levels`). `cell` is the size of one grid square on screen, in px at UI scale 1, and of one
     // cell of a placeholder icon (media/items/<id>.png, 64 px a cell).
     inventory: {
         w: 6,
@@ -149,6 +149,27 @@ const CONFIG = {
         cards: 3,
         coopWait: 20,
         clearNote: 2.6      // seconds the ROOM CLEARED note stays up
+    },
+    // The party's EXP bar and levels for the run (js/levels.js). Kills give `exp[type]` (divided by
+    // the number of players in co-op; enemies spawned mid-fight give none). Level n needs
+    // `base` x `growth`^(n - 1) EXP. Each level past 1 adds `perLevel` (0.01 = +1%) to damage and max
+    // HP; every `gridEvery`-th level the inventory grid gains a column, then a row, up to `gridMax`.
+    // `power` is each level's weight in the threat score, in item power points (a common is 1).
+    levels: {
+        exp: { capling: 3, shellcap: 6, thumpcap: 10, hoardmane: 40 },
+        base: 60,           // a run has about 270-370 EXP in its fights: level 5-6 solo
+        growth: 1.1,
+        perLevel: { damage: 0.01, maxHp: 0.01 },
+        gridEvery: 2,
+        gridMax: { w: 8, h: 6 },  // three steps: 7x5, 7x6, 8x6
+        power: 0.5,
+        note: 3,            // seconds the LEVEL UP note stays up
+        // The top bar's motion: it closes `ease` of the gap a second (plus `minSpeed`), never faster
+        // than `maxSpeed` (both in levels a second, a full bar = 1), and shakes from `shakeAt` full.
+        ease: 5,
+        minSpeed: 0.08,
+        maxSpeed: 1.6,
+        shakeAt: 0.85
     },
     // Spores (js/spores.js): one wallet for the whole party, owned by the host, lost when the run
     // ends. Kills pay `drop[type]` (enemies spawned mid-fight pay nothing, except the DEV arena's

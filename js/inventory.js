@@ -49,8 +49,6 @@ const Inventory = {
         Spores.watch(() => this.drawSpores());
         const C = CONFIG.inventory;
         this.el.screen.style.setProperty('--cell', (C.cell / 16) + 'rem');
-        this.el.screen.style.setProperty('--gw', C.w);
-        this.el.screen.style.setProperty('--gh', C.h);
         this.el.close.addEventListener('click', () => this.close());
         Items.watch(() => {
             this.refreshHud();
@@ -235,9 +233,9 @@ const Inventory = {
     target() {
         const h = this.held;
         const r = this.el.grid.getBoundingClientRect();
-        const C = CONFIG.inventory;
-        const cw = r.width / C.w;
-        const ch = r.height / C.h;
+        const g = Items.gridSize();
+        const cw = r.width / g.w;
+        const ch = r.height / g.h;
         return {
             x: Math.floor((this.pointer.x - r.left) / cw) - h.gx,
             y: Math.floor((this.pointer.y - r.top) / ch) - h.gy,
@@ -268,7 +266,7 @@ const Inventory = {
             if (other) {
                 // Swap: the one under it comes into the hand, held by the cell under the pointer.
                 const r = this.el.grid.getBoundingClientRect();
-                const cell = r.width / CONFIG.inventory.w;
+                const cell = r.width / Items.gridSize().w;
                 const px = Math.floor((this.pointer.x - r.left) / cell) - other.x;
                 const py = Math.floor((this.pointer.y - r.top) / cell) - other.y;
                 const s = Items.shape(other.id, other.rot);
@@ -431,6 +429,10 @@ const Inventory = {
     render() {
         const C = CONFIG.inventory;
         const cell = C.cell / 16;
+        // The grid grows with the party's level (`Levels.grid`).
+        const g = Items.gridSize();
+        this.el.screen.style.setProperty('--gw', g.w);
+        this.el.screen.style.setProperty('--gh', g.h);
         const box = this.el.items;
         box.textContent = '';
         const h = this.held;
@@ -469,7 +471,7 @@ const Inventory = {
             used += Items.shape(it.id, it.rot).cells.length;
         }
         this.drawSpores();
-        this.el.count.textContent = `${placed.length} item${placed.length === 1 ? '' : 's'}  ·  ${used} / ${CONFIG.inventory.w * CONFIG.inventory.h} cells`;
+        this.el.count.textContent = `${placed.length} item${placed.length === 1 ? '' : 's'}  ·  ${used} / ${g.w * g.h} cells`;
         this.el.sell.querySelector('span').textContent = h ? `${Items.worth(h.it.id)} Spores` : 'Drop an item here';
         this.drawInfo();
         this.drawHeld();
@@ -520,7 +522,8 @@ const Inventory = {
             hand.textContent = '';
             hand.appendChild(this.picture(h.it.id, h.rot, cell));
         }
-        const px = this.el.grid.getBoundingClientRect().width / C.w;
+        const g = Items.gridSize();
+        const px = this.el.grid.getBoundingClientRect().width / g.w;
         hand.hidden = false;
         hand.style.transform = `translate(${this.pointer.x - (h.gx + 0.5) * px}px, ${this.pointer.y - (h.gy + 0.5) * px}px)`;
         this.el.sell.classList.toggle('armed', this.over(this.el.sell));
@@ -533,7 +536,7 @@ const Inventory = {
         for (const [x, y] of Items.shape(h.it.id, h.rot).cells) {
             const gx = t.x + x;
             const gy = t.y + y;
-            if (gx < 0 || gy < 0 || gx >= C.w || gy >= C.h) {
+            if (gx < 0 || gy < 0 || gx >= g.w || gy >= g.h) {
                 continue;
             }
             const c = document.createElement('i');

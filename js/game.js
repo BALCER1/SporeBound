@@ -23,6 +23,7 @@ const Game = {
         Inventory.init();
         Board.init();
         Spores.init();
+        Levels.init();
         Shop.init();
         Arsenal.init();
         Vitals.init();
@@ -181,6 +182,7 @@ const Game = {
         Items.party = {};
         Board.reset();
         Spores.reset();
+        Levels.reset();
         Shop.reset();
         Items.clear();
         Threat.start(difficulty || Settings.values.difficulty);
@@ -436,6 +438,7 @@ const Game = {
         Loading.update(dt);
         Board.frame();
         Inventory.frame();
+        Levels.frame(dt);
         if (this.room && this.state !== 'mapview' && this.state !== 'map') {
             Life.view(dt);
             BossCam.view(dt);

@@ -1496,6 +1496,251 @@ html.reduce-motion #clearNote.show {
     animation: none;
 }
 
+
+/* ---------------------------------------------------------------- party level (js/levels.js)
+   A slim EXP bar centred along the top in the run clock's style: slanted slate plates, a hairline
+   edge, outlined Barlow Condensed italic numbers and slowly drifting gill stripes on the fill. The
+   level sits on a smaller plate off the bar's left end, so the bar itself stays centred. The colour
+   is `--lv-color` (Settings > Interface > EXP bar colour). Cheap to draw: everything that moves is a
+   transform the GPU composites (the fill and trail slide in from the left, `translateX`, set by
+   js/levels.js; the gills slide; the shake), so nothing in it re-lays-out or repaints per frame.
+   `.near` / `--lv-shake` (0, .25 .. 1, in steps so the shake rarely restarts) close to a level-up. Pictures in media/hud/level/
+   (placeholders): `frame.png` (the bar's plate), `badge.png` (the level plate), `fill.png` (grey
+   shading, soft-light over the colour), `gills.png` (stripe mask). CSS colours sit under each. */
+
+#level {
+    --u: calc(1rem / 16);
+    --lv-color: var(--exp-color, #4a9dff);   /* --exp-color: the setting, on the page root */
+    --lv-dark: #0a0d14;
+    --lv-slant: calc(7 * var(--u));
+    position: fixed;
+    left: 50%;
+    top: 12px;
+    width: min(60vw, 52rem);
+    height: calc(18 * var(--u));
+    transform: translateX(-50%);
+    font-family: "Barlow Condensed", var(--hud-font);
+    font-style: italic;
+    pointer-events: none;
+    filter: drop-shadow(0 calc(2 * var(--u)) calc(3 * var(--u)) rgba(3, 5, 9, .55));
+}
+
+/* Outlined numbers: a hard dark rim and a soft drop, as on the run clock. */
+#level .lvBadge b,
+#level em {
+    text-shadow:
+        calc(-1 * var(--u)) 0 0 var(--lv-dark),
+        var(--u) 0 0 var(--lv-dark),
+        0 calc(-1 * var(--u)) 0 var(--lv-dark),
+        0 var(--u) 0 var(--lv-dark),
+        0 calc(2 * var(--u)) calc(3 * var(--u)) rgba(3, 5, 9, .75);
+}
+
+#level .lvBadge {
+    position: absolute;
+    right: calc(100% + 3 * var(--u));
+    top: 0;
+    height: 100%;
+    min-width: calc(50 * var(--u));
+    padding: 0 calc(11 * var(--u));
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(3 * var(--u));
+    background: #333b46 url(../media/hud/level/badge.png) 0 0 / 100% 100% no-repeat;
+    clip-path: polygon(var(--lv-slant) 0, 100% 0, calc(100% - var(--lv-slant)) 100%, 0 100%);
+    line-height: 1;
+    white-space: nowrap;
+}
+
+/* The level plate's underline in the bar colour. */
+#level .lvBadge::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(2 * var(--u));
+    background: var(--lv-color);
+    opacity: .85;
+}
+
+#level .lvBadge span {
+    font-size: calc(10 * var(--u));
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #9aa7b6;
+}
+
+#level .lvBadge b {
+    display: inline-block;
+    font-size: calc(16 * var(--u));
+    font-weight: 700;
+    color: #e4ebf2;
+}
+
+#level .lvBar {
+    position: relative;
+    height: 100%;
+    background: #141923 url(../media/hud/level/frame.png) 0 0 / 100% 100% no-repeat;
+    clip-path: polygon(var(--lv-slant) 0, 100% 0, calc(100% - var(--lv-slant)) 100%, 0 100%);
+}
+
+/* Hairline frame and darker ends over the fill. */
+#level .lvBar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(2, 3, 5, .45), transparent 6%, transparent 92%, rgba(2, 3, 5, .45));
+    box-shadow: inset 0 0 0 var(--u) rgba(205, 218, 240, .18);
+    pointer-events: none;
+}
+
+/* Full width, slid left out of the clipped plate by the part not yet earned. */
+#level .lvBar i {
+    position: absolute;
+    left: 0;
+    top: calc(4 * var(--u));
+    bottom: calc(4 * var(--u));
+    width: 100%;
+    display: block;
+    transform: translateX(-100%);
+    will-change: transform;
+}
+
+/* The real EXP shows at once as a pale band; the fill glides up to it. */
+#level .lvTrail {
+    background: color-mix(in srgb, var(--lv-color) 35%, rgba(230, 240, 255, .35));
+}
+
+#level .lvFill {
+    overflow: hidden;   /* keeps the sliding gill stripes inside the coloured part */
+    background: var(--lv-color) url(../media/hud/level/fill.png) 0 0 / 100% 100% no-repeat;
+    background-blend-mode: soft-light;
+    box-shadow: 0 0 calc(6 * var(--u)) color-mix(in srgb, var(--lv-color) 45%, transparent), inset calc(-1.5 * var(--u)) 0 0 rgba(235, 244, 255, .85);
+}
+
+/* Gill stripes drifting along the fill: one stripe-width longer than the fill, slid by a transform. */
+#level .lvFill::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(-13 * var(--u));
+    right: 0;
+    background: rgba(255, 255, 255, .16);
+    -webkit-mask: url(../media/hud/level/gills.png) 0 0 / calc(13 * var(--u)) 100% repeat-x;
+    mask: url(../media/hud/level/gills.png) 0 0 / calc(13 * var(--u)) 100% repeat-x;
+    animation: lvGills 2.4s linear infinite;
+    will-change: transform;
+}
+
+#level em {
+    position: absolute;
+    right: calc(12 * var(--u));
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: calc(12 * var(--u));
+    font-weight: 600;
+    font-style: italic;
+    line-height: 1;
+    letter-spacing: .03em;
+    font-variant-numeric: tabular-nums;
+    color: #dfe6ee;
+}
+
+/* Close to a level-up: the bar and the level plate shake a little, harder toward the end, and the
+   fill glows a touch brighter. */
+#level.near .lvBar,
+#level.near .lvBadge {
+    animation: lvShake .32s linear infinite;
+}
+
+#level.near .lvBadge {
+    animation-delay: -.11s;
+}
+
+#level.near .lvFill {
+    filter: brightness(1.12);
+}
+
+/* Level-up: one soft pulse of the full bar and the level plate. */
+#level.up .lvFill {
+    animation: lvPulse .8s ease-out .6s;
+}
+
+#level.up .lvBadge b {
+    animation: lvPop .6s cubic-bezier(.2, .9, .3, 1.3) .6s;
+}
+
+@keyframes lvGills {
+    to { transform: translateX(calc(13 * var(--u))); }
+}
+
+@keyframes lvShake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(calc(-1.2px * var(--lv-shake, 0)), calc(.6px * var(--lv-shake, 0))); }
+    40% { transform: translate(calc(1.1px * var(--lv-shake, 0)), calc(-.5px * var(--lv-shake, 0))); }
+    60% { transform: translate(calc(-.8px * var(--lv-shake, 0)), calc(-.6px * var(--lv-shake, 0))); }
+    80% { transform: translate(calc(1.2px * var(--lv-shake, 0)), calc(.4px * var(--lv-shake, 0))); }
+}
+
+@keyframes lvPulse {
+    0%, 100% { filter: brightness(1); }
+    30% { filter: brightness(1.25); }
+}
+
+@keyframes lvPop {
+    0%, 100% { transform: scale(1); }
+    40% { transform: scale(1.12); }
+}
+
+html.reduce-motion #level.near .lvBar,
+html.reduce-motion #level.near .lvBadge,
+html.reduce-motion #level .lvFill::after,
+html.reduce-motion #level.up .lvFill,
+html.reduce-motion #level.up .lvBadge b {
+    animation: none;
+}
+
+#levelNote {
+    position: fixed;
+    left: 50%;
+    top: 26%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: var(--hud-text);
+    text-shadow: var(--hud-shadow);
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+#levelNote b {
+    font: 700 1.6rem var(--hud-font);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--hud-accent);
+}
+
+#levelNote span {
+    font: 600 .8125rem var(--hud-font);
+    letter-spacing: .06em;
+    color: var(--hud-muted);
+    white-space: pre;
+}
+
+#levelNote.show {
+    animation: clearNote 3s ease-out both;
+}
+
+html.reduce-motion #levelNote.show {
+    animation: none;
+}
+
 /* Spores wallet (js/spores.js): beside the HP bar, with "+n" popups for kills. */
 #wallet {
     position: fixed;

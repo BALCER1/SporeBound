@@ -31,6 +31,8 @@ const Settings = {
         crossColor: '#ffffff',
         crossOpacity: 0.7,
         crossOutline: false,
+        // HUD: the EXP bar's colour (js/levels.js, CSS `--exp-color`).
+        expColor: '#4a9dff',
         // Audio (0..1): interface sounds, gameplay effects, music (the boss fight). js/sfx.js.
         volMaster: 0.8,
         volUi: 0.7,
@@ -104,6 +106,7 @@ const Settings = {
             fpsPos: $('setFpsPos'),
             crossStyle: $('setCrossStyle'),
             crossColor: $('setCrossColor'),
+            expColor: $('setExpColor'),
             reduce: $('setReduceMotion'),
             resetAll: $('setResetAll'),
             resetAsk: $('setResetAsk')
@@ -136,6 +139,10 @@ const Settings = {
             this.values.crossColor = this.defaults.crossColor;
         }
         this.el.crossColor.oninput = () => this.set('crossColor', this.el.crossColor.value);
+        if (!/^#[0-9a-f]{6}$/i.test(this.values.expColor)) {
+            this.values.expColor = this.defaults.expColor;
+        }
+        this.el.expColor.oninput = () => this.set('expColor', this.el.expColor.value);
         this.el.reduce.onchange = () => this.set('reducedMotion', this.el.reduce.checked);
         const colors = this.fpsColors.map(c => c[0]);
         if (!colors.includes(this.values.fpsColor)) {
@@ -223,6 +230,7 @@ const Settings = {
             this.el[k].value = v[k];
         }
         this.el.crossColor.value = v.crossColor;
+        this.el.expColor.value = v.expColor;
         this.el.reduce.checked = this.reducedMotion();
         this.el.fullscreen.value = document.fullscreenElement || v.fullscreen ? 'fullscreen' : 'windowed';
     },
@@ -264,6 +272,7 @@ const Settings = {
         // Low quality skips the blur behind the pause menu (the run keeps drawing in co-op).
         root.classList.toggle('q-low', v.quality === 'low');
         root.style.setProperty('--ui-scale', v.uiScale);
+        root.style.setProperty('--exp-color', v.expColor);
         Crosshair.apply(v);
         Sfx.setVolumes(v.volMaster, v.volUi, v.volSfx, v.volMusic);
 

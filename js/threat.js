@@ -77,13 +77,14 @@ const Threat = {
     partyPower() {
         const ps = Players.list.filter(p => !p.turret);
         if (!ps.length) {
-            return 0;
+            return Levels.power();
         }
         let sum = 0;
         for (const p of ps) {
             sum += Items.powerOf(Items.of(p));
         }
-        return sum / ps.length;
+        // The party's level counts as item power too (everyone shares it).
+        return sum / ps.length + Levels.power();
     },
 
     // The threat for the room being loaded now, kept in `last` (dev panel).
