@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 30,
+    netVersion: 31,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -160,6 +160,21 @@ const CONFIG = {
         reroll: { base: 15, step: 10 },  // the event board's reroll: base, then +step for each one this run
         clearHeal: 0.1,     // share of max HP healed when a sealed room is cleared
         popMerge: 0.4       // seconds: kills this close together show as one "+n"
+    },
+    // The shop room (js/shop.js, js/rooms/shop.js): a market stall per item along the side walls,
+    // `stalls` [side (-1 left, 1 right), z], rolled like the event board's cards for the room's depth
+    // and sold at the item's full value (`CONFIG.items.rarities[...].value`); stock is shared by the
+    // party. A smaller healing stall at `healAt` [side, z]: `heal.amount` of max HP for `heal.price`
+    // Spores, any number of times. `width`: a stall's counter length; `range`: how close to the
+    // counter's front E works. Each stall has a 2D shopkeeper behind the counter that turns to face the
+    // nearest player at `keeper.turn` rad/s (placeholder pixel art, media/shop/keeper-*.png).
+    shop: {
+        stalls: [[-1, 3.5], [1, 3.5], [-1, -4.5], [1, -4.5]],
+        healAt: [-1, 10],
+        width: 2.6,
+        heal: { price: 25, amount: 0.4 },
+        range: 1.8,
+        keeper: { turn: 8 }
     },
     // Enemy scaling (js/threat.js). The host works out one threat number per room, when the room's
     // enemies load:

@@ -87,6 +87,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/inventory.js` | `Inventory`: inventory screen (state `'inventory'`, key `inventory` = I; drag, R / right click / wheel to turn, drop on one item to swap, drop on "Turn into Spores"; totals; `drawLinks`: one outline round each linked group in the tag colour, solid for the group that gives the bonus, dashed for smaller ones, a knot where two items meet, one lane per tag), `open({ hold, must, deadline, then })` for the event board, the HUD item row `#itemRow`, `picture(id, rot, cellRem)` (`media/items/<id>.png`, 64 px a cell, drawn unturned, over coloured cells so a missing picture still shows the shape), `tiles` (party board) |
 | `js/board.js` | `Board`: sealed rooms (room def `sealed: true`: combat, elite; door locked until every non-`noKill` enemy is dead, `Board.left` for the tip, ROOM CLEARED note `#clearNote`, clears remembered per room key) and the event board (state `'board'`) opened from `Game.leaveRoom` / `Coop.travel`: pick 1 of 3 (keys 1-3 take a card; `offers(key, slot)`: own seeded stream per room and party colour slot, rarity weights `CONFIG.items.roll` slide with depth; `offers(key, slot, n)` after `n` rerolls), the Reroll button (`reroll`, `Spores.kinds.reroll`, `rolls` per guest on the host), the room clear heal (`CONFIG.spores.clearHeal`), co-op countdown (`CONFIG.board.coopWait` after the host picks the next room, then the rarest card), host checks (`pk`, `remotePick`, `allowed`) |
 | `js/spores.js` | `Spores`: the party's wallet for the run (host-owned, mirrored on guests), HUD `#wallet` beside the HP bar with "+n" kill popups, kill drops, conversions, bleed-out payout, `spend(kind, data, done)` with `kinds`. See "Spores". Tunables in `CONFIG.spores`; icon `media/hud/spore.png` |
+| `js/shop.js` | `Shop`: the shop room's market stalls, healing stall and 2D shopkeepers (stock, sold state, buying, the `shop` and `heal` spend kinds). See "Shop". Tunables in `CONFIG.shop`; pictures in `media/shop/` |
 | `js/threat.js` | `Threat`: enemy scaling. Difficulty (Easy/Normal/Hard: main menu picker `#menuDiff`, `Settings.values.difficulty`; co-op lobby vote `#lobbyDiff`), the run clock (`tick`: runs while the local player is in a combat, elite or boss room, `clockNeedsEnemies` limits it to while enemies live; host owns it and sends `clk` every `clockSync` s; HUD `#runClock` top right: stage, difficulty, tier icon, time with hundredths and the tier strip `CONFIG.threat.tiers` (the last, HAHAHAHA, glitches endlessly), drawn from the art in `media/hud/runclock/` (`Threat.ART`; tier names are drawn into `tiers/tier-N.png`, so renaming a tier needs new pictures), font Barlow Condensed; `paintTier(i)` puts the tier colour on the page root as `--tier` / `--tier-ink` for the menus; it pushes the dev panel down through `--clock-h`), `compute(partySize)` (threat and per-stat multipliers, read in `Enemies.load`), `devText` (dev panel line), `picker` (the three-button control). Tunables in `CONFIG.threat` |
 | `js/damage-numbers.js` | `DamageNumbers`: floating damage numbers for the local player's own hits (Settings > Gameplay) |
 | `js/bossbar.js` | `BossBar`: Souls-style boss health bar, title card and victory text (`--boss-*` in `css/hud.css`, font `--font-boss`) |
@@ -119,7 +120,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`, `Spores`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -363,6 +364,40 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   the spore `<img>`.
 - Clearing a sealed room heals every player in it `clearHeal` of max HP (in `Board.update`, each
   client its own player, not while down).
+
+## Shop
+
+`js/shop.js` and `js/rooms/shop.js` (a market hall built `Shop.WALL` x 2 wide, which calls
+`Shop.build(b, node)` and `Shop.update`). Tunables in `CONFIG.shop`. The respawn vending machine is
+unchanged.
+
+- Stock: one item per stall (`CONFIG.shop.stalls`: [side -1 left / 1 right, z]) per shop room,
+  `Shop.stock(key)`: `Items.roll` (the event board's roller, rarity by depth) on
+  `Rng.make(Rng.hash(Rng.seed + '/shop/' + key))`, so every client has the same stock. Price =
+  `Items.value(id)` (the rarity's full value). Where a buyer stands: `Shop.spot(slot)` and
+  `Shop.healSpot()` (`Shop.front`, in front of the counter), pure functions of `CONFIG.shop` and
+  `Shop.AT` (the stall's depths from the wall), so the host can check guests without the room.
+- Stalls (`Shop.stall`): back shelf with jars, counter with a stripe in the item's rarity colour, corner
+  posts, a striped sloping awning with a valance, a canvas sign (name, price or Sold) on the awning's
+  front edge facing the aisle, and the item picture (`media/items/<id>.png`, alpha-tested) on the
+  counter, turned toward the camera each frame. The healing stall (`healAt`) is a smaller one by the
+  entrance. Textures are cached in `Shop.tex` (a room unload frees materials, not textures). All stall
+  materials exist when the room is built, so the loading screen compiles them; selling only swaps a
+  sign's map.
+- Shopkeepers (`Shop.keeper`, `Shop.stare`): one flat 2D pixel-art sprite per stall on a step behind
+  the counter (`media/shop/keeper-0..3.png`, `keeper-heal.png`, 16 x 32 placeholder art, nearest
+  filtering via `Shop.pixels`), solid. Each turns to face the nearest player in the room (the local
+  camera or a teammate's `eye`) at `keeper.turn` rad/s. Cosmetic, every client works it out.
+- E: `Shop.update` sets `room.use` for the nearest stall within `range` of its front (prompts: buy with
+  price, sold, heal, full health). `Shop.buy(slot)` / `Shop.heal()` go through `Spores.spend('shop' |
+  'heal')`. The host's `cost` refuses a buyer who is down, not in that shop room (`by.room`), too far
+  from the stall (`range` + 2 m for guests), or a sold stall; heal is refused at full HP (`hpF` for
+  guests). `sell` marks the stall sold (`Shop.sold[key]`, broadcast as `shop` { r, s: sold slots }) and
+  allows the item for a guest in `Board.allow` before the guest's layout arrives. The buyer then gives
+  itself the item; with no room the inventory opens with it in hand (`must`). `Shop.busy` blocks a
+  second request while a guest waits for the host.
+- Stock is shared: the first buyer gets a stall's item, for everyone. Healing is per player, any number
+  of times.
 
 ## Enemies in co-op
 
@@ -883,8 +918,9 @@ proportions, rig points and springs in `TC`.
     it was 25 for the Falling's red X warning (hazard kind `hk-fall`); it was 26 for the wrench and sword
     (messages `tp`, `tl`, `tf`); it was 27 when turrets started aiming (`tl` rows carry aim yaw and pitch); it was 28 for the
     threat score (run items `inv`, difficulty `vote` and `start.diff`, the run clock `clk`, guests'
-    damage clamp); it was 29 for the inventory grid (`inv` carries layouts `g`, the board's `pk`); it is 30 since Spores
-    (`sw`, `cv`, `bo`, `buy`, `pk` carries `c` on a turned-down card).
+    damage clamp); it was 29 for the inventory grid (`inv` carries layouts `g`, the board's `pk`); it was 30 for Spores
+    (`sw`, `cv`, `bo`, `buy`, `pk` carries `c` on a turned-down card); it is 31 since the shop (`shop`, `buy` kinds
+    `shop` and `heal`).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and

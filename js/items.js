@@ -129,6 +129,40 @@ const Items = {
         return spores;
     },
 
+    // `n` different item ids drawn with `rnd` (a seeded stream): first a rarity by the weights of
+    // `CONFIG.items.roll` at depth `t` (0 = first layer, 1 = last), then an item of that rarity. Unique
+    // and cursed items are never rolled. Used by the event board and the shop.
+    roll(rnd, n, t) {
+        const W = CONFIG.items.roll;
+        let pool = this.order.filter(id => W[this.defs[id].rarity]);
+        const out = [];
+        while (out.length < n && pool.length) {
+            const weights = {};
+            let total = 0;
+            for (const id of pool) {
+                const r = this.defs[id].rarity;
+                if (weights[r] === undefined) {
+                    weights[r] = W[r][0] + (W[r][1] - W[r][0]) * t;
+                    total += weights[r];
+                }
+            }
+            let x = rnd() * total;
+            let rarity = null;
+            for (const r in weights) {
+                rarity = r;
+                x -= weights[r];
+                if (x < 0) {
+                    break;
+                }
+            }
+            const some = pool.filter(id => this.defs[id].rarity === rarity);
+            const id = some[Math.floor(rnd() * some.length)];
+            out.push(id);
+            pool = pool.filter(x => x !== id);
+        }
+        return out;
+    },
+
     // Spores an item is worth when turned down or swapped out (`CONFIG.items.convert` of its value).
     worth(id) {
         return Math.round(this.value(id) * CONFIG.items.convert);

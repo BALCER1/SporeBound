@@ -188,34 +188,7 @@ const Board = {
         const l = Number(String(key).split(':')[0]) || 0;
         const t = Math.max(0, Math.min(1, l / Math.max(1, RunMap.layers.length - 1)));
         const rnd = Rng.make(Rng.hash(Rng.seed + '/pick/' + key + '/' + slot + (n > 0 ? '/r' + n : '')));
-        const W = CONFIG.items.roll;
-        let pool = Items.order.filter(id => W[Items.defs[id].rarity]);
-        const out = [];
-        while (out.length < CONFIG.board.cards && pool.length) {
-            const weights = {};
-            let total = 0;
-            for (const id of pool) {
-                const r = Items.defs[id].rarity;
-                if (weights[r] === undefined) {
-                    weights[r] = W[r][0] + (W[r][1] - W[r][0]) * t;
-                    total += weights[r];
-                }
-            }
-            let x = rnd() * total;
-            let rarity = null;
-            for (const r in weights) {
-                rarity = r;
-                x -= weights[r];
-                if (x < 0) {
-                    break;
-                }
-            }
-            const some = pool.filter(id => Items.defs[id].rarity === rarity);
-            const id = some[Math.floor(rnd() * some.length)];
-            out.push(id);
-            pool = pool.filter(x => x !== id);
-        }
-        return out;
+        return Items.roll(rnd, CONFIG.board.cards, t);
     },
 
     // ------------------------------------------------------------------ the board

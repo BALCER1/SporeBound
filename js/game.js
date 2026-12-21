@@ -23,6 +23,7 @@ const Game = {
         Inventory.init();
         Board.init();
         Spores.init();
+        Shop.init();
         Arsenal.init();
         Vitals.init();
         Players.init();
@@ -180,6 +181,7 @@ const Game = {
         Items.party = {};
         Board.reset();
         Spores.reset();
+        Shop.reset();
         Items.clear();
         Threat.start(difficulty || Settings.values.difficulty);
         Vitals.reset();
