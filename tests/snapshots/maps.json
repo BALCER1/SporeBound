@@ -1,0 +1,138 @@
+[
+ {
+  "seed": 1,
+  "map": [
+   "start>0.1",
+   "shop>0 combat>0.1",
+   "event>0 shop>1.2",
+   "combat>0.1 shop>2 elite>2.3",
+   "unique>0.1 unique>0.1 unique>1.2.3 unique>2.3",
+   "elite>0 combat>0.1.2 elite>2 treasure>3",
+   "treasure>0.1 treasure>0 treasure>0.1 treasure>0.1",
+   "event>0.1 event>1",
+   "rest>0 combat>1.2",
+   "combat>0 shop>1.2 combat>3",
+   "rest>0 rest>0 rest>0 rest>0",
+   "boss>"
+  ]
+ },
+ {
+  "seed": 2,
+  "map": [
+   "start>0.1",
+   "event>0 shop>0.1",
+   "event>0.1 shop>1",
+   "cellar>0 combat>0.1",
+   "unique>0.1 unique>2.3",
+   "shop>0.1 combat>1 cellar>2 treasure>3",
+   "treasure>0 treasure>0.1 treasure>0.1.2 treasure>2",
+   "elite>0 event>1.2 event>2.3",
+   "event>0.1 combat>0 combat>0.1 rest>0.1",
+   "shop>0.1 elite>2",
+   "rest>0 rest>0 rest>0",
+   "boss>"
+  ]
+ },
+ {
+  "seed": 3,
+  "map": [
+   "start>0.1",
+   "combat>0.1 event>2",
+   "event>0 treasure>1 combat>2",
+   "elite>0 combat>0.1 combat>1",
+   "unique>0 unique>1.2",
+   "event>0 event>1 combat>0.1",
+   "treasure>0.1 treasure>2.3",
+   "combat>0 combat>0.1.2 combat>1 event>1.2",
+   "rest>0.1 cellar>2.3 event>3",
+   "combat>0.1 event>0.1 combat>2 elite>3",
+   "rest>0 rest>0 rest>0 rest>0",
+   "boss>"
+  ]
+ },
+ {
+  "seed": 777,
+  "map": [
+   "start>0.1.2",
+   "combat>0.1 event>2 event>2.3",
+   "shop>0 event>1.2 treasure>1.2 shop>2",
+   "combat>0.1 combat>2 combat>2.3",
+   "unique>0.1 unique>1 unique>0.1 unique>2",
+   "shop>0 combat>1.2 elite>2",
+   "treasure>0 treasure>1.2 treasure>3",
+   "event>0 event>0.1.2 cellar>1.2 event>1.2",
+   "elite>0 combat>0.1 combat>2",
+   "combat>0.1 combat>1.2.3 cellar>3",
+   "rest>0 rest>0 rest>0 rest>0",
+   "boss>"
+  ]
+ },
+ {
+  "seed": 4242,
+  "map": [
+   "start>0.1.2",
+   "event>0 combat>1 treasure>1",
+   "combat>0 treasure>0.1",
+   "combat>0.1 treasure>2.3",
+   "unique>0.1 unique>0 unique>0.1 unique>1",
+   "shop>0.1 combat>0.1",
+   "treasure>0.1 treasure>2.3",
+   "combat>0.1 elite>1 event>2 event>3",
+   "event>0 treasure>0.1.2 shop>1.2 shop>2.3",
+   "elite>0 combat>0.1 shop>2 combat>3",
+   "rest>0 rest>0 rest>0 rest>0",
+   "boss>"
+  ]
+ },
+ {
+  "seed": 31337,
+  "map": [
+   "start>0.1.2",
+   "combat>0 combat>1 combat>2",
+   "event>0 treasure>0.1 combat>0.1",
+   "combat>0.1 combat>2",
+   "unique>0 unique>1.2.3 unique>2.3",
+   "treasure>0.1 shop>1.2 combat>0.1 combat>1.2",
+   "treasure>0 treasure>1.2 treasure>2.3",
+   "elite>0.1 event>0.1 treasure>1.2.3 combat>3",
+   "treasure>0.1 combat>1 event>1 event>1.2",
+   "combat>0 elite>1.2.3 combat>3",
+   "rest>0 rest>0 rest>0 rest>0",
+   "boss>"
+  ]
+ },
+ {
+  "seed": 99999,
+  "map": [
+   "start>0.1.2",
+   "shop>0.1 event>0.1 treasure>0.1",
+   "combat>0 combat>1",
+   "combat>0.1 combat>2.3",
+   "unique>0 unique>1 unique>2 unique>2.3",
+   "event>0.1 combat>0 treasure>1 elite>0.1",
+   "treasure>0.1 treasure>2.3",
+   "rest>0 treasure>1.2 combat>2 shop>2.3",
+   "event>0 treasure>1.2 event>1.2 combat>1.2",
+   "combat>0 combat>1.2 event>3",
+   "rest>0 rest>0 rest>0 rest>0",
+   "boss>"
+  ]
+ },
+ {
+  "seed": 123456789,
+  "map": [
+   "start>0.1.2",
+   "combat>0 combat>1.2 event>2.3",
+   "treasure>0 combat>1 combat>0.1 shop>2",
+   "event>0 treasure>0.1.2 combat>1.2",
+   "unique>0 unique>1 unique>1.2",
+   "combat>0 combat>1.2 combat>3",
+   "treasure>0 treasure>1.2 treasure>0.1.2 treasure>2",
+   "event>0 combat>0.1 shop>2",
+   "shop>0.1 combat>0.1 shop>2",
+   "elite>0 combat>0.1 combat>1",
+   "rest>0 rest>0",
+   "boss>"
+  ]
+ }
+]

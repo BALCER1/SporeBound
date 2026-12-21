@@ -1,0 +1,140 @@
+[
+ {
+  "key": "0:0",
+  "type": "start",
+  "colliders": 22,
+  "colliderSum": -140.3,
+  "door": [
+   0,
+   -14
+  ],
+  "enemies": []
+ },
+ {
+  "key": "1:1",
+  "type": "combat",
+  "colliders": 32,
+  "colliderSum": -28.12,
+  "door": [
+   0,
+   -30
+  ],
+  "enemies": [
+   "capling@-0.75,-20.75",
+   "capling@-1.25,-22.75",
+   "capling@1.75,-18.75",
+   "capling@10.75,4.25",
+   "capling@11.25,7.25",
+   "capling@13.25,6.25",
+   "capling@13.75,4.25",
+   "shellcap@-13.75,-10.25",
+   "thumpcap@-3.75,-7.25"
+  ]
+ },
+ {
+  "key": "3:2",
+  "type": "elite",
+  "colliders": 68,
+  "colliderSum": -4506.62,
+  "door": [
+   0,
+   -33
+  ],
+  "enemies": [
+   "capling@-12.25,-19.75",
+   "capling@-14.25,-16.75",
+   "capling@-14.75,-18.75",
+   "capling@-15.75,5.75",
+   "capling@-17.75,6.25",
+   "capling@-19.75,7.25",
+   "capling@-20.25,5.25",
+   "capling@5.75,-12.25",
+   "capling@6.75,-16.75",
+   "capling@7.25,-14.75",
+   "capling@9.25,-13.75",
+   "shellcap@-0.75,-25.75",
+   "shellcap@-16.25,2.75",
+   "shellcap@0.75,-22.75",
+   "shellcap@1.25,-24.75"
+  ]
+ },
+ {
+  "key": "2:0",
+  "type": "event",
+  "colliders": 39,
+  "colliderSum": -38.01,
+  "door": [
+   0,
+   -21
+  ],
+  "enemies": []
+ },
+ {
+  "key": "1:0",
+  "type": "shop",
+  "colliders": 44,
+  "colliderSum": -355.09,
+  "door": [
+   0,
+   -14
+  ],
+  "enemies": []
+ },
+ {
+  "key": "5:3",
+  "type": "treasure",
+  "colliders": 27,
+  "colliderSum": -2888.85,
+  "door": [
+   0,
+   -16
+  ],
+  "enemies": []
+ },
+ {
+  "key": "8:0",
+  "type": "rest",
+  "colliders": 18,
+  "colliderSum": -695.6,
+  "door": [
+   0,
+   -14
+  ],
+  "enemies": []
+ },
+ {
+  "key": "3:0",
+  "type": "cellar",
+  "colliders": 62,
+  "colliderSum": 1412.06,
+  "door": [
+   0,
+   -22
+  ],
+  "enemies": []
+ },
+ {
+  "key": "4:0",
+  "type": "unique",
+  "colliders": 30,
+  "colliderSum": -1717.44,
+  "door": [
+   0,
+   -12
+  ],
+  "enemies": []
+ },
+ {
+  "key": "11:0",
+  "type": "boss",
+  "colliders": 689,
+  "colliderSum": 10705.61,
+  "door": [
+   0,
+   -42
+  ],
+  "enemies": [
+   "hoardking@0,-4"
+  ]
+ }
+]

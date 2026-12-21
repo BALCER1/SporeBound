@@ -72,6 +72,16 @@ const Loading = {
             if (gun.fx && gun.fx.bucket) {
                 gun.fx.bucket(false, 'dot', true);
             }
+            // A shot's trail and glowing body (every gun shares their shaders). The sample goes into the
+            // pool afterwards, so its materials live on and the first real shot reuses it.
+            const pr = gun.projectiles;
+            if (pr && pr.make && !pr.pool.length && !pr.live.length) {
+                const p = pr.make();
+                p.trail.material.map = pr.trailTex(0xffffff, 0xffffff);
+                add(scene, p.trail);
+                add(scene, p.body);
+                pr.pool.push(p);
+            }
         }
         GroundFX.init();
         for (const def of Object.values(EnemyShots.kinds)) {
