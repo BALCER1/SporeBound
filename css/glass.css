@@ -1576,3 +1576,37 @@ html.q-low #partyBoard {
     background: var(--tier);
     box-shadow: 0 0 10px color-mix(in srgb, var(--tier) 60%, transparent);
 }
+
+/* Spores (js/spores.js): the wallet line and Reroll under the board's cards, the wallet in the
+   inventory header. */
+#boardScreen #boardFoot {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 0 0 .9rem;
+}
+
+#boardScreen #boardSpores,
+#invScreen #invSpores {
+    margin: 0;
+    font: italic 600 1.05rem var(--font-num);
+    letter-spacing: .04em;
+    color: var(--cream);
+    white-space: nowrap;
+}
+
+#invScreen #invSpores {
+    margin-left: auto;
+}
+
+#boardScreen button.bReroll {
+    display: inline-flex;
+    align-items: center;
+    gap: .15rem;
+    white-space: pre;
+}
+
+#boardScreen button.bReroll:disabled {
+    opacity: .45;
+    cursor: var(--cur);
+}

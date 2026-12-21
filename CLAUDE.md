@@ -83,9 +83,10 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/weapons/arsenal.js` | `Arsenal`: local player's weapons, input, HUD, two-pass render |
 | `js/vitals.js` | `Vitals`: local player HP, damage flash, hit direction marks |
 | `js/players.js` | `Players`: list of player records (local one mirrors `Player`/`Vitals`/`Arsenal`), `Players.hurt` (the one damage function) |
-| `js/items.js` | `Items`: run item registry and defs (16 stat items), the local player's run items (`{ uid, id, owner, x, y, rot }`: grid cell and quarter turns; x -1 = loose, which does not count; lost at run start and on bleed-out), the grid (`shape(id, rot)`, `occupied`, `covers`, `fits`, `findSpot`, `place`, `sanitize` for network layouts), tag sets (`sets`: biggest edge-touching group per tag, `CONFIG.items.sets`), stat roll-up of placed items plus set bonuses `Items.mod(key, weapon)` for `damage` (`Arsenal.shoot`), `rate` (`Weapon.rateScale`), `speed` (`Player.moveScale` in `Arsenal.update`) and max HP (`Vitals.max`), `convert` / `worth` (Spores, paid through `onConvert` once Spores exist), `watch(fn)` for changes. Tunables in `CONFIG.items`, grid size in `CONFIG.inventory`. Dev console: `Items.give(id, n)` (first free spot, else loose), `take`, `list`, `stats` |
+| `js/items.js` | `Items`: run item registry and defs (16 stat items), the local player's run items (`{ uid, id, owner, x, y, rot }`: grid cell and quarter turns; x -1 = loose, which does not count; lost at run start and on bleed-out), the grid (`shape(id, rot)`, `occupied`, `covers`, `fits`, `findSpot`, `place`, `sanitize` for network layouts), tag sets (`sets`: biggest edge-touching group per tag, `CONFIG.items.sets`), stat roll-up of placed items plus set bonuses `Items.mod(key, weapon)` for `damage` (`Arsenal.shoot`), `rate` (`Weapon.rateScale`), `speed` (`Player.moveScale` in `Arsenal.update`) and max HP (`Vitals.max`), `convert` / `worth` / `value` (Spores; `onConvert` runs before an owned item leaves, see "Spores"), `watch(fn)` for changes. Tunables in `CONFIG.items`, grid size in `CONFIG.inventory`. Dev console: `Items.give(id, n)` (first free spot, else loose), `take`, `list`, `stats` |
 | `js/inventory.js` | `Inventory`: inventory screen (state `'inventory'`, key `inventory` = I; drag, R / right click / wheel to turn, drop on one item to swap, drop on "Turn into Spores"; totals; `drawLinks`: one outline round each linked group in the tag colour, solid for the group that gives the bonus, dashed for smaller ones, a knot where two items meet, one lane per tag), `open({ hold, must, deadline, then })` for the event board, the HUD item row `#itemRow`, `picture(id, rot, cellRem)` (`media/items/<id>.png`, 64 px a cell, drawn unturned, over coloured cells so a missing picture still shows the shape), `tiles` (party board) |
-| `js/board.js` | `Board`: sealed rooms (room def `sealed: true`: combat, elite; door locked until every non-`noKill` enemy is dead, `Board.left` for the tip, ROOM CLEARED note `#clearNote`, clears remembered per room key) and the event board (state `'board'`) opened from `Game.leaveRoom` / `Coop.travel`: pick 1 of 3 (keys 1-3 take a card; `offers(key, slot)`: own seeded stream per room and party colour slot, rarity weights `CONFIG.items.roll` slide with depth), co-op countdown (`CONFIG.board.coopWait` after the host picks the next room, then the rarest card), host checks (`pk`, `remotePick`, `allowed`) |
+| `js/board.js` | `Board`: sealed rooms (room def `sealed: true`: combat, elite; door locked until every non-`noKill` enemy is dead, `Board.left` for the tip, ROOM CLEARED note `#clearNote`, clears remembered per room key) and the event board (state `'board'`) opened from `Game.leaveRoom` / `Coop.travel`: pick 1 of 3 (keys 1-3 take a card; `offers(key, slot)`: own seeded stream per room and party colour slot, rarity weights `CONFIG.items.roll` slide with depth; `offers(key, slot, n)` after `n` rerolls), the Reroll button (`reroll`, `Spores.kinds.reroll`, `rolls` per guest on the host), the room clear heal (`CONFIG.spores.clearHeal`), co-op countdown (`CONFIG.board.coopWait` after the host picks the next room, then the rarest card), host checks (`pk`, `remotePick`, `allowed`) |
+| `js/spores.js` | `Spores`: the party's wallet for the run (host-owned, mirrored on guests), HUD `#wallet` beside the HP bar with "+n" kill popups, kill drops, conversions, bleed-out payout, `spend(kind, data, done)` with `kinds`. See "Spores". Tunables in `CONFIG.spores`; icon `media/hud/spore.png` |
 | `js/threat.js` | `Threat`: enemy scaling. Difficulty (Easy/Normal/Hard: main menu picker `#menuDiff`, `Settings.values.difficulty`; co-op lobby vote `#lobbyDiff`), the run clock (`tick`: runs while the local player is in a combat, elite or boss room, `clockNeedsEnemies` limits it to while enemies live; host owns it and sends `clk` every `clockSync` s; HUD `#runClock` top right: stage, difficulty, tier icon, time with hundredths and the tier strip `CONFIG.threat.tiers` (the last, HAHAHAHA, glitches endlessly), drawn from the art in `media/hud/runclock/` (`Threat.ART`; tier names are drawn into `tiers/tier-N.png`, so renaming a tier needs new pictures), font Barlow Condensed; `paintTier(i)` puts the tier colour on the page root as `--tier` / `--tier-ink` for the menus; it pushes the dev panel down through `--clock-h`), `compute(partySize)` (threat and per-stat multipliers, read in `Enemies.load`), `devText` (dev panel line), `picker` (the three-button control). Tunables in `CONFIG.threat` |
 | `js/damage-numbers.js` | `DamageNumbers`: floating damage numbers for the local player's own hits (Settings > Gameplay) |
 | `js/bossbar.js` | `BossBar`: Souls-style boss health bar, title card and victory text (`--boss-*` in `css/hud.css`, font `--font-boss`) |
@@ -118,7 +119,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`, `Spores`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -320,6 +321,8 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `Players.list` is `down`, then broadcasts `lost`. Singleplayer therefore still dies at once.
 - Downed: no movement or weapons, camera at `CONFIG.downed.eye`, bleeds out after
   `CONFIG.downed.bleedout` seconds. A downed player moved on with the party becomes a spectator.
+- Bleeding out loses every run item; `CONFIG.spores.bleed` (40%) of their value goes into the wallet
+  first (`Spores.bleedOut`, a guest's `bo`).
 - Revive: hold E near a downed teammate for `CONFIG.downed.reviveTime`. The state array carries the
   reviver's target id and progress (fields 15 and 16). Guests send `rv`; the host checks it in
   `Life.grantRevive` and sends `up` to the target. The bleed-out timer pauses while a teammate
@@ -331,6 +334,35 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 - Respawn: the shop has `RoomKit.vending` (`room.vending`). E near it sends `vend` to the host;
   `Life.vend` respawns every dead player in the room (`respawn` message), uses up a charge
   (`CONFIG.vending.uses`, 0 = unlimited) and broadcasts `vended`.
+
+## Spores
+
+`js/spores.js`, the party's one wallet for the run. Tunables in `CONFIG.spores`. Lost when the run ends
+(`Spores.reset` in `Game.startRun`), never saved to Supabase.
+
+- Only the host (or singleplayer) changes it (`Spores.writer()`, `add`, `take`); each change is
+  broadcast as `sw` { n: total, d: change, w: why }. Guests only mirror it.
+- Kills: `Enemies.kill` on the host (not on puppets) calls `Spores.onKill`, `CONFIG.spores.drop[type]`.
+  Enemies from `Enemies.spawnLive` get `e.noLoot` and pay nothing (thrown Caplings, the King's pods);
+  `DevArena.summon` clears it. `noKill` enemies never pay. Any host-side death counts, turrets and
+  hazards included.
+- Conversions: `Items.convert` calls `Items.onConvert(spores, item, owned)` before the item leaves.
+  The host adds it; a guest sends `cv` { i } for an owned item (it reaches the host before the new
+  `inv`, and the host pays only if its copy in `Items.party` has the item, removing it there). A
+  guest's turned-down board card is paid from `pk` (`k` -1, `c` = card) in `Board.remotePick`.
+- Bleed-out: `Life.toSpectator` calls `Spores.bleedOut()` before `Items.clear()`. A guest sends `bo`;
+  the host pays `bleed` x the value of its copy of that guest's items, only while the guest is `down`,
+  and empties the copy (so once).
+- Spending: `Spores.spend(kind, data, done(ok, reply))` with `Spores.kinds[kind] = { cost(by, data)
+  -> Spores or -1, apply(by, data) -> reply fields }`. The host runs it at once; a guest sends `buy`
+  { q, w: kind, ...data } and the host answers `buy` { q, ok, ...reply }. `by` is a player record.
+  Kinds so far: `reroll` (js/board.js; price `reroll.base + reroll.step x` that player's rerolls this
+  run, `Spores.rerolls` locally, `Board.rolls[id].count` on the host for guests).
+- Shown on the HUD (`#wallet`), on the event board (`#boardSpores` with the Reroll button) and in the
+  inventory header (`#invSpores`). `Spores.watch(fn)` runs after every change; `Spores.icon()` makes
+  the spore `<img>`.
+- Clearing a sealed room heals every player in it `clearHeal` of max HP (in `Board.update`, each
+  client its own player, not while down).
 
 ## Enemies in co-op
 
@@ -851,7 +883,8 @@ proportions, rig points and springs in `TC`.
     it was 25 for the Falling's red X warning (hazard kind `hk-fall`); it was 26 for the wrench and sword
     (messages `tp`, `tl`, `tf`); it was 27 when turrets started aiming (`tl` rows carry aim yaw and pitch); it was 28 for the
     threat score (run items `inv`, difficulty `vote` and `start.diff`, the run clock `clk`, guests'
-    damage clamp); it is 29 since the inventory grid (`inv` carries layouts `g`, the board's `pk`).
+    damage clamp); it was 29 for the inventory grid (`inv` carries layouts `g`, the board's `pk`); it is 30 since Spores
+    (`sw`, `cv`, `bo`, `buy`, `pk` carries `c` on a turned-down card).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and

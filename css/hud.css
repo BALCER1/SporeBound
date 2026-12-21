@@ -1495,3 +1495,58 @@ html.reduce-motion #runClock *::after {
 html.reduce-motion #clearNote.show {
     animation: none;
 }
+
+/* Spores wallet (js/spores.js): beside the HP bar, with "+n" popups for kills. */
+#wallet {
+    position: fixed;
+    left: calc(16px + 14.75rem);
+    bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    color: var(--hud-text);
+    font: 700 1.05rem/1 var(--hud-font);
+    letter-spacing: .03em;
+    text-shadow: var(--hud-shadow);
+    pointer-events: none;
+}
+
+#wallet .sporeIcon {
+    width: 1.45rem;
+    height: 1.45rem;
+    filter: drop-shadow(0 0 4px rgba(120, 230, 170, .35));
+}
+
+.sporeIcon {
+    width: 1.1em;
+    height: 1.1em;
+    vertical-align: -.2em;
+    object-fit: contain;
+}
+
+.sporePop {
+    position: absolute;
+    left: 100%;
+    bottom: .2rem;
+    margin-left: .4rem;
+    color: var(--hud-accent);
+    font: 700 .95rem/1 var(--hud-font);
+    white-space: nowrap;
+    opacity: 0;
+}
+
+.sporePop.go {
+    animation: sporePop 1.2s ease-out forwards;
+}
+
+@keyframes sporePop {
+    0%   { opacity: 0; transform: translateY(.3rem) scale(.9); }
+    12%  { opacity: 1; transform: translateY(0) scale(1.08); }
+    25%  { transform: translateY(-.1rem) scale(1); }
+    75%  { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-1.1rem); }
+}
+
+html.reduce-motion .sporePop.go {
+    animation-duration: .01s;
+}

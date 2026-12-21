@@ -135,6 +135,7 @@ const DevArena = {
             const z = P.z + r(-P.depth / 2 + 2.5, P.depth / 2 - 2.5);
             const e = Enemies.spawnLive(type, x, P.height, z);
             if (e) {
+                e.noLoot = false;
                 Enemies.fx.burst(new THREE.Vector3(x, P.height + 0.6, z), 24, room.flash, 4, 0.8, { up: 1.2, grav: 3 });
             }
         }

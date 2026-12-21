@@ -15,8 +15,9 @@
 // and only for damage, rate and speed (max HP never changes with the held weapon). Set bonuses
 // always count.
 //
-// Run items are lost at the start of every run and when the owner bleeds out (`Life.toSpectator`).
-// They are never saved to Supabase.
+// Run items are lost at the start of every run and when the owner bleeds out (`Life.toSpectator`,
+// which first pays `CONFIG.spores.bleed` of their value into the wallet). They are never saved to
+// Supabase.
 //
 // Co-op: every change calls the `watch`ers (Coop sends the layout: guest -> host `inv`, host -> all
 // `inv` with the player id). Every client keeps each teammate's items (with their places, so set
@@ -37,7 +38,7 @@ const Items = {
     groups: {},         // the local player's set groups by tag (see `sets`)
     party: {},          // teammates' items by player id (not the local player's)
     watchers: [],       // called after every change (`watch`)
-    onConvert: null,    // (spores, item) when an item is turned into Spores (the wallet, from the shop stage)
+    onConvert: null,    // (spores, item, owned) before an item is turned into Spores (`Spores.converted`)
     shapes: {},         // cache: `${id}/${rot}` -> { w, h, cells }
 
     register(id, def) {
@@ -114,21 +115,29 @@ const Items = {
     },
 
     // Turns an owned item (or any item instance, like a turned-down offer) into Spores: removes it
-    // if owned and returns what it is worth.
+    // if owned and returns what it is worth. `onConvert(spores, item, owned)` runs first, so a
+    // guest's `cv` reaches the host before the layout without the item.
     convert(it) {
         const spores = this.worth(it.id);
-        if (this.owned.includes(it)) {
-            this.take(it.uid);
-        }
+        const owned = this.owned.includes(it);
         if (this.onConvert) {
-            this.onConvert(spores, it);
+            this.onConvert(spores, it, owned);
+        }
+        if (owned) {
+            this.take(it.uid);
         }
         return spores;
     },
 
+    // Spores an item is worth when turned down or swapped out (`CONFIG.items.convert` of its value).
     worth(id) {
+        return Math.round(this.value(id) * CONFIG.items.convert);
+    },
+
+    // An item's full value in Spores (its rarity's `value`; the shop price).
+    value(id) {
         const def = this.get(id);
-        return def ? Math.round(CONFIG.items.rarities[def.rarity].value * CONFIG.items.convert) : 0;
+        return def ? CONFIG.items.rarities[def.rarity].value : 0;
     },
 
     clear() {

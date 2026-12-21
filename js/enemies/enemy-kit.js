@@ -1441,6 +1441,8 @@ const Enemies = {
         } finally {
             Rng.w = w;
         }
+        // Mid-fight spawns (thrown Caplings, pods) drop no Spores; the DEV arena clears this.
+        e.noLoot = true;
         const r = v => Math.round(v * 100) / 100;
         this.emit(['n', e.id, e.type, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.yaw), e.packState(), 0, null]);
         return e;
@@ -1762,6 +1764,11 @@ const Enemies = {
     kill(e) {
         e.dead = true;
         this.byId.delete(e.id);
+        // Spores for the kill: host side only (puppet deaths are the host's kills), never for enemies
+        // that joined mid-fight (`noLoot`) or are no kill.
+        if (!this.puppets && !e.noLoot && !e.def.noKill) {
+            Spores.onKill(e);
+        }
         e.dropBatch();
         if (e.mind) {
             e.mind.remove(e);

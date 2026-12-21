@@ -42,9 +42,11 @@ const Inventory = {
             timer: $('invTimer'),
             hint: $('invHint'),
             count: $('invCount'),
+            spores: $('invSpores'),
             hand: $('invHand'),
             row: $('itemRow')
         };
+        Spores.watch(() => this.drawSpores());
         const C = CONFIG.inventory;
         this.el.screen.style.setProperty('--cell', (C.cell / 16) + 'rem');
         this.el.screen.style.setProperty('--gw', C.w);
@@ -415,6 +417,17 @@ const Inventory = {
         }
     },
 
+    // The party's wallet in the header (Spores, js/spores.js).
+    drawSpores() {
+        const el = this.el.spores;
+        if (!el) {
+            return;
+        }
+        el.textContent = '';
+        el.appendChild(Spores.icon());
+        el.appendChild(document.createTextNode(` ${Spores.total} Spores`));
+    },
+
     render() {
         const C = CONFIG.inventory;
         const cell = C.cell / 16;
@@ -455,6 +468,7 @@ const Inventory = {
         for (const it of placed) {
             used += Items.shape(it.id, it.rot).cells.length;
         }
+        this.drawSpores();
         this.el.count.textContent = `${placed.length} item${placed.length === 1 ? '' : 's'}  ·  ${used} / ${CONFIG.inventory.w * CONFIG.inventory.h} cells`;
         this.el.sell.querySelector('span').textContent = h ? `${Items.worth(h.it.id)} Spores` : 'Drop an item here';
         this.drawInfo();

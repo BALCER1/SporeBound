@@ -141,7 +141,9 @@ const Life = {
         this.watchId = '';
         this.stopReviving();
         Arsenal.reset();
-        // Bled out: every run item is lost (stage 4 turns them into Spores first).
+        // Bled out: every run item is lost, and `CONFIG.spores.bleed` of their value goes into the
+        // party's wallet.
+        Spores.bleedOut();
         Items.clear();
     },
 

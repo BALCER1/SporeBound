@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 29,
+    netVersion: 30,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -149,6 +149,17 @@ const CONFIG = {
         cards: 3,
         coopWait: 20,
         clearNote: 2.6      // seconds the ROOM CLEARED note stays up
+    },
+    // Spores (js/spores.js): one wallet for the whole party, owned by the host, lost when the run
+    // ends. Kills pay `drop[type]` (enemies spawned mid-fight pay nothing, except the DEV arena's
+    // summons); items turned into Spores pay `CONFIG.items.convert` of their value; a player who
+    // bleeds out pays `bleed` of their items' value.
+    spores: {
+        drop: { capling: 4, shellcap: 8, thumpcap: 12, hoardmane: 60 },
+        bleed: 0.4,
+        reroll: { base: 15, step: 10 },  // the event board's reroll: base, then +step for each one this run
+        clearHeal: 0.1,     // share of max HP healed when a sealed room is cleared
+        popMerge: 0.4       // seconds: kills this close together show as one "+n"
     },
     // Enemy scaling (js/threat.js). The host works out one threat number per room, when the room's
     // enemies load:

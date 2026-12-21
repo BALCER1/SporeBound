@@ -19,10 +19,17 @@
 // anyone still on the board (or its inventory) gets `CONFIG.board.coopWait` seconds, then the
 // rarest card is taken for them (turned into Spores if it does not fit).
 //
-// Co-op checks: a guest sends `pk` (room key, card index or -1 for turned into Spores) before its
-// new layout. The host works out the same cards and allows that item once more for that guest;
-// `allowed` drops any item in a guest's `inv` that was never allowed (all are allowed while the
-// host has dev mode on, for the dev console and the Item room).
+// Reroll: the board's Reroll button spends Spores (`CONFIG.spores.reroll`: base, then +step for each
+// reroll this player has made this run) on new cards: `offers(key, slot, n)` with the reroll count
+// `n` in the seed. It goes through `Spores.spend('reroll')`, so a guest's reroll is the host's call.
+//
+// Clearing a sealed room heals each player in it `CONFIG.spores.clearHeal` of their max HP.
+//
+// Co-op checks: a guest sends `pk` (room key, card index or -1 for turned into Spores, then `c` the
+// card turned down) before its new layout. The host works out the same cards (with that guest's
+// rerolls for the room, `rolls`) and allows that item once more for that guest, or pays the turned-down
+// card's worth into the wallet; `allowed` drops any item in a guest's `inv` that was never allowed
+// (all are allowed while the host has dev mode on, for the dev console and the Item room).
 const Board = {
     active: false,
     key: '',
@@ -35,6 +42,9 @@ const Board = {
     noteT: 0,
     granted: {},            // host: guest id -> Set of room keys already picked from
     allow: {},              // host: guest id -> { item id: copies allowed }
+    roll: 0,                // rerolls on the open board
+    rolling: false,         // a guest's reroll is waiting for the host
+    rolls: {},              // host: guest id -> { count: rerolls this run, [room key]: rerolls there }
     el: {},
 
     init() {
@@ -45,7 +55,38 @@ const Board = {
             lead: $('boardLead'),
             cards: $('boardCards'),
             timer: $('boardTimer'),
-            note: $('clearNote')
+            note: $('clearNote'),
+            spores: $('boardSpores'),
+            reroll: $('boardReroll')
+        };
+        this.el.reroll.addEventListener('click', () => this.reroll());
+        Spores.watch(() => this.drawFoot());
+        // Rerolling: `by` is a player record (the local one, or a guest on the host).
+        Spores.kinds.reroll = {
+            cost: (by, data) => {
+                if (by === Players.local) {
+                    return this.active ? this.rerollPrice(Spores.rerolls) : -1;
+                }
+                const key = String(data.r);
+                const [l, i] = key.split(':').map(Number);
+                const node = RunMap.layers[l] && RunMap.layers[l][i];
+                const def = node && Rooms.get(node.type);
+                if (!def || !def.sealed || !node.visited) {
+                    return -1;
+                }
+                return this.rerollPrice((this.rolls[by.id] || {}).count || 0);
+            },
+            apply: (by, data) => {
+                if (by === Players.local) {
+                    Spores.rerolls++;
+                    return { n: this.roll + 1 };
+                }
+                const r = this.rolls[by.id] || (this.rolls[by.id] = { count: 0 });
+                const key = String(data.r);
+                r.count++;
+                r[key] = (r[key] || 0) + 1;
+                return { n: r[key] };
+            }
         };
         // 1, 2, 3 take a card (the number shown in its corner).
         addEventListener('keydown', e => {
@@ -68,6 +109,9 @@ const Board = {
         this.claimed.clear();
         this.granted = {};
         this.allow = {};
+        this.rolls = {};
+        this.roll = 0;
+        this.rolling = false;
         this.left = 0;
         this.noteT = 0;
         this.el.note.hidden = true;
@@ -110,6 +154,9 @@ const Board = {
             void this.el.note.offsetWidth;
             this.el.note.classList.add('show');
             Sfx.play('join');
+            if (!Players.local.down) {
+                Vitals.heal(Math.round(Vitals.max * CONFIG.spores.clearHeal));
+            }
         }
         if (room.door) {
             room.door.locked = !this.cleared.has(key);
@@ -136,11 +183,11 @@ const Board = {
     },
 
     // The cards for one room and slot: item ids, rolled on their own seeded stream (never the world
-    // stream), so they are the same on every client and whatever else was rolled.
-    offers(key, slot) {
+    // stream), so they are the same on every client and whatever else was rolled. `n`: rerolls.
+    offers(key, slot, n = 0) {
         const l = Number(String(key).split(':')[0]) || 0;
         const t = Math.max(0, Math.min(1, l / Math.max(1, RunMap.layers.length - 1)));
-        const rnd = Rng.make(Rng.hash(Rng.seed + '/pick/' + key + '/' + slot));
+        const rnd = Rng.make(Rng.hash(Rng.seed + '/pick/' + key + '/' + slot + (n > 0 ? '/r' + n : '')));
         const W = CONFIG.items.roll;
         let pool = Items.order.filter(id => W[Items.defs[id].rarity]);
         const out = [];
@@ -181,6 +228,8 @@ const Board = {
         this.key = Game.roomKey;
         this.claimed.add(this.key);
         this.done = done;
+        this.roll = 0;
+        this.rolling = false;
         this.cards = this.offers(this.key, this.slotOf(Players.local.id));
         this.deadline = 0;
         // A guest whose party has already moved on gets the countdown at once.
@@ -239,10 +288,59 @@ const Board = {
             box.appendChild(card);
         });
         this.el.timer.hidden = true;
+        this.drawFoot();
+    },
+
+    rerollPrice(count) {
+        const R = CONFIG.spores.reroll;
+        return R.base + R.step * count;
+    },
+
+    // The wallet line and the Reroll button under the cards.
+    drawFoot() {
+        if (!this.el.spores) {
+            return;
+        }
+        const price = this.rerollPrice(Spores.rerolls);
+        this.el.spores.textContent = '';
+        this.el.spores.appendChild(Spores.icon());
+        this.el.spores.appendChild(document.createTextNode(` ${Spores.total} Spores`));
+        this.el.reroll.textContent = 'Reroll  ';
+        this.el.reroll.appendChild(Spores.icon());
+        this.el.reroll.appendChild(document.createTextNode(` ${price}`));
+        this.el.reroll.disabled = !this.active || this.rolling || !this.cards.length || Spores.total < price;
+        this.el.reroll.title = Spores.total < price ? 'Not enough Spores' : 'New cards for Spores';
+    },
+
+    reroll() {
+        if (!this.active || this.rolling || !this.cards.length || Spores.total < this.rerollPrice(Spores.rerolls)) {
+            return;
+        }
+        const key = this.key;
+        this.rolling = Coop.running && Net.isGuest;
+        this.drawFoot();
+        Spores.spend('reroll', { r: key }, (ok, reply) => {
+            this.rolling = false;
+            if (!ok || !this.active || this.key !== key) {
+                this.drawFoot();
+                if (!ok) {
+                    Sfx.play('error');
+                }
+                return;
+            }
+            if (!Spores.writer()) {
+                Spores.rerolls++;
+            }
+            this.roll = reply && reply.n > 0 ? reply.n : this.roll + 1;
+            this.cards = this.offers(key, this.slotOf(Players.local.id), this.roll);
+            Sfx.play('open');
+            this.build();
+        });
     },
 
     take(k, auto) {
-        if (!this.active || !this.cards[k]) {
+        // While a guest's reroll waits for the host, the cards on screen are about to change.
+        if (!this.active || !this.cards[k] || this.rolling) {
             return;
         }
         const id = this.cards[k];
@@ -262,20 +360,25 @@ const Board = {
     },
 
     turnDown(k) {
-        if (!this.active || !this.cards[k]) {
+        if (!this.active || !this.cards[k] || this.rolling) {
             return;
         }
-        this.send(-1);
+        this.send(-1, k);
         Sfx.play('click');
         Items.convert({ id: this.cards[k] });
         this.hide();
         this.finish();
     },
 
-    // Guest: tells the host which card was taken, before the new layout goes out.
-    send(k) {
+    // Guest: tells the host which card was taken (or, with k -1, which card `c` was turned into
+    // Spores), before the new layout goes out.
+    send(k, c) {
         if (Coop.running && Net.isGuest) {
-            Net.send({ t: 'pk', r: this.key, k });
+            const msg = { t: 'pk', r: this.key, k };
+            if (k < 0) {
+                msg.c = c;
+            }
+            Net.send(msg);
         }
     },
 
@@ -329,6 +432,10 @@ const Board = {
             this.el.timer.textContent = `The party has moved on - choosing for you in ${Math.ceil(left)}s`;
             return;
         }
+        // A reroll still waiting for the host: pick from its cards once they arrive.
+        if (this.rolling) {
+            return;
+        }
         // The rarest card (the first of them on a tie).
         const order = Object.keys(CONFIG.items.rarities);
         let best = 0;
@@ -356,10 +463,16 @@ const Board = {
         }
         done.add(key);
         const k = msg.k | 0;
-        const id = k >= 0 ? this.offers(key, this.slotOf(from))[k] : null;
-        if (id) {
-            const a = this.allow[from] || (this.allow[from] = {});
-            a[id] = (a[id] || 0) + 1;
+        const cards = this.offers(key, this.slotOf(from), (this.rolls[from] || {})[key] || 0);
+        if (k >= 0) {
+            const id = cards[k];
+            if (id) {
+                const a = this.allow[from] || (this.allow[from] = {});
+                a[id] = (a[id] || 0) + 1;
+            }
+        } else if (cards[msg.c | 0] && msg.c !== undefined) {
+            // Turned down: its worth goes into the wallet (once per room, like a pick).
+            Spores.add(Items.worth(cards[msg.c | 0]), 'convert');
         }
     },
 
