@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 32,
+    netVersion: 33,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -170,6 +170,15 @@ const CONFIG = {
         minSpeed: 0.08,
         maxSpeed: 1.6,
         shakeAt: 0.85
+    },
+    // The Unique room (js/unique.js, js/rooms/unique.js): every room on map layer `layer` (stage
+    // layer + 1) is one, so every path passes one. Three plinths at `plinths` [x, z] (the room is 22 x 24,
+    // the entrance at +z); a player standing within `range` of a plinth's front takes its unique, one
+    // per player per run (the run is one chapter for now).
+    unique: {
+        layer: 4,
+        plinths: [[-5.5, 0.5], [0, -1.5], [5.5, 0.5]],
+        range: 1.8
     },
     // Spores (js/spores.js): one wallet for the whole party, owned by the host, lost when the run
     // ends. Kills pay `drop[type]` (enemies spawned mid-fight pay nothing, except the DEV arena's

@@ -61,6 +61,10 @@ const RunMap = {
             cellar: layer >= 2 ? 7 : 0
         };
         let r = Rng.w() * Object.values(weights).reduce((a, b) => a + b, 0);
+        // The Unique room layer still takes its draw above, so every other room is the same as before.
+        if (layer === CONFIG.unique.layer) {
+            return 'unique';
+        }
         for (const [type, w] of Object.entries(weights)) {
             r -= w;
             if (r < 0) {
@@ -129,7 +133,7 @@ const MapView = {
     // still what its 3D room is built with.
     nodeColors: {
         start: '#e6e9ee', combat: '#e9b1a8', elite: '#ecc9a4', event: '#cbc3e3', shop: '#b0d7c9',
-        treasure: '#ece0b0', rest: '#b6cfe6', boss: '#dc9ba8', cellar: '#cdbba6'
+        treasure: '#ece0b0', rest: '#b6cfe6', boss: '#dc9ba8', cellar: '#cdbba6', unique: '#f1d77a'
     },
     // Room type icons on a 24 x 24 grid centred on 12, 12: [SVG path data, 'f' fill (even-odd) or
     // 's' stroke]. Drawn on the canvas with Path2D and in the legend as inline SVG.
@@ -146,7 +150,8 @@ const MapView = {
         treasure: [['M4 11V9.2A4.2 4.2 0 0 1 8.2 5h7.6A4.2 4.2 0 0 1 20 9.2V11z', 'f'], ['M4 12.8h16v7H4z', 's'], ['M10.8 11.5h2.4v4h-2.4z', 'f']],
         rest: [['M12 2.8c1 3 4.6 4.6 4.6 8.7a4.6 4.6 0 0 1-9.2 0c0-2 1-3.2 2-4.1.3 1.5 1 2.3 2 2.3-.5-2.5 0-4.7.6-6.9z', 'f'], ['M5 20.5l14-3.2M5 17.3l14 3.2', 's']],
         boss: [['M4.2 18L3 7.8l5 4.2 4-7 4 7 5-4.2L19.8 18z', 'f'], ['M4.5 20.6h15', 's']],
-        cellar: [['M3 7h5v4h4v4h4v4h5', 's'], ['M18 3.5v6M15.4 7.2L18 9.8l2.6-2.6', 's']]
+        cellar: [['M3 7h5v4h4v4h4v4h5', 's'], ['M18 3.5v6M15.4 7.2L18 9.8l2.6-2.6', 's']],
+        unique: [['M7.5 4.5h9l3.8 4.6L12 19.8 3.7 9.1z', 's'], ['M3.9 9.1h16.2', 's'], ['M10 4.6L8.4 9.1 12 19.5 15.6 9.1 14 4.6', 's']]
     },
     running: false,
     done: false,

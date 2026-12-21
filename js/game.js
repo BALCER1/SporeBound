@@ -25,6 +25,7 @@ const Game = {
         Spores.init();
         Levels.init();
         Shop.init();
+        UniqueRoom.init();
         Arsenal.init();
         Vitals.init();
         Players.init();
@@ -184,6 +185,7 @@ const Game = {
         Spores.reset();
         Levels.reset();
         Shop.reset();
+        UniqueRoom.reset();
         Items.clear();
         Threat.start(difficulty || Settings.values.difficulty);
         Vitals.reset();
@@ -202,6 +204,8 @@ const Game = {
             RunMap.single('devarena');
         } else if (DevArena.isItems(Rng.seed)) {
             RunMap.single('devitems');
+        } else if (DevArena.isUnique(Rng.seed)) {
+            RunMap.single('unique');
         } else if (Events.fromSeed(Rng.seed)) {
             RunMap.single('event');
         } else {

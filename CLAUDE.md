@@ -83,11 +83,12 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/weapons/arsenal.js` | `Arsenal`: local player's weapons, input, HUD, two-pass render |
 | `js/vitals.js` | `Vitals`: local player HP, damage flash, hit direction marks |
 | `js/players.js` | `Players`: list of player records (local one mirrors `Player`/`Vitals`/`Arsenal`), `Players.hurt` (the one damage function) |
-| `js/items.js` | `Items`: run item registry and defs (16 stat items), the local player's run items (`{ uid, id, owner, x, y, rot }`: grid cell and quarter turns; x -1 = loose, which does not count; lost at run start and on bleed-out), the grid (`shape(id, rot)`, `occupied`, `covers`, `fits`, `findSpot`, `place`, `sanitize` for network layouts), tag sets (`sets`: biggest edge-touching group per tag, `CONFIG.items.sets`), stat roll-up of placed items plus set bonuses `Items.mod(key, weapon)` for `damage` (`Arsenal.shoot`), `rate` (`Weapon.rateScale`), `speed` (`Player.moveScale` in `Arsenal.update`) and max HP (`Vitals.max`), `convert` / `worth` / `value` (Spores; `onConvert` runs before an owned item leaves, see "Spores"), `watch(fn)` for changes. Tunables in `CONFIG.items`, starting grid size in `CONFIG.inventory` (`gridSize()` is `Levels.grid()`). Dev console: `Items.give(id, n)` (first free spot, else loose), `take`, `list`, `stats` |
+| `js/items.js` | `Items`: run item registry and defs (16 stat items and 3 uniques, which only the Unique room gives), the local player's run items (`{ uid, id, owner, x, y, rot }`: grid cell and quarter turns; x -1 = loose, which does not count; lost at run start and on bleed-out), the grid (`shape(id, rot)`, `occupied`, `covers`, `fits`, `findSpot`, `place`, `sanitize` for network layouts), tag sets (`sets`: biggest edge-touching group per tag, `CONFIG.items.sets`), stat roll-up of placed items plus set bonuses `Items.mod(key, weapon)` for `damage` (`Arsenal.shoot`), `rate` (`Weapon.rateScale`), `speed` (`Player.moveScale` in `Arsenal.update`) and max HP (`Vitals.max`), `convert` / `worth` / `value` (Spores; `onConvert` runs before an owned item leaves, see "Spores"), `watch(fn)` for changes. Tunables in `CONFIG.items`, starting grid size in `CONFIG.inventory` (`gridSize()` is `Levels.grid()`). Dev console: `Items.give(id, n)` (first free spot, else loose), `take`, `list`, `stats` |
 | `js/inventory.js` | `Inventory`: inventory screen (state `'inventory'`, key `inventory` = I; drag, R / right click / wheel to turn, drop on one item to swap, drop on "Turn into Spores"; totals; `drawLinks`: one outline round each linked group in the tag colour, solid for the group that gives the bonus, dashed for smaller ones, a knot where two items meet, one lane per tag), `open({ hold, must, deadline, then })` for the event board, the HUD item row `#itemRow`, `picture(id, rot, cellRem)` (`media/items/<id>.png`, 64 px a cell, drawn unturned, over coloured cells so a missing picture still shows the shape), `tiles` (party board) |
 | `js/board.js` | `Board`: sealed rooms (room def `sealed: true`: combat, elite; door locked until every non-`noKill` enemy is dead, `Board.left` for the tip, ROOM CLEARED note `#clearNote`, clears remembered per room key) and the event board (state `'board'`) opened from `Game.leaveRoom` / `Coop.travel`: pick 1 of 3 (keys 1-3 take a card; `offers(key, slot)`: own seeded stream per room and party colour slot, rarity weights `CONFIG.items.roll` slide with depth; `offers(key, slot, n)` after `n` rerolls), the Reroll button (`reroll`, `Spores.kinds.reroll`, `rolls` per guest on the host), the room clear heal (`CONFIG.spores.clearHeal`), co-op countdown (`CONFIG.board.coopWait` after the host picks the next room, then the rarest card), host checks (`pk`, `remotePick`, `allowed`) |
 | `js/spores.js` | `Spores`: the party's wallet for the run (host-owned, mirrored on guests), HUD `#wallet` beside the HP bar with "+n" kill popups, kill drops, conversions, bleed-out payout, `spend(kind, data, done)` with `kinds`. See "Spores". Tunables in `CONFIG.spores`; icon `media/hud/spore.png` |
 | `js/levels.js` | `Levels`: the party's shared EXP bar and level for the run (HUD `#level`, a slim bar centred along the top, `#levelNote`). See "Levels". Tunables in `CONFIG.levels`; pictures in `media/hud/level/` |
+| `js/unique.js`, `js/rooms/unique.js` | `UniqueRoom`: the Unique room's three plinths (offer, picks, the `unique` spend kind, cards, beams) and the hall around them. See "Unique room". Tunables in `CONFIG.unique` |
 | `js/shop.js` | `Shop`: the shop room's market stalls, healing stall and 2D shopkeepers (stock, sold state, buying, the `shop` and `heal` spend kinds). See "Shop". Tunables in `CONFIG.shop`; pictures in `media/shop/` |
 | `js/threat.js` | `Threat`: enemy scaling. Difficulty (Easy/Normal/Hard: main menu picker `#menuDiff`, `Settings.values.difficulty`; co-op lobby vote `#lobbyDiff`), the run clock (`tick`: runs while the local player is in a combat, elite or boss room, `clockNeedsEnemies` limits it to while enemies live; host owns it and sends `clk` every `clockSync` s; HUD `#runClock` top right: stage, difficulty, tier icon, time with hundredths and the tier strip `CONFIG.threat.tiers` (the last, HAHAHAHA, glitches endlessly), drawn from the art in `media/hud/runclock/` (`Threat.ART`; tier names are drawn into `tiers/tier-N.png`, so renaming a tier needs new pictures), font Barlow Condensed; `paintTier(i)` puts the tier colour on the page root as `--tier` / `--tier-ink` for the menus; it pushes the dev panel down through `--clock-h`), `compute(partySize)` (threat and per-stat multipliers, read in `Enemies.load`), `devText` (dev panel line), `picker` (the three-button control). Tunables in `CONFIG.threat` |
 | `js/damage-numbers.js` | `DamageNumbers`: floating damage numbers for the local player's own hits (Settings > Gameplay) |
@@ -121,7 +122,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -435,6 +436,27 @@ unchanged.
   second request while a guest waits for the host.
 - Stock is shared: the first buyer gets a stall's item, for everyone. Healing is per player, any number
   of times.
+
+## Unique room
+
+`js/unique.js` (`UniqueRoom`) and `js/rooms/unique.js` (the hall: 22 x 24, a carpet, wall pillars).
+Tunables in `CONFIG.unique`. Dev: "Unique room" in the dev start list (`DevArena.UNIQUE_SEED`).
+
+- Map: every node on layer `CONFIG.unique.layer` (4, stage 5) is `unique` (`RunMap.pickType`), so
+  every path passes one. That layer still takes its `Rng.w()` draw, so every other room of a seed is
+  the same as before. Map colour and an outlined gem icon in `MapView`.
+- Items: `crownOfRot` (2 x 2), `mycelialHeart` (L), `brassHive` (T), rarity `unique` (value 300, power
+  15), stats only, placeholder pictures in `media/items/`. `Items.roll` has no weight for `unique`, so
+  the event board and the shop never offer them. `UniqueRoom.offer()` is every unique, one per plinth.
+- Plinths (`build`): base, column and gold cap at `CONFIG.unique.plinths`, a floor inlay, a canvas
+  card (`card(def, state)`: open, yours, other), the item picture floating above (turned to the
+  camera and bobbing) and an additive beam. All materials exist at build; a pick swaps a card's map.
+- Taking (`take(slot)`, E through `room.use` within `range` of the plinth's front, `spot(slot)`): one
+  unique per player per run (the run is one chapter), the others stay for teammates. It goes through
+  `Spores.spend('unique', { r, s })` at no cost: the host's `cost` refuses a player who is down, not
+  in that Unique room, too far, at a bad plinth, or already in `taken`; `grant` records it and allows
+  the item for a guest in `Board.allow`. The taker gives itself the item (inventory opens with it in
+  hand when the grid is full) and remembers it in `mineBy`. Reset in `Game.startRun`.
 
 ## Enemies in co-op
 
@@ -957,7 +979,8 @@ proportions, rig points and springs in `TC`.
     threat score (run items `inv`, difficulty `vote` and `start.diff`, the run clock `clk`, guests'
     damage clamp); it was 29 for the inventory grid (`inv` carries layouts `g`, the board's `pk`); it was 30 for Spores
     (`sw`, `cv`, `bo`, `buy`, `pk` carries `c` on a turned-down card); it is 31 since the shop (`shop`, `buy` kinds
-    `shop` and `heal`); it is 32 since levels (`xp`).
+    `shop` and `heal`); it was 32 for levels (`xp`); it is 33 since the Unique room (map layer types,
+    `buy` kind `unique`).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and
@@ -1385,8 +1408,8 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 - Main menu: a red DEV button in the top left (`#devBtn`) turns dev mode on and off (the same
   `Settings.values.devMode` as Settings > Dev, kept in step by `DevArena.syncMenu` from
   `Settings.apply`). While it is on, a list beside it (`#devStart`, built by `DevArena.initMenu`:
-  Normal run, Test arena, then every `Events.order` entry) picks the dev start, saved as
-  `Settings.values.devStart` (`''`, `'arena'` or an event id). There are no typed DEV codes any more.
+  Normal run, Test arena, Item room, Unique room, then every `Events.order` entry) picks the dev start,
+  saved as `Settings.values.devStart` (`''`, `'arena'`, `'items'`, `'unique'` or an event id). There are no typed DEV codes any more.
 - `js/rooms/devarena.js`. With dev mode on and Test arena picked, `Game.startRun` uses
   `DevArena.SEED` (`DevArena.startSeed()`) and `RunMap.single('devarena')`: a one-room map. With
   Normal run picked it uses the typed Run seed as before. In co-op the host's `Net.start` sends the

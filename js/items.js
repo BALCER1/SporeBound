@@ -674,3 +674,33 @@ Items.register('kingsSporecap', {
     stats: { damage: 0.2, rate: 0.12, speed: 0.08 },
     desc: '+20% damage, +12% fire rate, +8% move speed.'
 });
+
+// Unique items (stage 4d): only found in the Unique room (js/unique.js), one per player per chapter.
+// Never rolled by the event board or the shop (`roll` has no weight for them). Stats only for now;
+// placeholder pictures.
+Items.register('crownOfRot', {
+    name: 'Crown of Rot',
+    rarity: 'unique',
+    shape: [[1, 1], [1, 1]],
+    tags: ['rot', 'shell'],
+    stats: { damage: 0.25, maxHp: 25 },
+    desc: '+25% damage, +25 max HP.'
+});
+
+Items.register('mycelialHeart', {
+    name: 'Mycelial Heart',
+    rarity: 'unique',
+    shape: [[1, 0], [1, 0], [1, 1]],
+    tags: ['spore', 'rot'],
+    stats: { maxHp: 40, speed: 0.1 },
+    desc: '+40 max HP, +10% move speed.'
+});
+
+Items.register('brassHive', {
+    name: 'Brass Hive',
+    rarity: 'unique',
+    shape: [[1, 1, 1], [0, 1, 0]],
+    tags: ['brass'],
+    stats: { rate: 0.3 },
+    desc: '+30% fire rate.'
+});
