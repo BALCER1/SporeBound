@@ -134,7 +134,8 @@ You play as a guest by default. Making an account just keeps your name if you sw
 | M | Map |
 | Tab (hold) | Party and ping |
 | T | Travel now (co-op) |
-| Esc | Pause |
+| Esc | Pause (hold it to leave fullscreen) |
+| P | Pause and resume |
 
 Everything except Esc can be rebound in Settings. Phones and tablets get basic touch controls.
 

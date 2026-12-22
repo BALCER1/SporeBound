@@ -60,7 +60,7 @@
   <div class="introCard">
     <div class="introLogo">Spore<span>Bound</span></div>
   </div>
-  <div id="introHint">Click or press any key</div>
+  <div id="introHint">Click to start</div>
 </div>
 <script>
   (function () {
@@ -68,9 +68,7 @@
     var q = new URLSearchParams(location.search);
     if (q.get('intro') === '0' || q.get('lobby') || navigator.webdriver) {
       el.remove();
-      return;
     }
-    window.introShownAt = performance.now();
   })();
 </script>
 
@@ -298,7 +296,7 @@
               <option value="fullscreen">Fullscreen</option>
             </select>
           </div>
-          <p>Fullscreen is remembered between sessions. Tapping Esc only pauses; hold Esc to leave fullscreen.</p>
+          <p>Fullscreen comes back whenever you start or resume. Esc only pauses; hold it to leave fullscreen.</p>
         </div>
 
         <div class="tab" data-tab="gameplay" hidden>
@@ -438,10 +436,10 @@
   <div class="panel pausePanel">
     <h1 id="pauseTitle">Paused</h1>
     <p id="pauseNote" hidden>The game keeps running while this menu is open.</p>
-    <button id="resumeBtn" class="primary" data-sfx="close">Resume</button>
+    <button id="resumeBtn" class="primary" data-sfx="close">Resume <kbd data-key="pause">P</kbd></button>
     <button id="pauseOptionsBtn" data-sfx="open">Settings</button>
     <button id="abandonBtn" class="danger" data-sfx="back">Quit to Main Menu</button>
-    <p id="warn" hidden>Pointer lock was blocked. Click Resume again, or open the page in its own tab.</p>
+    <p id="warn" hidden>The browser has not given the mouse back yet. Wait a second and click Resume again, or open the page in its own tab.</p>
   </div>
 </div>
 

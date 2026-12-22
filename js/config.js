@@ -19,8 +19,8 @@ const CONFIG = {
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
-    // Title card (js/intro.js): seconds shown, fade-out seconds, and the minimum time after Game.init.
-    intro: { time: 2.6, fade: 0.6, settle: 0.6 },
+    // Title card (js/intro.js): fade-out seconds, and the minimum time shown after Game.init.
+    intro: { fade: 0.6, settle: 0.6 },
     // Interface sounds (js/sfx.js): overall level, shortest gap between repeats of a sound, the
     // low-pass that keeps them warm (Hz), and the room reverb (wet level, length in seconds).
     // `world`: gameplay sounds placed in the room (`Sfx.at`): full volume within `near` m of the

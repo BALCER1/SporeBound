@@ -59,8 +59,18 @@ const Game = {
         on('mapBackBtn', () => this.closeBrowse());
 
         addEventListener('keydown', e => {
-            if (e.code === 'Escape' && this.state === 'playing') {
-                document.exitPointerLock();
+            if (e.code === 'Escape') {
+                this.pause();
+            }
+        });
+        Keys.onPress('pause', e => {
+            if (e.repeat) {
+                return;
+            }
+            if (this.state === 'paused') {
+                this.lock();
+            } else {
+                this.pause();
             }
         });
         Keys.onPress('map', e => {
@@ -148,6 +158,18 @@ const Game = {
         this.setState('options');
     },
 
+    // Esc and the `pause` key. Letting the mouse go is what pauses (`pointerlockchange`); fullscreen stays.
+    pause() {
+        if (this.state !== 'playing') {
+            return;
+        }
+        if (document.pointerLockElement) {
+            document.exitPointerLock();
+        } else {
+            this.setState('paused');
+        }
+    },
+
     lock() {
         // Touch has no pointer lock: start playing straight away.
         if (Mobile.on) {
@@ -161,19 +183,25 @@ const Game = {
 
     requestLock() {
         const el = renderer.domElement;
+        // Fullscreen goes after the lock: it uses up the click that both of them need.
+        const full = () => Settings.restoreFullscreen();
         let req;
         try {
             req = el.requestPointerLock({ unadjustedMovement: true });
         } catch (err) {
             el.requestPointerLock();
+            full();
             return;
         }
-        if (req && req.catch) {
-            req.catch(err => {
+        if (req && req.then) {
+            req.then(full, err => {
                 if (err && err.name === 'NotSupportedError') {
                     el.requestPointerLock();
                 }
+                full();
             });
+        } else {
+            full();
         }
     },
 

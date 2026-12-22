@@ -35,6 +35,7 @@ const Keys = {
             ['interact', 'Interact / revive', 'KeyE'],
             ['map', 'Map', 'KeyM'],
             ['inventory', 'Inventory', 'KeyI'],
+            ['pause', 'Pause / resume', 'KeyP'],
             ['travel', 'Travel now (co-op)', 'KeyT'],
             ['party', 'Party and ping (hold)', 'Tab'],
             ['devOverlay', 'Dev overlay (dev mode)', 'Backquote']
@@ -90,6 +91,13 @@ const Keys = {
             const s = saved[id];
             const ok = Array.isArray(s) && s.length === 2 && s.every(c => c === null || typeof c === 'string');
             this.binds[id] = ok ? s.slice() : this.defaults[id].slice();
+        }
+        // An action added since the binds were saved never takes a key the player already uses.
+        const used = new Set(Object.keys(this.binds).filter(id => saved[id]).flatMap(id => this.binds[id]));
+        for (const id in this.binds) {
+            if (!saved[id]) {
+                this.binds[id] = this.binds[id].map(c => used.has(c) ? null : c);
+            }
         }
         this.index();
     },

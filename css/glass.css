@@ -144,6 +144,12 @@ html.q-low .glass .gPanel {
     border-radius: .3rem;
 }
 
+/* On a filled button the hint takes the button's own text colour. */
+.glass button.primary kbd {
+    color: inherit;
+    border-color: currentColor;
+}
+
 /* ---------------------------------------------------------------- buttons
    Rounded, sentence case, centred; no sweep, no slab edge. Primary is the tier fill. */
 

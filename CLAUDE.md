@@ -1141,10 +1141,19 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 - Pictures are a shuffled deck (`Math.random`, cosmetic); the next one is preloaded. Titles come
   from the file names (to add one, put it in `media/loading/` and its name in `Loading.STORY`).
 - Intro: `#intro` is a title card in the page (the name, animated in by CSS in `css/menu.css`; `media/intro.gif` is no longer used), so it shows while the scripts download; an inline
-  script after it leaves it out with `?intro=0`, invite links (`?lobby=`) and `navigator.webdriver`,
-  and sets `window.introShownAt`. `Intro` keeps it `CONFIG.intro.time` s from then, but at least
-  `settle` s after `Game.init` (so the main menu's own fade-in is over), then fades it straight into
-  the menu. Any key, click or touch skips it once the game has loaded.
+  script after it leaves it out with `?intro=0`, invite links (`?lobby=`) and `navigator.webdriver`.
+  It stays until a click, touch or key (not Esc or browser shortcuts), at least `settle` s after
+  `Game.init` (so the main menu's own fade-in is over), then fades straight into the menu.
+- Fullscreen: on unless the player picks Windowed (`Settings.values.windowed`, changed only by that
+  select). Browsers allow fullscreen, pointer lock and sound only from a click or key press on the
+  page itself, so the first one (normally on the title card) goes fullscreen and unlocks `Sfx`.
+  `Game.requestLock` (entering a room, Resume) restores it with `Settings.restoreFullscreen`, always
+  after the lock request, because fullscreen uses up the click. Touch uses `Mobile.fullscreen`.
+  Esc pauses and stays in fullscreen; holding it leaves (a browser rule). That needs the Esc key
+  locked: `navigator.keyboard.lock` on `fullscreenchange` (Chrome, Edge) and the `keyboardLock` option
+  of `requestFullscreen` (Firefox, Safari). Known cost, chosen on purpose: while Esc is locked Chrome
+  repeats its exit message whenever the mouse is captured or released. Esc and the `pause` key (P)
+  both go through `Game.pause`; P also resumes.
 
 ## Menus, settings and audio
 

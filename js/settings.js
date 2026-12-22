@@ -7,7 +7,7 @@ const Settings = {
         renderScale: 1,
         fov: CONFIG.fov,
         sensitivity: 4,
-        fullscreen: false,
+        windowed: false,
         devMode: false,
         godMode: false,
         // Dev start picked beside the main menu's DEV button: '' normal, 'arena' or an event id
@@ -165,28 +165,37 @@ const Settings = {
         };
         $('optionsBackBtn').addEventListener('click', () => ask(false));
 
-        this.el.fullscreen.onchange = () => this.setFullscreen(this.el.fullscreen.value === 'fullscreen');
+        // The choice is saved; leaving fullscreen with Esc or F11 does not change it.
+        this.el.fullscreen.onchange = () => {
+            this.set('windowed', this.el.fullscreen.value === 'windowed');
+            this.setFullscreen(!this.values.windowed);
+        };
+        // Esc belongs to the game while fullscreen, so it pauses instead of leaving fullscreen (holding
+        // it still leaves). Chrome and Edge need this call, Firefox and Safari the option in
+        // `setFullscreen`. The price: Chrome shows its "how to exit" message again whenever the mouse
+        // is captured or let go.
         document.addEventListener('fullscreenchange', () => {
-            const on = !!document.fullscreenElement;
-            if (navigator.keyboard) {
-                if (on) {
-                    navigator.keyboard.lock(['Escape']).catch(() => {});
+            const kb = navigator.keyboard;
+            if (kb && kb.lock) {
+                if (document.fullscreenElement) {
+                    kb.lock(['Escape']).catch(() => {});
                 } else {
-                    navigator.keyboard.unlock();
+                    kb.unlock();
                 }
             }
-            this.el.fullscreen.value = on ? 'fullscreen' : 'windowed';
-            this.set('fullscreen', on);
         });
         addEventListener('resize', () => this.applyResolution());
 
+        // Browsers only allow fullscreen from a click or key press on this page, so the first one
+        // (normally on the title card) does it. After that `Game.requestLock` brings it back.
+        // Only once: a request uses up the click, and later clicks are needed for the mouse lock.
         const restore = () => {
-            if (!this.values.fullscreen || document.fullscreenElement) {
-                removeEventListener('pointerdown', restore, true);
-                removeEventListener('keydown', restore, true);
-                return;
+            if (navigator.userActivation && !navigator.userActivation.isActive) {
+                return;     // Esc and the like
             }
-            this.setFullscreen(true);
+            removeEventListener('pointerdown', restore, true);
+            removeEventListener('keydown', restore, true);
+            this.restoreFullscreen();
         };
         addEventListener('pointerdown', restore, true);
         addEventListener('keydown', restore, true);
@@ -232,7 +241,7 @@ const Settings = {
         this.el.crossColor.value = v.crossColor;
         this.el.expColor.value = v.expColor;
         this.el.reduce.checked = this.reducedMotion();
-        this.el.fullscreen.value = document.fullscreenElement || v.fullscreen ? 'fullscreen' : 'windowed';
+        this.el.fullscreen.value = v.windowed ? 'windowed' : 'fullscreen';
     },
 
     set(name, value) {
@@ -250,9 +259,7 @@ const Settings = {
 
     resetAll() {
         Object.assign(this.values, this.defaults);
-        if (document.fullscreenElement) {
-            this.setFullscreen(false);
-        }
+        this.setFullscreen(!this.values.windowed);
         Keys.resetDefaults('Settings and controls reset to defaults.');
         this.sync();
         this.apply();
@@ -349,12 +356,24 @@ const Settings = {
         this.el.res.textContent = `Rendering at ${size.x} × ${size.y}`;
     },
 
+    // Does nothing where the browser has no fullscreen (iPhones) or refuses it.
     setFullscreen(on) {
-        const req = on
-            ? document.documentElement.requestFullscreen()
-            : document.fullscreenElement && document.exitFullscreen();
-        Promise.resolve(req).catch(() => {
-            this.el.fullscreen.value = document.fullscreenElement ? 'fullscreen' : 'windowed';
-        });
+        const d = document.documentElement;
+        if (on === !!document.fullscreenElement || !d.requestFullscreen) {
+            return;
+        }
+        // `keyboardLock`: Esc goes to the game (see the `fullscreenchange` listener in `init`).
+        // Browsers that do not know the option ignore it; one that rejects its value gets a plain request.
+        const req = on ? d.requestFullscreen({ keyboardLock: 'browser' }) : document.exitFullscreen();
+        Promise.resolve(req).catch(err => on && err && err.name === 'TypeError' && !document.fullscreenElement
+            ? d.requestFullscreen() : null).catch(() => {});
+    },
+
+    // Back to fullscreen unless the player chose Windowed. Only works inside a click or key press.
+    // Touch has its own (`Mobile.fullscreen`, which also turns the screen to landscape).
+    restoreFullscreen() {
+        if (!this.values.windowed && !Mobile.on) {
+            this.setFullscreen(true);
+        }
     }
 };

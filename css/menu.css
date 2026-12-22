@@ -342,16 +342,16 @@
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 5vh;
+    bottom: 22vh;
     text-align: center;
-    font-size: .85rem;
+    font-size: 1.25rem;
     letter-spacing: .08em;
-    color: var(--faint);
+    color: var(--text);
     opacity: 0;
 }
 
 #intro.ready #introHint {
-    animation: hintIn .6s ease 1.2s forwards;
+    animation: hintIn .6s ease .6s forwards;
 }
 
 @keyframes hintIn {

@@ -1,9 +1,10 @@
 // SporeBound title card (#intro in Proj.html, styled in css/menu.css) over the main menu when the
-// page opens. Any key, click or touch skips it. Tunables in CONFIG.intro.
+// page opens. It waits for a click, touch or key: browsers allow no fullscreen and no sound before
+// the first one, so that one starts both (see `Settings.init` and `Sfx.unlock`). Tunables in
+// CONFIG.intro.
 const Intro = {
     el: null,
     done: false,
-    timers: [],
 
     init() {
         const el = document.getElementById('intro');
@@ -17,7 +18,8 @@ const Intro = {
         el.style.transitionDuration = C.fade + 's';
         el.classList.add('ready');
         this.onKey = e => {
-            if (/^F\d+$/.test(e.key)) {
+            // Browser shortcuts still work, and Esc does not count as a key press for fullscreen.
+            if (/^(F\d+|Escape|Control|Alt|Shift|Meta)$/.test(e.key) || e.ctrlKey || e.altKey || e.metaKey) {
                 return;
             }
             e.preventDefault();
@@ -29,18 +31,6 @@ const Intro = {
             e.preventDefault();
             this.end();
         });
-        this.schedule();
-    },
-
-    schedule() {
-        if (this.done) {
-            return;
-        }
-        const C = CONFIG.intro;
-        const now = performance.now();
-        const shown = window.introShownAt || now;
-        const at = Math.max(shown + C.time * 1000, this.t0 + C.settle * 1000);
-        this.timers.push(setTimeout(() => this.end(), Math.max(0, at - now)));
     },
 
     end() {
@@ -48,9 +38,6 @@ const Intro = {
             return;
         }
         this.done = true;
-        for (const t of this.timers) {
-            clearTimeout(t);
-        }
         removeEventListener('keydown', this.onKey, true);
         const el = this.el;
         const wait = Math.max(0, this.t0 + CONFIG.intro.settle * 1000 - performance.now());
