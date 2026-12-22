@@ -1,73 +1,216 @@
-# SporeBound
+<div align="center">
 
-**a fungi dungeon roguelite** — first person shooter where you fight through a branching dungeon with guns grown out of mushrooms
+<a href="https://balcer1.github.io/SporeBound/media/readme/sporebound-intro.mp4">
+  <img src="media/readme/trailer.jpg" alt="SporeBound intro video, click to play" width="100%">
+</a>
+
+<sub>Click the picture to watch the intro (11 seconds, with sound)</sub>
+
+### A first person fungi dungeon roguelite that runs in your browser
+
+Pick a route through a random dungeon, shoot things with guns grown out of mushrooms, and take the crown off the Hoard King.
+
+[![Play now](https://img.shields.io/badge/PLAY_NOW-in_your_browser-8fc6b4?style=for-the-badge)](https://balcer1.github.io/SporeBound/)
+[![Tests](https://github.com/BALCER1/SporeBound/actions/workflows/tests.yml/badge.svg)](https://github.com/BALCER1/SporeBound/actions/workflows/tests.yml)
+![three.js r128](https://img.shields.io/badge/three.js-r128-1d3a40)
+![Plain JavaScript](https://img.shields.io/badge/plain_JavaScript-no_build_step-e6d277)
+
+[About](#about) · [Screenshots](#screenshots) · [How a run works](#how-a-run-works) · [Weapons](#weapons) · [Enemies](#enemies) · [Co-op](#co-op) · [Controls](#controls) · [Roadmap](#roadmap) · [Run it yourself](#run-it-yourself)
+
+</div>
 
 ## About
 
-SporeBound runs straight in the browser. You start a run, pick your path through a randomly generated map of rooms and then walk into each one in first person. Get through 12 stages and beat the boss and thats a run.
+SporeBound is a roguelite shooter I'm making in plain JavaScript and three.js, with no engine, framework or build step. Open the link and you're in, there's nothing to install.
 
-Built with plain JavaScript and three.js, no frameworks or build step.
+A run is 12 stages on a branching map. You fight, pick items, pack them into a grid, spend Spores in the shop and get to the boss. Die and you start again on a new map. You can play it alone or with up to 4 people.
 
-## Inspiration
+It's still in development. The enemies, weapons, items and boss are in. Most of the rooms are still simple coloured blockouts, and a lot of the item art is placeholder.
 
-- **[Castanzakannon](https://github.com/BALCER1/Castanzakannon)** — a top down roguelike I made last year with Niall Concannon and Giuseppe Castagna. SporeBound is me taking that kind of game into 3D
-- **Slay the Spire** — the branching run map where you choose your route through combat, elite, shop and rest rooms
-- **Risk of Rain 2** — fast movement and weapons with a primary and alt fire that play completely differently
-- **mushroom themed games** — the glowy bioluminescent spore look that the whole game is based around
+## Screenshots
+
+<table>
+  <tr>
+    <td colspan="2"><img src="media/readme/boss.jpg" alt="Fighting the Hoard King in the Midden"><br><sub>The Hoard King on his trash heap, about to throw a boulder</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="media/readme/elite-fight.jpg" alt="Caplings and Shellcaps rushing the player in an elite room"><br><sub>Caplings and Shellcaps in an elite room</sub></td>
+    <td width="50%"><img src="media/readme/hoardmane-fight.jpg" alt="A Hoardmane in a combat room"><br><sub>A Hoardmane keeping its distance</sub></td>
+  </tr>
+  <tr>
+    <td><img src="media/readme/map.jpg" alt="The branching run map"><br><sub>The run map, new every time</sub></td>
+    <td><img src="media/readme/spoils.jpg" alt="Choosing one of three items"><br><sub>Pick 1 of 3 after a fight</sub></td>
+  </tr>
+  <tr>
+    <td><img src="media/readme/inventory.jpg" alt="The grid inventory with linked items"><br><sub>Items take up space and link up with their neighbours</sub></td>
+    <td><img src="media/readme/shop.jpg" alt="Market stalls in the shop"><br><sub>The shop and its mushroom shopkeepers</sub></td>
+  </tr>
+  <tr>
+    <td><img src="media/readme/unique-room.jpg" alt="Three unique items on plinths"><br><sub>The Unique room, you only get to take one</sub></td>
+    <td><img src="media/readme/lobby.jpg" alt="Four players in the co-op lobby"><br><sub>The co-op lobby</sub></td>
+  </tr>
+</table>
+
+## How a run works
+
+1. **Pick a route.** The map branches through combat, elite, shop, treasure, event, cellar and rest rooms. Stage 5 is always a Unique room and stage 12 is always the boss.
+2. **Clear the room.** Combat and elite rooms lock behind you until everything is dead. Clearing one heals you a bit.
+3. **Take an item.** You get a choice of 3. Keep one, turn it into Spores, or pay to reroll.
+4. **Pack it in.** Items have shapes and go in a grid. Touching items that share a tag (Spore, Rot, Shell or Brass) give a set bonus, so where you put them matters.
+5. **Spend your Spores.** Kills pay Spores into one wallet for the whole party. The shop sells items and healing.
+6. **Level up.** Kills give EXP too. Every level is +1% damage and max HP, and every second level makes the grid bigger, from 6x5 up to 8x6.
+7. **Don't hang around.** Enemies get tougher the deeper you go, the longer you've been fighting and the better your items are. The clock in the top right shows how bad it has got, from *Dormant* all the way to *HAHAHAHA*.
+
+There are 19 items so far, from common to legendary, and 3 of them are uniques you can only get in the Unique room. You can play on Easy, Normal or Hard.
 
 ## Weapons
 
-| Weapon | Type | Alt fire |
-|---|---|---|
-| Puffcap Blunderbuss | shotgun | hold to charge a bigger blast |
-| Morel Carbine | auto rifle | 3 round burst |
-| Amanita Longshot | sniper | scope in |
-| Chanterelle Eagles | dual bladed revolvers | throw them, roots burst out of you to catch them and haul them back |
+You carry all of them from the start. Every gun is modelled and animated in code, and shows its ammo on the gun itself, like the spore vial on the carbine draining as you shoot.
 
-Each gun is modelled and animated fully in code and shows its ammo on the gun itself, like the spore vial on the carbine draining as you shoot.
+<table>
+  <tr>
+    <td width="25%" valign="top"><img src="media/readme/weapon-shotgun.jpg" alt="Puffcap Blunderbuss"><br><b>Puffcap Blunderbuss</b><br>Shotgun.<br><i>Alt:</i> hold to charge a bigger blast</td>
+    <td width="25%" valign="top"><img src="media/readme/weapon-rifle.jpg" alt="Morel Carbine"><br><b>Morel Carbine</b><br>Automatic rifle.<br><i>Alt:</i> burst fire</td>
+    <td width="25%" valign="top"><img src="media/readme/weapon-sniper.jpg" alt="Amanita Longshot"><br><b>Amanita Longshot</b><br>Sniper rifle.<br><i>Alt:</i> scope in</td>
+    <td width="25%" valign="top"><img src="media/readme/weapon-pistols.jpg" alt="Chanterelle Eagles"><br><b>Chanterelle Eagles</b><br>Two bladed revolvers.<br><i>Alt:</i> throw them, then roots burst out of you and haul them back</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="media/readme/weapon-spear.jpg" alt="Rootbound Spear"><br><b>Rootbound Spear</b><br>Melee poke.<br><i>Alt:</i> charge and throw it. A new one grows back, and its first hits heal you</td>
+    <td valign="top"><img src="media/readme/weapon-hammer.jpg" alt="Carapace Maul"><br><b>Carapace Maul</b><br>Living beetle hammer. You take 30% less damage while holding it.<br><i>Alt:</i> ground slam, stronger from the air</td>
+    <td valign="top"><img src="media/readme/weapon-wrench.jpg" alt="Wrench"><br><b>Wrench</b> (early version)<br>Melee.<br><i>Alt:</i> build a turret, up to 2 at once</td>
+    <td valign="top"><img src="media/readme/weapon-sword.jpg" alt="Sword"><br><b>Sword</b> (early version)<br>Fast slashes. No alt yet</td>
+  </tr>
+</table>
 
 ## Enemies
 
-| Enemy | What it does |
-|---|---|
-| Shellcap | armoured hunter that calls its pack, shield bashes and regrows its shell |
-| Capling | small armoured colony worker, swarms you with its colony and gets bloodthirsty |
-| Hoardmane | rare hulking mini-boss with a towering pile of scavenged trash on its back. Hangs back, rummages through the pile and throws spore bombs, slime that slows you, poison gas, rocks and logs, bear traps across your path, or a handful of live Caplings, and eats mushrooms to heal. It predicts where you're going, keeps its back to walls and runs away fast if you rush it. Its front is armoured, so get round and shoot the pile. Rip the pile open and it goes berserk |
-| Thumpcap | uncommon wiry little violet fungal sharpshooter (broad plum mushroom cap, a watch tinkerer's big brass goggles stacked with extra lenses, a bit of hoof-fungus armour, a backpack full of spare pods) that scuttles around on six stubby tentacles with a clockwork mushroom mortar bigger than itself on its shoulder (brass gears, a long scope, a chanterelle muzzle): three stalk barrels bundled like a gatling, a bolete cap for a breech. Up to three in a room, each one in place of two Shellcaps. Hangs back, prefers ledges and the back of the room and spreads out from the others, leans way back to lob fat red-nosed spore bombs that burst into spore clouds and knock you around: a predictive volley, a bracket that cuts off where you're running, one heavy triple shot, or a barrage that walks in toward you. No landing markers: watch for the lean and listen for the thump. It shares sightings with every other enemy, so it can shell you when it can't see you. Punish it while it stands the mortar up, climbs it and stuffs a pod down each barrel. Get within 6 m and it levels the barrels and fires point blank, even with empty barrels: then it first shoves a pod in at the breech |
+<table>
+  <tr>
+    <td width="40%"><img src="media/readme/enemy-shellcap.jpg" alt="Shellcap"></td>
+    <td valign="top"><h3>Shellcap</h3>An armoured hunter that works in a pack. It calls the others when it spots you, climbs, lunges, bashes you with its shell and grows broken plates back. Its glow changes with its mood.<br><br><b>Tip:</b> break the plates, then aim for the head.</td>
+  </tr>
+  <tr>
+    <td><img src="media/readme/enemy-capling.jpg" alt="Capling"></td>
+    <td valign="top"><h3>Capling</h3>A small colony worker that is very proud of its armour. One is easy, but they come in groups, surround you and take turns attacking. The more they hurt you, the more bloodthirsty they get.<br><br><b>Tip:</b> the glowing mushrooms on its back take extra damage.</td>
+  </tr>
+  <tr>
+    <td><img src="media/readme/enemy-spitecap.jpg" alt="Spitecap"></td>
+    <td valign="top"><h3>Spitecap</h3>A skinny little gunner with a living cannon bigger than itself. It hangs back and lobs exploding seed shells at where you're about to be. Its friends spot for it, so it can hit you without seeing you.<br><br><b>Tip:</b> rush it while it reloads, but inside 6 m it fires point blank.</td>
+  </tr>
+  <tr>
+    <td><img src="media/readme/enemy-hoardmane.jpg" alt="Hoardmane"></td>
+    <td valign="top"><h3>Hoardmane <sub>(rare mini-boss)</sub></h3>A huge brute that carries a tower of trash and throws whatever it digs out: spore bombs, slime, poison gas, rocks, logs, bear traps, even live Caplings. It eats mushrooms to heal and runs if you get close.<br><br><b>Tip:</b> its front is armoured, so shoot the pile. Rip the pile open and it goes berserk.</td>
+  </tr>
+  <tr>
+    <td><img src="media/readme/enemy-hoard-king.jpg" alt="The Hoard King"></td>
+    <td valign="top"><h3>The Hoard King <sub>(boss)</sub></h3>Lord of the Midden, sitting on a mountain of junk. The fight has four phases:<br><br><b>The Throne:</b> he throws trash, cars and shockwaves from the top of the heap.<br><b>The Rot Bloom:</b> healing pods open around the hall. Break them.<br><b>The Falling:</b> junk rains from the ceiling. Get off the red X.<br><b>The Ruin:</b> he rips out a pillar and swings it at you.</td>
+  </tr>
+</table>
+
+## Co-op
+
+- Up to 4 players. Host a lobby (with a password if you want), or send someone the invite link.
+- Everyone picks their own items. Spores, EXP and levels are shared.
+- If you go down, a teammate has 30 seconds to reach you and hold E. If you bleed out you lose your items and spectate until someone brings you back at the vending machine in a shop.
+- Hold Tab to see everyone's health, weapon, items and ping.
+- The host's browser runs the enemies and the others connect to it directly over WebRTC, with a relay as backup for awkward networks.
+
+You play as a guest by default. Making an account just keeps your name if you switch browser. If the account server is down you can still play singleplayer.
 
 ## Controls
 
 | Key | Action |
 |---|---|
-| WASD | move |
-| Shift | sprint |
-| Space | jump |
-| Left / Right click | fire / alt fire |
-| R | reload |
-| F | inspect |
-| 1-4 / scroll | switch weapon |
-| E | open door |
-| M | map |
-| Esc | pause |
+| WASD or arrow keys | Move |
+| Shift | Sprint |
+| Space | Jump |
+| C (hold) | Crouch, which makes you harder to notice |
+| Left click / right click | Fire / alt fire |
+| R | Reload |
+| F | Inspect weapon |
+| 1 to 8, or scroll | Switch weapon |
+| E | Open door, buy, take, revive |
+| I | Inventory (R turns the item you're dragging) |
+| M | Map |
+| Tab (hold) | Party and ping |
+| T | Travel now (co-op) |
+| Esc | Pause |
 
-## Running it
+Everything except Esc can be rebound in Settings. Phones and tablets get basic touch controls.
 
-Play it at **https://balcer1.github.io/SporeBound/**, or run it locally:
+## Roadmap
+
+### Done
+
+- [x] Full run from the menu to the boss, on a random seeded map
+- [x] 6 finished weapons and 2 early ones
+- [x] Shellcap, Capling, Spitecap and Hoardmane
+- [x] The Hoard King, a four phase final boss
+- [x] Online co-op for up to 4, with reviving, spectating and respawns
+- [x] Items, the grid inventory and set bonuses
+- [x] Difficulty that scales with your run
+- [x] Spores, the shop, rerolls, levels and the Unique room
+- [x] Automated tests on every push
+
+### Next
+
+- [ ] **Room twists:** every fight gets a random rule, good or bad, like faster enemies or double Spores
+- [ ] **Elite modifiers:** single enemies that glow and explode, regenerate or shield their friends
+- [ ] **More items:** effects, active items on a hotbar, weapon upgrades and cursed items, heading for 50+
+
+### Later
+
+- [ ] New enemy variants, and new moves deeper in the run
+- [ ] Something worth finding in the treasure, rest, event and cellar rooms, which are mostly empty for now
+- [ ] Proper versions of the wrench and sword
+- [ ] Real room art, item art and sound effects
+- [ ] Two more chapters, each with its own boss
+
+Plans can change as I go.
+
+## Run it yourself
 
 ```
 git clone https://github.com/BALCER1/SporeBound.git
+cd SporeBound
+python -m http.server 8000
 ```
 
-Open `index.html` in a browser and hit Singleplayer. You need internet the first time since three.js loads from a CDN. If the mouse wont lock open it in its own tab.
+Then open http://localhost:8000. Any static server works, including Live Server in VS Code. You need internet because three.js and the other libraries load from a CDN.
 
-To test enemies, turn on dev mode (Settings > Dev), type `DEV` as the run seed and start a run: you get one big arena where stepping on a pressure plate summons that enemy onto the platform at the far end (the last plate clears them all). Works in co-op too if the host types it.
+### Tests
 
-## Current state
+```
+node tests/run.mjs
+```
 
-**Working:** movement, full run loop from menu to boss, random map, all 4 weapons, settings (video, gameplay, key binds, interface with UI scale, reduced motion and crosshair, audio), light and dark menus, menu sounds, co-op lobbies, player health and death, Shellcap and Capling enemies in combat and elite rooms, the rare Hoardmane (more common deeper in the run), the rare Thumpcap mortar gunner
+This plays the real game in headless Chrome and checks what happens. You need Node 22 or newer and Chrome, and there's nothing to install.
 
-**Still to do:** more enemy types (swarmers, bloaters), real rooms, items, healing, shop/events, gameplay sound and music, the boss
+### Trying things out
+
+Press the red DEV button in the top left of the main menu. A list appears next to it that takes you straight to a test arena where you summon enemies, a room with every item, the Unique room or the boss.
+
+### Where things are
+
+| Folder | What's in it |
+|---|---|
+| `Proj.html` | The game page |
+| `js/` | The game: engine, map, items, shop, menus and co-op |
+| `js/weapons/` | One file per weapon, plus the shared weapon code |
+| `js/enemies/` | Enemy models, animation and behaviour |
+| `js/rooms/` | One file per room type |
+| `css/` | Menus and HUD |
+| `media/` | Pictures and sound |
+| `supabase/` | Database setup for accounts and the lobby list |
+| `tests/` | The automated tests |
+
+## Inspiration
+
+- **[Castanzakannon](https://github.com/BALCER1/Castanzakannon)**, a top down roguelike I made last year with Niall Concannon and Giuseppe Castagna. SporeBound is me taking that kind of game into 3D
+- **Slay the Spire**, for the branching map where you choose your route
+- **Risk of Rain 2**, for the fast movement, the alt fires that play completely differently and the difficulty that never stops climbing
+- **Mushroom themed games** in general, for the glowy spore look
 
 ## Author
 
-**Daniel Balcerzak** — [GitHub](https://github.com/BALCER1)
+**Daniel Balcerzak** · [GitHub](https://github.com/BALCER1)
