@@ -82,6 +82,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/rooms/room-kit.js` | `Rooms` registry, `Door`, `RoomKit` (procedural room pieces) |
 | `js/rooms/*.js` | One `Rooms.register(type, { build(b, node) })` per room type |
 | `js/rooms/devarena.js` | `DevArena` and the `devarena` room: the DEV seed's test arena (see "DEV seed test arena"). Tunables in `CONFIG.devArena` |
+| `js/rooms/devtwists.js` | `DevTwists` and the `devtwists` room: every room twist on demand (see "DEV seed test arena"). Tunables in `CONFIG.devTwists` |
 | `js/rooms/events.js` | `Events`: registry of room events (`register`, `pick(node)`, `devSeed`, `fromSeed`), used by Event rooms and by the Boss room for chapter bosses. See "Event rooms and the Hoard King" |
 | `js/rooms/midden.js` | `HKPile` and the `hoardKing` event's room, The Midden (heightfield trash heap, hall detail, pillars, floor telegraph marks, phase moods, roots, collapse, door seal) |
 | `js/weapons/weapon-kit.js` | `WeaponKit`, `WeaponBuilder`, `SporeFX`, `SporeProjectiles`, `Weapon`, `WeaponView`, `ScopeOverlay`, `Weapons` registry |
@@ -99,6 +100,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/spores.js` | `Spores`: the party's wallet for the run (host-owned, mirrored on guests), HUD `#wallet` beside the HP bar with "+n" kill popups, kill drops, conversions, bleed-out payout, `spend(kind, data, done)` with `kinds`. See "Spores". Tunables in `CONFIG.spores`; icon `media/hud/spore.png` |
 | `js/levels.js` | `Levels`: the party's shared EXP bar and level for the run (HUD `#level`, a slim bar centred along the top, `#levelNote`). See "Levels". Tunables in `CONFIG.levels`; pictures in `media/hud/level/` |
 | `js/unique.js`, `js/rooms/unique.js` | `UniqueRoom`: the Unique room's three plinths (offer, picks, the `unique` spend kind, cards, beams) and the hall around them. See "Unique room". Tunables in `CONFIG.unique` |
+| `js/twists.js`, `js/twist-rules.js` | `Twists`, `TwistKit`: room twists, one random rule in half of the combat and elite rooms, the card strip that shows it, and the 24 rules. See "Room twists". Tunables in `CONFIG.twists`; pictures in `media/twists/` |
 | `js/shop.js` | `Shop`: the shop room's market stalls, healing stall and 2D shopkeepers (stock, sold state, buying, the `shop` and `heal` spend kinds). See "Shop". Tunables in `CONFIG.shop`; pictures in `media/shop/` |
 | `js/threat.js` | `Threat`: enemy scaling. Difficulty (Easy/Normal/Hard: main menu picker `#menuDiff`, `Settings.values.difficulty`; co-op lobby vote `#lobbyDiff`), the run clock (`tick`: runs while the local player is in a combat, elite or boss room, `clockNeedsEnemies` limits it to while enemies live; host owns it and sends `clk` every `clockSync` s; HUD `#runClock` top right: stage, difficulty, tier icon, time with hundredths and the tier strip `CONFIG.threat.tiers` (the last, HAHAHAHA, glitches endlessly), drawn from the art in `media/hud/runclock/` (`Threat.ART`; tier names are drawn into `tiers/tier-N.png`, so renaming a tier needs new pictures), font Barlow Condensed; `paintTier(i)` puts the tier colour on the page root as `--tier` / `--tier-ink` for the menus; it pushes the dev panel down through `--clock-h`), `compute(partySize)` (threat and per-stat multipliers, read in `Enemies.load`), `devText` (dev panel line), `picker` (the three-button control). Tunables in `CONFIG.threat` |
 | `js/damage-numbers.js` | `DamageNumbers`: floating damage numbers for the local player's own hits (Settings > Gameplay) |
@@ -132,7 +134,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -329,7 +331,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 - Player records have `down` and `dead`. Alive: both false. Downed: `down`. Spectating: `down` and
   `dead`. Anything that skips `down` (`Players.active`, `Players.hurt`, enemy targeting) skips
   spectators too. The local player's flags are owned by `Life`; remote flags come from state bits
-  64 (down) and 128 (dead) (also 256 god, 512 crouching, 1024 loading).
+  64 (down) and 128 (dead) (also 256 god, 512 crouching, 1024 loading, 2048 twist cards sliding, 4096 dashing).
 - Reaching 0 HP calls `Life.goDown`. The host (or singleplayer) loses the run when every player in
   `Players.list` is `down`, then broadcasts `lost`. Singleplayer therefore still dies at once.
 - Downed: no movement or weapons, camera at `CONFIG.downed.eye`, bleeds out after
@@ -467,6 +469,68 @@ Tunables in `CONFIG.unique`. Dev: "Unique room" in the dev start list (`DevArena
   in that Unique room, too far, at a bad plinth, or already in `taken`; `grant` records it and allows
   the item for a guest in `Board.allow`. The taker gives itself the item (inventory opens with it in
   hand when the grid is full) and remembers it in `mineBy`. Reset in `Game.startRun`.
+
+## Room twists
+
+`js/twists.js` (`Twists`: which twist, the card strip, every hook the game calls) and `js/twist-rules.js`
+(the 24 twists, `TwistKit` helpers, the golden runner's and friendly Caplings' minds). Half of the
+combat and elite rooms (`CONFIG.twists.chance`) get one twist, bosses never; the map marks them with the
+"Spinner" tag (`Twists.has(node)`, `media/twists/spinner-tag.png`, also in the legend). Tunables in `CONFIG.twists` (`fx` holds each twist's
+numbers).
+
+- Bad (`bad`, 60%): splitters, rot, bounty, shield, acid, rain, ring, glass, moving, roulette, potato,
+  close, marked. Good: gravity, golden, tiny, friends, pads, frenzy, endless, vampire, aura, dash, giant.
+  A twist only changes the fight: no reward afterwards, bad or good (the user's decision; the golden
+  runner's Spores are the twist itself).
+- Which one: `of(key)` rolls on its own seeded stream (`Rng.seed + '/twist/' + key`; whether there is one at
+  all: `/spinner/`), so the world stream is
+  untouched and every client agrees. `given[key]` overrides it: the dev pick (Settings > Dev > Room twist,
+  dev mode only, also in the test arena; Random gives the arena none), or on a guest the host's `tw` in the
+  `room` message.
+- A twist is a def with optional hooks (list at the top of twist-rules.js); `s` is its state for this room.
+  World objects are made in `build` (so the loading screen compiles them) under `Twists.group`, outside
+  `Game.room.group`. Bad rules stop when `foes` is 0. Rules that hurt or spawn run only on the host
+  (`Twists.host()`), except curses on the local player (moving, potato), which use
+  `Players.hurt(Players.local, ...)`. Damage a twist deals to enemies goes through `Twists.strike`.
+- Changed enemies: `Twists.dress(e, size, mark)` (`Enemy.resize`, tinted materials, `MARK`: bounty, golden,
+  friend, split). Guests replay it from index 9 of an enemy row (`packOf`); event `g` = an enemy left without
+  dying (`vanish`). `Twists.foe(e)` = has to die for the room to be cleared (not friends or the golden runner):
+  use it wherever enemies are counted.
+- Friendly Caplings: `e.friend`, no hits from players or turrets, and a player-like record `e.rec`
+  (`rec.friend`) that `addTargets` gives to the enemies, like turrets. `Players.hurt` sends its damage to
+  `hurtFriend`. Code that loops over `Enemies.list` to find something to hit must skip `e.friend`.
+- State bits: 2048 strip running (`p.spin`), 4096 mid-dash (`p.dash`; the host hurts what they pass). `tws`
+  { k: room key, d } carries a def's `net(s)` to guests every `netEvery` s (default 1): the ring's time, the
+  rot's vines, shields, glass hits, used pads.
+- Pictures, not models: everything a twist adds to a room is a flat PNG from `media/twists/fx/`, through
+  `TwistKit.board(name, how, kind, max)` (one `InstancedMesh`, one draw call however many: `put` each one
+  every frame, then `flush`) or `TwistKit.pic(name, how, kind)` for one. `how`: `cut` (alpha test), `soft`,
+  `add`. `kind`: `floor`, `face` (turns to the camera), `cross` / `plant` (two crossed planes). Materials,
+  geometry and textures are kept for the session; `preload` fetches the files when a run starts.
+  `TwistKit.tag(text)` is a small name sign (pads).
+- Hooks in the hit path: `soak` (shield) and `after` (gravity's pop) in `Enemies.applyHit`, `taken` in
+  `Players.hurt` (glass, bounty), `myShot` in `Arsenal`, `reach(def)` and `gunSize` for giant bullets
+  (`Weapon.setBulk`), `gravity()` for every enemy fall and leap, `grip()` for the glide after a dash.
+- The strip: starts one frame after the player gets control in a room they have not seen (`seen`), slides
+  `run` cards in `spin` s (`ease`: how long the crawl is), stops just inside the edge of the room's card and
+  snaps to it (`land`). `place(p)` lays the cards out on an arch that comes round toward the player (`drop`,
+  `turn`): only the middle one is full size and solid, the rest shrink and fade with distance
+  (`CONFIG.twists.strip`). While `spinning`, `Arsenal` blocks attacks (`Arsenal.resume` starts held buttons after
+  it) and `Player.update` runs on `playerClock()`. `Enemies.update` and `Threat.tick` run on `enemyClock()`:
+  slowed while any player in the room has `p.spin`, at most `spin` + 1 s per remote player.
+- HUD: `#twist` (the strip), then `dock()` flies the card to the top left, where `#twistTag` keeps it with its
+  rule for the rest of the room (`--tw-l` moves the party list below it). `#twistMeter`: picture, text and bar
+  under the crosshair (a def's `meter(s)` { icon, text, k, hot, size }), `#twistCracks` (glass), `#twistWash`
+  (edge tint). Only transforms and opacity move. Reduced motion: no sliding, the result shows at once.
+- The room's colour: `enter` gives the room a `THREE.Fog` far out of sight before the loading compile, `tint`
+  brings it in on landing and settles it to `wash.rest`.
+- Pictures: `media/twists/cards/<id>.png` (400 x 560, the whole card with frame and name) and
+  `media/twists/marker.png`, everything in the room and the HUD in `media/twists/fx/`. Each card's glow is a
+  picture behind it (`fx/card-glow-bad|good|gold.png`, `Twists.tone`, `.twCard` padding in hud.css), so a
+  redrawn card keeps it; `gold: true` on a def gives gold instead of green (golden runner). The user redraws these:
+  never draw anything over a card. Sounds: `media/audio/sfx/twist-*` (`twist-rise` lasts as long as `spin`).
+- To add one: `add(...)` in twist-rules.js, its numbers in `CONFIG.twists.fx`, its card. A new twist changes
+  every seed's rolls, so bump `CONFIG.netVersion`.
 
 ## Enemies in co-op
 
@@ -989,8 +1053,9 @@ proportions, rig points and springs in `TC`.
     threat score (run items `inv`, difficulty `vote` and `start.diff`, the run clock `clk`, guests'
     damage clamp); it was 29 for the inventory grid (`inv` carries layouts `g`, the board's `pk`); it was 30 for Spores
     (`sw`, `cv`, `bo`, `buy`, `pk` carries `c` on a turned-down card); it is 31 since the shop (`shop`, `buy` kinds
-    `shop` and `heal`); it was 32 for levels (`xp`); it is 33 since the Unique room (map layer types,
-    `buy` kind `unique`).
+    `shop` and `heal`); it was 32 for levels (`xp`); it was 33 for the Unique room (map layer types,
+    `buy` kind `unique`); it is 34 since room twists (`tw` in `room`, `tws`, state bits 2048 and 4096, index 9 of
+    enemy rows, event `g`).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and
@@ -1427,8 +1492,8 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 - Main menu: a red DEV button in the top left (`#devBtn`) turns dev mode on and off (the same
   `Settings.values.devMode` as Settings > Dev, kept in step by `DevArena.syncMenu` from
   `Settings.apply`). While it is on, a list beside it (`#devStart`, built by `DevArena.initMenu`:
-  Normal run, Test arena, Item room, Unique room, then every `Events.order` entry) picks the dev start,
-  saved as `Settings.values.devStart` (`''`, `'arena'`, `'items'`, `'unique'` or an event id). There are no typed DEV codes any more.
+  Normal run, Test arena, Item room, Unique room, Twist room, then every `Events.order` entry) picks the dev start,
+  saved as `Settings.values.devStart` (`''`, `'arena'`, `'items'`, `'unique'`, `'twists'` or an event id). There are no typed DEV codes any more.
 - `js/rooms/devarena.js`. With dev mode on and Test arena picked, `Game.startRun` uses
   `DevArena.SEED` (`DevArena.startSeed()`) and `RunMap.single('devarena')`: a one-room map. With
   Normal run picked it uses the typed Run seed as before. In co-op the host's `Net.start` sends the
@@ -1448,7 +1513,14 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   stand per item in `Items.order` (E: one copy), a chest (E: one of every item) and a red bin (E:
   drop all). Local only, so no messages. Sizes in `CONFIG.devItems`. Its prompts use `room.use`
   (`{ text, act }`, set each frame by a room's `update`), which `Life` shows as the centre prompt
-  and runs on E (`Life.roomUse`, also in `claimsE`, so the door ignores that E).
+  and runs on E (`Life.roomUse`, also in `claimsE`, so the door ignores that E). `RoomKit.offerUse(room, range)`
+  offers the nearest of `room.uses`.
+- Twist room (`js/rooms/devtwists.js`, `DevTwists`, `DevArena.TWISTS_SEED`, "Twist room" in the list): the 24
+  cards in an arc round the spawn, bad left, good right. E at a card empties the room, plays its strip and
+  brings a wave (`CONFIG.devTwists.wave`); posts: random card, more enemies, a Hoardmane, stop. New twists
+  get a card by themselves. An emptied room counts as cleared there (`Board.cleared`). `noDeath` on a room:
+  0 HP fills back up (`Life.update`). Co-op: message `twd` (a guest's request { a }, the host's answer
+  { k, id }), and event `m` (id, size, mark: marked after it joined).
 
 ## Supabase
 

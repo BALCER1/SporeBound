@@ -27,6 +27,9 @@ export default async function (t) {
             }
         }
         r.push(['maps run from start to boss and every room can be reached', !bad.length, bad]);
+        const fights = RunMap.layers.flat().filter(n => CONFIG.twists.rooms.includes(n.type));
+        r.push(['a room has a twist exactly when the map tags it, never the boss', fights.length > 0 &&
+            RunMap.layers.flat().every(n => Twists.has(n) === !!Twists.of(T.key(n))) && !RunMap.layers.flat().some(n => n.type === 'boss' && Twists.has(n))]);
         r.push(['the same seed gives the same map, another seed another one', map(42) === map(42) && map(42) !== map(43)]);
 
         // The item grid.

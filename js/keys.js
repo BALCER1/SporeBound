@@ -17,7 +17,8 @@ const Keys = {
             ['fire', 'Fire', 'Mouse0'],
             ['alt', 'Alt fire / aim', 'Mouse2'],
             ['reload', 'Reload', 'KeyR'],
-            ['inspect', 'Inspect weapon', 'KeyF']
+            ['inspect', 'Inspect weapon', 'KeyF'],
+            ['dash', 'Dash (Dash twist)', 'KeyV']
         ]],
         ['Weapons', [
             ['weapon1', 'Weapon 1', 'Digit1', 'Numpad1'],

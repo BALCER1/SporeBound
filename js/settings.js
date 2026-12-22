@@ -13,6 +13,8 @@ const Settings = {
         // Dev start picked beside the main menu's DEV button: '' normal, 'arena' or an event id
         // (js/rooms/devarena.js checks it against the list once events are registered).
         devStart: '',
+        // Dev: the twist every room gets, '' for the normal roll (js/twists.js checks it).
+        devTwist: '',
         // Singleplayer difficulty (js/threat.js): 'easy', 'normal' or 'hard'. Co-op votes in the lobby.
         difficulty: 'normal',
         // One preset (DETAIL.presets) instead of separate detail, lighting, particle, death effect
@@ -292,6 +294,9 @@ const Settings = {
         }
         if (typeof DevArena !== 'undefined') {
             DevArena.syncMenu();
+        }
+        if (typeof Twists !== 'undefined') {
+            Twists.syncMenu();
         }
         const P = DETAIL.preset(v.quality);
         if (DETAIL.enemies !== P.enemies) {

@@ -12,10 +12,11 @@ const DevArena = {
     SEED: Rng.hash('sporebound-dev-arena'),
     ITEMS_SEED: Rng.hash('sporebound-dev-items'),     // the dev item room (js/rooms/devitems.js)
     UNIQUE_SEED: Rng.hash('sporebound-dev-unique'),   // a one-room run in the Unique room (js/unique.js)
+    TWISTS_SEED: Rng.hash('sporebound-dev-twists'),   // the dev twist room (js/rooms/devtwists.js)
     tex: {},
 
     // The dev start picked on the main menu (`Settings.values.devStart`): '' a normal run, 'arena'
-    // this room, 'items' the item room, 'unique' the Unique room, or an event id (a one-room map with that event, e.g. the
+    // this room, 'items' the item room, 'unique' the Unique room, 'twists' the twist room, or an event id (a one-room map with that event, e.g. the
     // Hoard King). Returns its seed, or undefined for a normal run. Dev mode only.
     startSeed() {
         const s = Settings.values.devMode ? Settings.values.devStart : '';
@@ -27,6 +28,9 @@ const DevArena = {
         }
         if (s === 'unique') {
             return this.UNIQUE_SEED;
+        }
+        if (s === 'twists') {
+            return this.TWISTS_SEED;
         }
         if (s && Events.get(s)) {
             return Events.devSeed(s);
@@ -49,6 +53,7 @@ const DevArena = {
         add('arena', 'Test arena');
         add('items', 'Item room');
         add('unique', 'Unique room');
+        add('twists', 'Twist room');
         for (const id of Events.order) {
             const def = Events.get(id);
             add(id, def.devName || def.name || id);
@@ -89,6 +94,10 @@ const DevArena = {
 
     isUnique(seed) {
         return (seed >>> 0) === this.UNIQUE_SEED;
+    },
+
+    isTwists(seed) {
+        return (seed >>> 0) === this.TWISTS_SEED;
     },
 
     label(type, n) {

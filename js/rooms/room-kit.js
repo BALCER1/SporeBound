@@ -95,6 +95,30 @@ const RoomKit = {
         return { W, L, H };
     },
 
+    // Offers the nearest of `room.uses` ({ x, z, text(), act }) within `range` to the local player as the
+    // room's E action (`room.use`, read by `Life`). Call it every frame from a room's `update`.
+    offerUse(room, range) {
+        let best = null;
+        let bd = range;
+        if (Game.present && !Players.local.down) {
+            for (const u of room.uses) {
+                const d = Math.hypot(Player.pos.x - u.x, Player.pos.z - u.z);
+                if (d < bd) {
+                    bd = d;
+                    best = u;
+                }
+            }
+        }
+        if (!best) {
+            room.use = null;
+        } else if (!room.use || room.use.from !== best) {
+            room.use = { from: best, text: '', act: best.act };
+        }
+        if (room.use) {
+            room.use.text = best.text();
+        }
+    },
+
     rand(a, b) {
         return a + Rng.w() * (b - a);
     },

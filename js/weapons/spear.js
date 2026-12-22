@@ -749,7 +749,7 @@ Weapons.register('spear', {
         const cands = [];
         const ss = {};
         for (const e of Enemies.list) {
-            if (e.dead) {
+            if (e.dead || e.friend) {
                 continue;
             }
             q0.set(e.pos.x, e.pos.y + e.height * 0.15, e.pos.z);

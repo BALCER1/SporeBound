@@ -37,7 +37,11 @@ const Sfx = {
             'hm-rip': 1, 'hm-logbump': 1,
             'hk-step': 3, 'hk-grunt': 3, 'hk-growl': 2, 'hk-roar': 1, 'hk-whoosh': 2, 'hk-clatter': 2,
             'hk-rip': 1, 'hk-swing': 3, 'hk-tear': 1, 'hk-logroll': 2, 'hk-logbump': 2, 'hk-junkwave': 2,
-            'hk-skid': 1, 'hk-chains': 1, 'hk-fallwarn': 2, 'hk-whistle': 1
+            'hk-skid': 1, 'hk-chains': 1, 'hk-fallwarn': 2, 'hk-whistle': 1,
+            // Room twists (js/twists.js): the card strip, then what the twists themselves need.
+            'twist-tick': 2, 'twist-rise': 1, 'twist-bad': 1, 'twist-good': 1,
+            'twist-boom': 1, 'twist-bounce': 1, 'twist-dash': 1, 'twist-coin': 1, 'twist-swap': 1,
+            'twist-crack': 1, 'twist-shatter': 1, 'twist-shield': 1, 'twist-splat': 1, 'twist-acid': 1, 'twist-pop': 1
         };
         for (const k in takes) {
             f[k] = [];

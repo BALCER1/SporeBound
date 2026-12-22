@@ -54,7 +54,7 @@ It's still in development. The enemies, weapons, items and boss are in. Most of 
 ## How a run works
 
 1. **Pick a route.** The map branches through combat, elite, shop, treasure, event, cellar and rest rooms. Stage 5 is always a Unique room and stage 12 is always the boss.
-2. **Clear the room.** Combat and elite rooms lock behind you until everything is dead. Clearing one heals you a bit.
+2. **Clear the room.** Old playing cards slide past as you walk in and pick a random rule for the fight, good or bad, like low gravity or a bomb stuck to you. Beating a bad one gets you better items. Combat and elite rooms lock behind you until everything is dead. Clearing one heals you a bit.
 3. **Take an item.** You get a choice of 3. Keep one, turn it into Spores, or pay to reroll.
 4. **Pack it in.** Items have shapes and go in a grid. Touching items that share a tag (Spore, Rot, Shell or Brass) give a set bonus, so where you put them matters.
 5. **Spend your Spores.** Kills pay Spores into one wallet for the whole party. The shop sells items and healing.
@@ -125,6 +125,7 @@ You play as a guest by default. Making an account just keeps your name if you sw
 | Shift | Sprint |
 | Space | Jump |
 | C (hold) | Crouch, which makes you harder to notice |
+| V | Dash, in rooms with the Dash card |
 | Left click / right click | Fire / alt fire |
 | R | Reload |
 | F | Inspect weapon |
@@ -151,11 +152,11 @@ Everything except Esc can be rebound in Settings. Phones and tablets get basic t
 - [x] Items, the grid inventory and set bonuses
 - [x] Difficulty that scales with your run
 - [x] Spores, the shop, rerolls, levels and the Unique room
+- [x] Room twists, a random rule in half of the fights, marked on the map
 - [x] Automated tests on every push
 
 ### Next
 
-- [ ] **Room twists:** every fight gets a random rule, good or bad, like faster enemies or double Spores
 - [ ] **Elite modifiers:** single enemies that glow and explode, regenerate or shield their friends
 - [ ] **More items:** effects, active items on a hotbar, weapon upgrades and cursed items, heading for 50+
 

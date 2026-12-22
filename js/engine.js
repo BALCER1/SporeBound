@@ -264,7 +264,7 @@ const Player = {
             wz *= 0.25;
             accel = 2.5;
         }
-        const t = 1 - Math.exp(-accel * dt);
+        const t = 1 - Math.exp(-accel * Twists.grip() * dt);
         this.vel.x += (wx - this.vel.x) * t;
         this.vel.z += (wz - this.vel.z) * t;
 
@@ -272,7 +272,7 @@ const Player = {
             this.vel.y = CONFIG.jump;
             this.onGround = false;
         }
-        this.vel.y -= CONFIG.gravity * dt;
+        this.vel.y -= CONFIG.gravity * Twists.gravity() * dt;
 
         const p = this.pos.clone();
         p.x += this.vel.x * dt;

@@ -13,6 +13,13 @@ export default async function (t) {
         Coop.inventory({ g: [[cards[1], 0, 0, 0]] }, 'G');
         r.push(['a guest keeps the card it picked', Items.party.G.length === 1]);
 
+        G.inRoom = G.spin = true;
+        G.spinT = performance.now() / 1000;
+        r.push(['enemies stay slowed while a guest has the twist cards up', Twists.enemyClock() < 1]);
+        G.spinT -= 60;
+        r.push(['but not for a guest that went quiet', Twists.enemyClock() === 1]);
+        G.spin = false;
+
         const shop = T.key(T.node('shop'));
         const price = Items.value(Shop.stock(shop)[0]);
         const at = Shop.spot(0);
@@ -35,6 +42,8 @@ export default async function (t) {
         Net.handlers.sw({ t: 'sw', n: 99, d: 5, w: 'kill' }, null);
         Spores.add(50, 'dev');
         r.push(['a guest copies the host wallet and cannot add to it', Spores.total === 99]);
+        Coop.partyMoved({ l: fight.layer, i: fight.index, tw: 'glass' });
+        r.push(['a guest gets the host room twist', Twists.of(key).id === 'glass']);
         T.solo();
         return r;
     }));

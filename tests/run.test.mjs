@@ -1,7 +1,16 @@
 // A short piece of a real run: a fight, its rewards, the event board, then the shop.
 export default async function (t) {
+    await t.page(() => {
+        CONFIG.twists.chance = 1;
+    });
     await t.enterRoom(777, 'combat');
     t.ok('a combat room starts sealed with enemies in it', await t.page(() => Game.room.door.locked && Enemies.list.length > 0));
+
+    t.ok('the room twist spins on arrival, in slow motion', await t.page(() => {
+        Twists.update(0);
+        return Twists.spinning && Twists.enemyClock() < 1 && Twists.playerClock() < 1;
+    }));
+    t.ok('then it stops and time runs normally', await t.until(() => !Twists.spinning && Twists.enemyClock() === 1));
 
     await t.page(() => {
         window.ammo = Arsenal.current.ammo;
@@ -10,9 +19,29 @@ export default async function (t) {
     t.ok('the gun shoots', await t.until(() => Arsenal.current.ammo < window.ammo));
     await t.page(() => {
         Arsenal.current.setTrigger(false);
-        DevArena.clear();
     });
-    t.ok('killing everything unlocks the door', await t.until(() => !Game.room.door.locked));
+    // Errors thrown in here fail the check.
+    t.ok('every twist sets up, runs and cleans up', await t.page(() => {
+        const key = Twists.key;
+        for (const id of Twists.order) {
+            Twists.leave();
+            Twists.given[key] = id;
+            Twists.enter(key, 'combat');
+            Twists.loaded();
+            for (let i = 0; i < 10; i++) {
+                Twists.update(0.05);
+            }
+            if (!Twists.is(id)) {
+                return false;
+            }
+        }
+        Twists.leave();
+        return true;
+    }));
+    t.ok('killing everything unlocks the door', await t.until(() => {
+        DevArena.clear();
+        return !Game.room.door.locked;
+    }));
     t.ok('kills give Spores and EXP', await t.page(() => Spores.total > 0 && Levels.total() > 0));
 
     await t.page(() => {

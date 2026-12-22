@@ -842,6 +842,7 @@ class SporeProjectiles {
             return;
         }
         const p = this.pool.pop() || this.make();
+        cfg = Twists.bullet(cfg, this.weapon);
         p.trail.material.map = this.trailTex(cfg.trailColor || cfg.color, cfg.core || 0xffffff);
         p.trail.material.opacity = cfg.trailOpacity === undefined ? 1 : cfg.trailOpacity;
         p.body.material.uniforms.color.value.set(cfg.color);
@@ -1023,6 +1024,8 @@ class Weapon {
         }
         this.fx = new SporeFX(this.rig, opts.worldParent, this.lod);
         this.projectiles = new SporeProjectiles(this.fx);
+        this.projectiles.weapon = id;
+        this.bulk = 1;
         this.onShot = opts.onShot || null;
         // `def.replayAtSwing`: tells other players about a swing when it starts (`onSwing`), not when
         // its hit lands, so a long wind-up replays in step. The released shot is then marked `early`.
@@ -1048,6 +1051,8 @@ class Weapon {
         this.spreadScale = 1;
         // Fire rate multiplier: the local player's run items (`Arsenal.update`). Teammates' copies keep 1.
         this.rateScale = 1;
+        // Shots cost no ammo (the Endless ammo room twist, local player only).
+        this.endless = false;
         this.smooth = 0;
         this.rigVel = new THREE.Vector3();
         this._prevRig = new THREE.Vector3();
@@ -1199,7 +1204,7 @@ class Weapon {
         this.lastSide = side;
         this.lastMode = o.mode || 'primary';
         this.lastFire = o;
-        if (!this.melee) {
+        if (!this.melee && !this.endless) {
             this.ammo = Math.max(0, this.ammo - (o.ammo || 1));
         }
         this.shots++;
@@ -1294,7 +1299,7 @@ class Weapon {
             dirs,
             damage: o.damage || this.stats.damage,
             mode: this.lastMode,
-            range: this.stats.range,
+            range: this.stats.range * Twists.reach(this.def),
             muzzle,
             side
         };
@@ -1345,6 +1350,7 @@ class Weapon {
             this.reload();
         }
 
+        this.setBulk(Twists.gunSize());
         this.pose(dt, move);
         this.root.visible = this.remote || this.zoom < 0.97;
         this.root.updateWorldMatrix(true, true);
@@ -1359,6 +1365,18 @@ class Weapon {
         this.prevFireT = this.fireT;
         this.fireT += dt;
         this.syncBatch();
+    }
+
+    // Size of the whole model (the Giant bullets twist): it grows from the grip, down and to the side,
+    // so the middle of the view stays free.
+    setBulk(k) {
+        if (k === this.bulk) {
+            return;
+        }
+        this.bulk = k;
+        const o = this.def.offset || [0.2, -0.2, -0.42];
+        this.root.scale.setScalar((this.def.scale || 1) * k);
+        this.root.position.set(o[0] * (1 + (k - 1) * 0.5), o[1] * (1 + (k - 1) * 0.9), o[2]);
     }
 
     // Merged into a few draw calls at every detail level (a gun is 95-295 meshes). Detail levels

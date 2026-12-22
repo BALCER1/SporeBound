@@ -52,7 +52,7 @@ const Threat = {
         const C = CONFIG.threat;
         const node = RunMap.current;
         this.running = !!(Game.present && node && C.clockRooms.includes(node.type) &&
-            (!C.clockNeedsEnemies || Enemies.list.some(e => !e.dead && !e.def.noKill)));
+            (!C.clockNeedsEnemies || Enemies.list.some(e => Twists.foe(e))));
         if (this.running) {
             this.minutes += dt / 60;
         }
@@ -351,7 +351,7 @@ const Threat = {
         const f = v => v.toFixed(2);
         return `threat ${f(t.threat)}  ${this.NAMES[t.diff]}  layer ${t.layer}  fight ${t.minutes.toFixed(1)}m (now ${this.minutes.toFixed(1)})  ` +
             `items ${t.power.toFixed(1)}  party ${t.party}\n` +
-            `  hp x${f(m.hp)}  dmg x${f(m.damage)}  atk x${f(m.rate)}  spd x${f(m.speed)}  count x${f(m.count)}`;
+            `  hp x${f(m.hp)}  dmg x${f(m.damage)}  atk x${f(m.rate)}  spd x${f(m.speed)}  count x${f(m.count)}\n${Twists.devText()}`;
     },
 
     // A row of three buttons (Easy / Normal / Hard) in `el`. `get()` gives the picked level, `set(d)`

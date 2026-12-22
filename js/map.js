@@ -164,7 +164,10 @@ const MapView = {
         this.hint = document.getElementById('mapHint');
         document.getElementById('legend').innerHTML = Rooms.all().filter(d => !d.hidden)
             .map(d => `<span>${this.iconSvg(d.type)}${d.name}</span>`)
-            .join('');
+            .join('') + '<span><img src="media/twists/spinner-tag.png" alt="Spinner">Random card changes the fight</span>';
+        // The tag on rooms with a room twist: one whole picture (240 x 72).
+        this.tag = new Image();
+        this.tag.src = 'media/twists/spinner-tag.png';
         this.paths = {};
         for (const type in this.ICONS) {
             this.paths[type] = this.ICONS[type].map(([d, mode]) => [new Path2D(d), mode]);
@@ -517,6 +520,12 @@ const MapView = {
                     ctx.fillStyle = P.name;
                     ctx.font = '600 14px Grenze, Georgia, serif';
                     ctx.fillText(def.name, n.x, n.y + this.R + 28);
+                }
+                // Over the rings, on the lower edge of the disc.
+                if (this.tag.naturalWidth && Twists.has(n)) {
+                    ctx.globalAlpha = dim ? 0.25 : 1;
+                    ctx.drawImage(this.tag, n.x - 35, n.y + this.R - 8, 70, 21);
+                    ctx.globalAlpha = 1;
                 }
             }
         }

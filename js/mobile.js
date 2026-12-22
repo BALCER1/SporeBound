@@ -27,6 +27,7 @@ const Mobile = {
         { label: 'RELOAD', size: 56, r: 200, b: 80, hold: 'reload' },
         { label: 'USE', size: 56, r: 212, b: 160, hold: 'interact' },
         { label: 'SWAP', size: 56, r: 40, b: 210, hold: 'nextWeapon' },
+        { label: 'DASH', size: 64, r: 120, b: 230, hold: 'dash', show: () => Twists.is('dash') },
         { label: 'II', size: 44, r: 10, t: 10, tap: () => Mobile.pause(), always: true },
         { label: 'MAP', size: 44, r: 62, t: 10, hold: 'map', always: true },
         { label: 'GO', size: 44, r: 114, t: 10, hold: 'travel', always: true, show: () => !!Coop.deadline },

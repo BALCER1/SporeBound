@@ -428,7 +428,7 @@ Weapons.register('hammer', {
     // crosshair keeps the crosshair hit, so aiming at a head still crits.
     swipeHits(w, shot) {
         const S = this.swipe;
-        const range = this.stats.range;
+        const range = this.stats.range * Twists.reach(this);
         const o = shot.origin;
         const fwd = w.data.v.set(shot.aim.x, 0, shot.aim.z);
         if (fwd.lengthSq() < 1e-6) {
@@ -440,7 +440,7 @@ Weapons.register('hammer', {
         const firstE = first ? this.enemyOf(first.object) : null;
         const cands = [];
         for (const e of Enemies.list) {
-            if (e.dead) {
+            if (e.dead || e.friend) {
                 continue;
             }
             const dx = e.pos.x - o.x;
@@ -593,7 +593,7 @@ Weapons.register('hammer', {
         const from = new THREE.Vector3(I.x, I.y + 0.5, I.z);
         const cands = [];
         for (const e of Enemies.list) {
-            if (e.dead) {
+            if (e.dead || e.friend) {
                 continue;
             }
             const dist = Math.hypot(e.pos.x - I.x, e.pos.z - I.z);
@@ -839,7 +839,7 @@ Weapons.register('hammer', {
         const b = new THREE.Vector3();
         if (this.isSwipe(shot.mode)) {
             // Fire rate items (the guest's run items, `Items.party`) make swings come faster.
-            const rate = this.stats.rate * Items.modFor(Items.party[by.id], 'rate', 'hammer');
+            const rate = this.stats.rate * Items.modFor(Items.party[by.id], 'rate', 'hammer') * Twists.maxRate();
             if (!shot.aim || now - H.swipe < 0.55 / rate) {
                 return null;
             }
@@ -857,7 +857,7 @@ Weapons.register('hammer', {
                 const dx = (+h[2] || 0) - by.eye.x;
                 const dz = (+h[4] || 0) - by.eye.z;
                 const dist = Math.hypot(dx, dz);
-                if (dist > this.stats.range + e.radius + 1) {
+                if (dist > this.stats.range * Twists.reach(this) + e.radius + 1) {
                     continue;
                 }
                 if (dist > 0.5 && Math.acos(Math.max(-1, Math.min(1, (dx * a.x + dz * a.z) / dist))) > half + Math.asin(Math.min(1, e.radius / dist))) {

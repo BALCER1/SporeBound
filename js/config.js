@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 33,
+    netVersion: 34,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -149,6 +149,84 @@ const CONFIG = {
         cards: 3,
         coopWait: 20,
         clearNote: 2.6      // seconds the ROOM CLEARED note stays up
+    },
+    // Room twists (js/twists.js, the rules in js/twist-rules.js): one random rule for every room of a
+    // type in `rooms`. It only changes the fight; there is no reward for it.
+    twists: {
+        rooms: ['combat', 'elite'],
+        chance: 0.5,        // chance that one of those rooms has a twist (the "Spinner" tag on the map)
+        bad: 0.6,           // chance that a room's twist is a bad one
+        spin: 4.8,          // seconds the cards slide
+        slow: 0.25,         // speed of the player and everything on the enemy side while they do
+        run: 26,            // cards that slide past
+        ease: 3.6,          // how hard the slide brakes (higher: a longer crawl at the end)
+        // The strip's look by distance from the middle, in cards: only the middle card is full size and
+        // solid. `small`, `faint`: size and opacity far out; `size`, `fade`: how fast they get there
+        // (smaller: sooner); `gap`: between cards, x the card width. The cards lie on an arch: `drop`
+        // how far it falls away to the sides, `turn` degrees a card further out faces inward, up to
+        // `turnMax`, so they come round toward you.
+        strip: { small: 0.4, faint: 0.06, size: 1.15, fade: 1.05, gap: 0.09, reach: 5, drop: 0.075, turn: 17, turnMax: 55 },
+        hold: 1.7,          // seconds the result stays in the middle before the card flies to the top left
+        maxCount: 3,        // a twist never takes the enemy count multiplier (threat and party) past this
+        // The room's colour once the strip stops, as fog: [near, far] metres at the peak of the wash and
+        // for the rest of the room; it stays at the peak for `stay` s, then takes `settle` s.
+        wash: { bad: 0x30030e, good: 0x3fae74, peak: [0, 24], rest: [8, 105], stay: 0.7, settle: 2.2 },
+        fx: {
+            // ---- bad: the room and the enemies
+            splitters: { n: 2, big: 4, size: 0.62, hp: 0.35, speed: 1.35, cap: 40 },  // `big`: from a Hoardmane
+            // `n` huge mushrooms, each with `vines` creeping at players at `speed` m/s, `max` pieces of
+            // `step` m long, then `hold` s before they pull back; within `reach` m they do `dps` and `slow`.
+            rot: { n: 3, vines: 2, size: 6, gap: 11, speed: 3.6, turn: 2.4, step: 0.75, max: 36, hold: 2.5, width: 1.15, reach: 0.8, dps: 11, slow: [0.55, 0.7] },
+            // `damage`, `hunt`: of the big one; `guard`: damage the others take while it lives.
+            bounty: { size: 1.65, small: 2.1, hp: 5, damage: 1.7, hunt: 1.3, speed: 1.2, rate: 1.3, guard: 0.3 },
+            shield: { share: 0.3, wait: 4, fill: 1.2 },     // share of its HP, seconds unhurt before it returns, seconds to fill
+            // `pool`: seconds the acid stays. `glob`: what the burst throws, `out` / `up`: speeds in m/s,
+            // `splash`: metres from where one lands that still hurt.
+            acid: {
+                fuse: 0.95, radius: 5, damage: 32, edge: 0.45, pool: 3, dps: 10,
+                glob: { n: 5, size: 0.7, out: [9, 13], up: [7, 10], damage: 8, splash: 1.1 }
+            },
+            rain: { every: 1.1, lead: 0.7, spread: 7, damage: 22, enemies: 45, edge: 0.4 },  // `edge`: share of the damage at the rim
+            ring: { time: 50, end: 11, dps: 8 },            // seconds to close, final radius
+            // ---- bad: curses
+            glass: { deal: 3, hits: 3, broken: 0.5, gap: 0.7 },  // `broken`: damage once shattered, `gap`: seconds between hits that count
+            moving: { grace: 1, dps: 8, speed: 1.6 },       // slower than `speed` m/s counts as standing still
+            roulette: { hits: 5, skip: ['wrench'] },        // melee hits before it changes (guns: one magazine)
+            potato: { time: 11, per: 0.5, least: 5, damage: 40 },  // seconds, less `per` for every enemy alive
+            close: { full: 9, none: 18, least: 0.2 },       // metres of full damage, metres where only `least` is left
+            marked: { step: 1.05, life: 9, reach: 1.1, speed: 1.75, dur: 2.5 },
+            // ---- good: the room and the enemies
+            // `drift`: m/s the dead float up; walking enemies `hop` every so often, `pop`: m/s a hit lifts them.
+            gravity: { k: 0.35, drift: 0.9, hop: 4.2, every: [1.2, 3], pop: 3.4 },
+            golden: { hp: 8, speed: 14, accel: 60, spores: 60, perLayer: 12 },  // `hp`: x a Capling's; players sprint at 11
+            tiny: { size: 0.5, hp: 0.4 },
+            friends: { n: 3, hp: 220, damage: 16, every: 0.85, speed: 5.2, follow: 3.5 },
+            // Four kinds of mushroom, `n` in all; `back`: seconds before a used one grows again.
+            pads: {
+                n: 12, gap: 5.5, size: 1.9, tag: 7,         // `tag`: metres its name shows from
+                bounce: { name: 'Bounce', up: 16, push: 1.3 },
+                boom: { name: 'Explode', fuse: 0.7, radius: 6, damage: 110, up: 9, back: 9 },
+                heal: { name: 'Heal', heal: 20, back: 14 },
+                speed: { name: 'Speed', k: 1.6, time: 6, back: 9 }
+            },
+            // ---- good: powers
+            frenzy: { max: 10, rate: 0.08, speed: 0.035, hold: 4, drop: 0.5 },
+            endless: {},
+            vampire: { share: 0.1 },
+            aura: { radius: 6.5, damage: 7, every: 0.5, slow: 0.6 },
+            // `keep`: share of the speed left after the dash, which then takes `glide` s to fade on the ground.
+            dash: { speed: 32, time: 0.17, cooldown: 1, damage: 55, reach: 1.5, keep: 0.7, glide: 1.1 },
+            // Shot size and how far one may miss by, per gun; `gun`: size of the weapon itself. Melee:
+            // `melee` x the reach, and each hit does `share` of its damage within `blast` m.
+            giant: {
+                damage: 1.6, gun: 1.6, melee: 1.7, blast: 3.2, share: 0.6,
+                shots: { shotgun: [5, 0.6], pistols: [7, 0.9], rifle: [9, 1.1], sniper: [24, 2.4] }
+            }
+        },
+        // Falling spore bombs (js/twist-rules.js).
+        hazards: {
+            bomb: { radius: 2.5, fall: 1.35, height: 13 }
+        }
     },
     // The party's EXP bar and levels for the run (js/levels.js). Kills give `exp[type]` (divided by
     // the number of players in co-op; enemies spawned mid-fight give none). Level n needs
@@ -401,6 +479,21 @@ const CONFIG = {
     // The dev item room (js/rooms/devitems.js): smallest size, ceiling height, stands per row,
     // metres between stands and between rows, and how close E reaches.
     devItems: { width: 30, length: 24, height: 7, perRow: 8, gap: 3, rowGap: 4.5, range: 1.6 },
+    // The dev twist room (js/rooms/devtwists.js): its size, solid blocks [x, z, width, height, depth], the
+    // arc of cards round the spawn (`arc`: degrees off straight ahead, first and last card of a side),
+    // the posts [action, label, colour], how close E reaches, and the enemies each card brings, which
+    // appear past `spawnZ`.
+    devTwists: {
+        width: 46, length: 76, height: 11,
+        blocks: [[-11, -4, 5, 1, 5], [11, -4, 5, 1, 5], [0, -14, 8, 1.8, 3], [-14, -20, 3, 4, 3], [14, -20, 3, 4, 3]],
+        radius: 9.5,
+        arc: [40, 156],
+        posts: [['random', 'Random card', 0x8a6fd1], ['more', 'More enemies', 0xd98a3d], ['big', 'Add a Hoardmane', 0xb5663a], ['stop', 'Stop and clear', 0xd9534f]],
+        range: 1.5,
+        wave: [['shellcap', 4], ['capling', 7], ['thumpcap', 1]],
+        spawnZ: -8,
+        maxLive: 40
+    },
     // Event rooms (js/rooms/events.js). Each event: the first stage it can show up on (`from`, a
     // map layer index: 2 = stage 3) and the chance an Event room from then on is this event. Rolled
     // on the room stream, in registration order; no event = the plain Event arena. The Hoard King is

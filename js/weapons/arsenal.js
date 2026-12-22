@@ -39,9 +39,16 @@ const Arsenal = {
         });
         press('fire', () => {
             this.firing = true;
-            this.current.setTrigger(true);
+            // No attacks while the room twist's cards slide; what is held then starts after it (`resume`).
+            if (!Twists.spinning) {
+                this.current.setTrigger(true);
+            }
         });
-        press('alt', () => this.current.setAlt(true));
+        press('alt', () => {
+            if (!Twists.spinning) {
+                this.current.setAlt(true);
+            }
+        });
         Keys.onRelease('fire', () => {
             this.firing = false;
             this.current.setTrigger(false);
@@ -53,6 +60,9 @@ const Arsenal = {
             }
         });
         const cycle = step => {
+            if (Twists.holdsWeapon()) {
+                return;
+            }
             const i = Weapons.order.indexOf(this.current.id);
             const n = Weapons.order.length;
             this.select(Weapons.order[(i + step + n) % n]);
@@ -61,7 +71,7 @@ const Arsenal = {
         press('prevWeapon', () => cycle(-1));
         for (let n = 1; n <= 8; n++) {
             press('weapon' + n, () => {
-                if (n <= Weapons.order.length) {
+                if (n <= Weapons.order.length && !Twists.holdsWeapon()) {
                     this.select(Weapons.order[n - 1]);
                 }
             });
@@ -131,10 +141,23 @@ const Arsenal = {
         camera.add(this.current.root);
         this.current.setHands(this.hands);
         this.current.equip();
-        if (this.firing) {
+        if (this.firing && !Twists.spinning) {
             this.current.setTrigger(true);
         }
         this.updateHud();
+    },
+
+    // The room twist's cards have stopped: attack buttons still held start now.
+    resume() {
+        if (Game.state !== 'playing' || Players.local.down) {
+            return;
+        }
+        if (this.firing) {
+            this.current.setTrigger(true);
+        }
+        if (Keys.held('alt')) {
+            this.current.setAlt(true);
+        }
     },
 
     reset() {
@@ -158,8 +181,9 @@ const Arsenal = {
         });
         const m = this.current.def.move ? this.current.def.move(this.current) : null;
         // Run items: move speed and fire rate for the held weapon (1 with no items).
-        Player.moveScale = (m ? m.scale : 1) * Items.mod('speed', this.current.id);
-        this.current.rateScale = Items.mod('rate', this.current.id);
+        Player.moveScale = (m ? m.scale : 1) * Items.mod('speed', this.current.id) * Twists.moveScale();
+        this.current.rateScale = Items.mod('rate', this.current.id) * Twists.rateScale();
+        this.current.endless = Twists.is('endless');
         Player.noJump = !!(m && m.noJump);
         const z = this.scope.update(this.current, camera, CONFIG.fov);
         const cross = this.cross;
@@ -245,7 +269,7 @@ const Arsenal = {
         }
         this.ray.set(origin, dir);
         this.ray.far = range;
-        const hit = this.ray.intersectObject(room.group, true)[0];
+        const hit = Twists.fatHit(origin, dir, range, this.ray.intersectObject(room.group, true)[0]);
         if (!hit) {
             return null;
         }
@@ -259,6 +283,7 @@ const Arsenal = {
         if (Settings.god()) {
             shot.damage = CONFIG.god.damage;
         }
+        Twists.onMyShot(shot);
         if (this.onLocalShot && shot.dirs.length) {
             this.onLocalShot(shot);
         }
@@ -317,7 +342,7 @@ const Arsenal = {
             this.hudEl.style.display = display;
         }
         put('name', h.name, w.name + (w.def.altName ? '  ·  RMB ' + w.def.altName : ''));
-        put('ammo', h.ammo, w.melee ? '' : String(w.ammo));
+        put('ammo', h.ammo, w.melee ? '' : w.endless ? '\u221e' : String(w.ammo));
         put('mag', h.mag, w.melee ? (w.def.status ? w.def.status(w) : '') : '/ ' + w.stats.mag);
         const guard = !!(w.def.damageTaken && w.def.damageTaken(w) < 1);
         if (guard !== h.guardShown) {

@@ -74,7 +74,7 @@
 #party {
     position: fixed;
     left: 12px;
-    top: calc(46px + var(--perf-l, 0px));
+    top: calc(46px + var(--perf-l, 0px) + var(--tw-l, 0px));
     z-index: 6;
     padding: 5px 10px;
     font-size: .8125rem;
@@ -1794,4 +1794,343 @@ html.reduce-motion #levelNote.show {
 
 html.reduce-motion .sporePop.go {
     animation-duration: .01s;
+}
+
+/* ---------------------------------------------------------------- room twist (js/twists.js)
+   A strip of old playing cards slides past a marker on an arch and stops on the room's card, which steps
+   forward with its rule under it; then it flies to the top left and stays there, and some twists show a
+   picture and a bar under the crosshair. Every card and icon is one whole picture (media/twists/). Only
+   transforms and opacity move. */
+#twist {
+    --tw-h: min(24vh, 15rem);
+    --tw-y: 26%;
+    --tw-w: calc(var(--tw-h) * .7143);
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    font-family: "Barlow Condensed", var(--hud-font);
+    animation: twIn .16s ease-out both;
+}
+
+#twist .twWindow {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(var(--tw-y) - var(--tw-h) * .62);
+    height: calc(var(--tw-h) * 1.24);
+}
+
+#twist .twWindow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 34rem 50% at center, rgba(8, 5, 8, .6), rgba(8, 5, 8, .42) 45%, rgba(8, 5, 8, 0));
+}
+
+#twist .twStrip {
+    position: absolute;
+    perspective: 60rem;
+    perspective-origin: 0 calc(var(--tw-h) / 2);
+    left: 50%;
+    top: calc(var(--tw-h) * .12);
+}
+
+/* A card's glow: a soft picture behind it that sticks out 15% of the card's width on every side
+   (media/twists/fx/card-glow-*.png, 260 x 340 round a 200 x 280 card). */
+.twCard {
+    box-sizing: content-box;
+    padding: calc(var(--tw-w) * .15);
+    margin: calc(var(--tw-w) * -.15);
+    width: var(--tw-w);
+    height: calc(var(--tw-w) * 1.4);
+    background: center / 100% 100% no-repeat;
+}
+
+.twCard.bad {
+    background-image: url(../media/twists/fx/card-glow-bad.png);
+}
+
+.twCard.good {
+    background-image: url(../media/twists/fx/card-glow-good.png);
+}
+
+.twCard.gold {
+    background-image: url(../media/twists/fx/card-glow-gold.png);
+}
+
+#twist .twStrip img {
+    position: absolute;
+    left: calc(var(--tw-w) / -2);
+    top: 0;
+    visibility: hidden;
+    will-change: transform, opacity;
+}
+
+#twist .twMarker {
+    position: absolute;
+    left: 50%;
+    top: var(--tw-y);
+    height: calc(var(--tw-h) * 1.24);
+    transform: translate(-50%, -50%);
+    transition: opacity .2s;
+}
+
+#twist .twText {
+    position: absolute;
+    left: 50%;
+    top: calc(var(--tw-y) + var(--tw-h) * .64);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .15rem;
+    width: 40rem;
+    max-width: 94vw;
+    text-align: center;
+    opacity: 0;
+    transform: translateX(-50%);
+}
+
+#twist .twText b {
+    font-size: 2rem;
+    font-weight: 800;
+    font-style: italic;
+    line-height: 1;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 4px rgba(5, 3, 6, .95), 0 0 1.4rem rgba(5, 3, 6, .9);
+}
+
+#twist.bad .twText b,
+#twistTag.bad b {
+    color: #ff7a80;
+}
+
+#twist.good .twText b,
+#twistTag.good b {
+    color: #7df0a8;
+}
+
+#twist.gold .twText b,
+#twistTag.gold b {
+    color: #ffd24a;
+}
+
+#twist .twText span {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(5, 3, 6, .95), 0 0 .8rem rgba(5, 3, 6, .9);
+}
+
+#twist.landed .twStrip img {
+    transition: opacity .25s ease-out, transform .28s cubic-bezier(.3, 1.5, .5, 1);
+}
+
+#twist.landed .twWindow::before,
+#twist.landed .twStrip img:not(.won) {
+    animation: twOut .3s ease-in .7s both;
+}
+
+#twist.landed .twMarker {
+    opacity: 0;
+}
+
+#twist.landed .twText {
+    opacity: 1;
+    transition: opacity .2s ease-out .08s;
+}
+
+@keyframes twIn {
+    from { opacity: 0; }
+}
+
+@keyframes twOut {
+    to { opacity: 0; }
+}
+
+/* From the middle of the screen (--dx, --dy, --ds: where it was and how much larger). */
+@keyframes twDock {
+    from { transform: translate(var(--dx), var(--dy)) scale(var(--ds)); }
+}
+
+/* The room's colour creeping in from the edges of the view, on top of its fog. */
+#twistWash {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 42%, rgba(70, 0, 14, .92) 115%);
+    opacity: .34;
+}
+
+#twistWash.good {
+    background: radial-gradient(ellipse at center, transparent 42%, rgba(20, 130, 74, .85) 115%);
+    opacity: .28;
+}
+
+#twistWash.in {
+    animation: twWash 2.6s ease-out;
+}
+
+@keyframes twWash {
+    0% { opacity: 0; }
+    12%, 30% { opacity: 1; }
+}
+
+html.reduce-motion #twist,
+html.reduce-motion #twist .twStrip img,
+html.reduce-motion #twistWash {
+    animation: none;
+    transition: none;
+}
+
+html.reduce-motion #twist.landed .twWindow::before,
+html.reduce-motion #twist.landed .twStrip img:not(.won) {
+    opacity: 0 !important;
+}
+
+#twistTag {
+    position: fixed;
+    left: 12px;
+    top: calc(46px + var(--perf-l, 0px));
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    max-width: 17rem;
+    font-family: "Barlow Condensed", var(--hud-font);
+    line-height: 1.2;
+    color: var(--hud-text);
+    pointer-events: none;
+}
+
+#twistTag img {
+    --tw-w: 6rem;
+    flex: none;
+}
+
+#twistTag div {
+    padding: .35rem .6rem .4rem;
+    background: var(--hud-panel);
+    border-left: 3px solid rgba(255, 90, 98, .8);
+    border-radius: 0 4px 4px 0;
+}
+
+#twistTag.good div {
+    border-left-color: rgba(110, 235, 155, .8);
+}
+
+#twistTag.gold div {
+    border-left-color: rgba(255, 210, 74, .85);
+}
+
+#twistTag b {
+    display: block;
+    font-size: 1.15rem;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+}
+
+#twistTag span {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+#twistTag.dock img {
+    position: relative;
+    z-index: 1;
+    animation: twDock .55s cubic-bezier(.45, 0, .2, 1);
+}
+
+#twistTag.dock div {
+    animation: twIn .3s ease-out .4s backwards;
+}
+
+/* Glass: cracks over the whole view, more with every hit, then they fly apart. */
+#twistCracks {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    transition: opacity .1s;
+}
+
+#twistCracks.gone {
+    opacity: 0 !important;
+    transform: scale(1.7);
+    transition: opacity .6s ease-out, transform .6s ease-out;
+}
+
+#twistMeter {
+    position: fixed;
+    left: 50%;
+    top: calc(50% + 4.9rem);
+    width: 11rem;
+    font-family: "Barlow Condensed", var(--hud-font);
+    font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(5, 3, 6, .95);
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+#twistMeter img {
+    display: block;
+    width: 3.6rem;
+    height: 3.6rem;
+    margin: 0 auto .15rem;
+    filter: drop-shadow(0 1px 3px rgba(5, 3, 6, .8));
+    transform-origin: 50% 100%;
+}
+
+#twistMeter.hot img {
+    animation: twShake .22s linear infinite;
+}
+
+@keyframes twShake {
+    0%, 100% { translate: 0 0; rotate: 0deg; }
+    25% { translate: -2px 1px; rotate: -5deg; }
+    75% { translate: 2px -1px; rotate: 5deg; }
+}
+
+#twistMeter div {
+    height: .4rem;
+    margin-top: .1rem;
+    padding: 1px;
+    background: rgba(8, 5, 8, .65);
+    border-radius: 2px;
+}
+
+#twistMeter i {
+    display: block;
+    height: 100%;
+    background: #7df0a8;
+    border-radius: 1px;
+    transform-origin: 0 50%;
+}
+
+#twistMeter.hot i {
+    background: #ff5a62;
+}
+
+#twistMeter.hot span {
+    color: #ff9a9e;
+}
+
+html.reduce-motion #twistTag.dock img,
+html.reduce-motion #twistTag.dock div,
+html.reduce-motion #twistMeter.hot img {
+    animation: none;
+}
+
+#twist[hidden],
+#twistTag[hidden],
+#twistWash[hidden],
+#twistMeter[hidden],
+#twistCracks[hidden] {
+    display: none;
 }

@@ -64,6 +64,9 @@
     gap: .35rem;
 }
 
+#legend img {
+    height: 1.2rem;
+}
 #legend svg {
     width: 1.2rem;
     height: 1.2rem;

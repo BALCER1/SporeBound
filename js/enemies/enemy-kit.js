@@ -291,6 +291,7 @@ class Enemy {
         this.onGround = true;
         this.radius = def.radius;
         this.height = def.height;
+        this.size = 1;      // see `resize`
         this.hp = this.maxHp = def.hp;
         // Threat scaling (js/threat.js), set by `Enemies.spawn`: move speed (`locomote`) and attack
         // rate (named cooldowns in `cd` run this much faster). Elite modifiers can raise them too.
@@ -339,6 +340,15 @@ class Enemy {
         this.stuckT = 0;
         this.stuckRef = new THREE.Vector3(x, y, z);
         this.onScreen = true;
+    }
+
+    // Makes the whole body bigger or smaller (room twists). Growing barely widens it, so it still fits
+    // through the gaps the nav grid allows.
+    resize(k) {
+        this.size *= k;
+        this.root.scale.multiplyScalar(k);
+        this.height *= k;
+        this.radius *= Math.min(k, 1.15);
     }
 
     cool(name) {
@@ -566,8 +576,9 @@ class Enemy {
 
     leap(x, y, z, apex, kind) {
         const up = Math.max(0.3, apex - this.pos.y);
-        const vy = Math.sqrt(2 * GRAV * up);
-        const T = vy / GRAV + Math.sqrt(2 * Math.max(0.05, apex - y) / GRAV);
+        const g = GRAV * Twists.gravity();
+        const vy = Math.sqrt(2 * g * up);
+        const T = vy / g + Math.sqrt(2 * Math.max(0.05, apex - y) / g);
         const dx = x - this.pos.x;
         const dz = z - this.pos.z;
         const d = Math.hypot(dx, dz);
@@ -756,7 +767,8 @@ class Enemy {
     physics(dt) {
         const h = this.bodyHeight();
         const r = this.radius;
-        this.vel.y -= GRAV * dt;
+        const a = this.action;
+        this.vel.y -= GRAV * Twists.gravity() * dt;
         const p = _ev.copy(this.pos);
         p.x += this.vel.x * dt;
         this.slide(p, 'x', r, h);
@@ -934,7 +946,7 @@ class Enemy {
             const lead = Math.min(n.age, fly ? 0.25 : 0.12);
             _ev.set(n.x + n.vx * lead, n.y + n.vy * lead, n.z + n.vz * lead);
             if (fly) {
-                _ev.y = Math.max(_ev.y - 0.5 * GRAV * lead * lead, Enemies.floorAt(_ev.x, n.y, _ev.z));
+                _ev.y = Math.max(_ev.y - 0.5 * GRAV * Twists.gravity() * lead * lead, Enemies.floorAt(_ev.x, n.y, _ev.z));
             }
             if (this.pos.distanceToSquared(_ev) > 25) {
                 this.pos.copy(_ev);
@@ -1273,9 +1285,10 @@ const Enemies = {
         // Threat scaling for this room (js/threat.js): difficulty, depth, fight time, party items
         // and party size.
         const T = Threat.compute(this.partySize).mult;
-        this.countScale = T.count;
-        this.healthScale = T.hp;
-        this.speedScale = T.speed;
+        // The room's twist goes on top (js/twists.js).
+        this.countScale = Twists.count(T.count);
+        this.healthScale = T.hp * Twists.mult('hp');
+        this.speedScale = T.speed * Twists.mult('speed');
         this.rateScale = T.rate;
         Players.damageScale = T.damage;
         // `liveSpawns`: a room that starts empty but gets enemies later (the DEV arena's plates).
@@ -1325,6 +1338,9 @@ const Enemies = {
         for (const e of this.list) {
             DevView.drop(e);
             e.dropBatch();
+            if (e.root.parent) {
+                e.root.parent.remove(e.root);
+            }
         }
         for (const e of this.dying) {
             this.junk.remove(e.root);
@@ -1422,6 +1438,7 @@ const Enemies = {
         }
         e.spd = this.speedScale;
         e.atk = this.rateScale;
+        Twists.onSpawn(e);
         return e;
     },
 
@@ -1429,7 +1446,8 @@ const Enemies = {
     // looks are picked from the AI stream, so the seeded world stream (layout, spawns, loot) is
     // untouched by when or how often this happens. Guests get it through an `n` event, which holds
     // the same row as `fullState`.
-    spawnLive(type, x, y, z) {
+    // `dress(e)` runs before that event goes out (a room twist changing its size or side).
+    spawnLive(type, x, y, z, dress) {
         if (this.puppets || !this.group || !this.defs[type]) {
             return null;
         }
@@ -1443,8 +1461,11 @@ const Enemies = {
         }
         // Mid-fight spawns (thrown Caplings, pods) drop no Spores; the DEV arena clears this.
         e.noLoot = true;
+        if (dress) {
+            dress(e);
+        }
         const r = v => Math.round(v * 100) / 100;
-        this.emit(['n', e.id, e.type, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.yaw), e.packState(), 0, null]);
+        this.emit(['n', e.id, e.type, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.yaw), e.packState(), 0, null, Twists.packOf(e)]);
         return e;
     },
 
@@ -1483,6 +1504,9 @@ const Enemies = {
             if (row[6]) {
                 e.applyState(row[6]);
             }
+            if (row[9]) {
+                Twists.dress(e, +row[9][0] || 1, row[9][1] | 0);
+            }
             e.setAction(row[7], row[8]);
         }
         this.synced = true;
@@ -1510,6 +1534,18 @@ const Enemies = {
             }
             if (kind === 'z' || kind === 'q') {
                 Hazards.fromNet(ev);
+                continue;
+            }
+            if (kind === 'g') {
+                Twists.vanish(this.byId.get(ev[1]));
+                continue;
+            }
+            // Marked by a twist after it joined (the dev twist room).
+            if (kind === 'm') {
+                const e = this.byId.get(ev[1]);
+                if (e && e.mark !== ev[3]) {
+                    Twists.dress(e, +ev[2] || 1, ev[3] | 0);
+                }
                 continue;
             }
             if (kind === 'v') {
@@ -1710,7 +1746,7 @@ const Enemies = {
             this.diff(e);
             out.push([
                 e.id, e.type, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.yaw), e.packState(), e.netSeq || 0,
-                e.action ? this.packAction(e.action) : null
+                e.action ? this.packAction(e.action) : null, Twists.packOf(e)
             ]);
         }
         return out;
@@ -1770,6 +1806,9 @@ const Enemies = {
             Spores.onKill(e);
             Levels.onKill(e);
         }
+        if (!this.puppets && !e.def.noKill) {
+            Twists.onDeath(e);
+        }
         e.dropBatch();
         if (e.mind) {
             e.mind.remove(e);
@@ -1820,7 +1859,7 @@ const Enemies = {
         this.time += dt;
         const now = this.time;
         this.pathBudget = 3;
-        this.targets = Turrets.addTargets(Players.active());
+        this.targets = Twists.addTargets(Turrets.addTargets(Players.active()));
         this.readPlayers(dt);
         this.projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         this.frustum.setFromProjectionMatrix(this.projM);
@@ -1856,10 +1895,17 @@ const Enemies = {
 
     effects(dt, now) {
         for (let i = this.dying.length - 1; i >= 0; i--) {
-            if (this.dying[i].updateDying(dt, now)) {
-                this.junk.remove(this.dying[i].root);
+            const e = this.dying[i];
+            // Low gravity: the body drifts up while its own death animation plays.
+            const lift = Twists.drift() * dt;
+            e.root.position.y -= e.lift || 0;
+            if (e.updateDying(dt, now)) {
+                this.junk.remove(e.root);
                 this.dying.splice(i, 1);
+                continue;
             }
+            e.lift = (e.lift || 0) + lift;
+            e.root.position.y += e.lift;
         }
         this.updateDebris(dt);
         EnemyShots.update(dt);
@@ -2017,6 +2063,9 @@ const Enemies = {
     },
 
     applyHit(e, part, hit, shot) {
+        if (e.friend) {
+            return null;
+        }
         const from = shot.origin || (shot.by || Players.local).eye;
         const dir = _ev2.copy(hit.point).sub(from).normalize().clone();
         if (this.blast && this.blast.shot === shot) {
@@ -2029,8 +2078,15 @@ const Enemies = {
         }
         const before = e.hp;
         const shape = this.shapeHit(e, hit, shot);
-        const kind = e.takeHit(shot.damage * (shape ? shape.scale : 1), part, hit, dir, shot);
+        const damage = shot.damage * (shape ? shape.scale : 1) * Twists.hitScale(e, shot);
+        // Share of it that gets past the enemy's energy shield (a room twist).
+        const through = Twists.soak(e, damage, hit.point, shot);
+        if (!through) {
+            return 'shell';
+        }
+        const kind = e.takeHit(damage * through, part, hit, dir, shot);
         this.dealt(e, before - Math.max(0, e.hp), hit.point, kind, shot);
+        Twists.afterHit(e, shot, hit.point);
         if (shape && shape.push && !e.dead && e.launch) {
             e.launch(shape.push, shape.stun);
         }
@@ -2062,8 +2118,10 @@ const Enemies = {
         const who = shot && (shot.owner || shot.by);
         if (!who || who === Players.local) {
             DamageNumbers.add(e.id, amount, point, kind);
+            Twists.onMyDamage(amount);
             if (kind === 'kill' && !e.def.noKill) {
                 RunStats.kill();
+                Twists.onMyKill();
             }
         }
     },
@@ -2091,7 +2149,17 @@ const Enemies = {
                 continue;
             }
             const before = e.hp;
+            const base = shot.damage;
+            shot.damage = base * Twists.hitScale(e, shot);
+            const through = Twists.soak(e, shot.damage * hits.length, hits[0].hit.point, shot);
+            if (!through) {
+                shot.damage = base;
+                best = best || 'shell';
+                continue;
+            }
+            shot.damage *= through;
             const res = e.takeBlast ? e.takeBlast(hits, shot) : hits.map(h => e.takeHit(shot.damage, h.part, h.hit, h.dir, shot)).pop();
+            shot.damage = base;
             const at = new THREE.Vector3();
             for (const h of hits) {
                 at.add(h.hit.point);
@@ -2198,7 +2266,7 @@ const Enemies = {
             const m = d.mesh;
             d.t += dt;
             if (!d.settled) {
-                d.vel.y -= GRAV * dt;
+                d.vel.y -= GRAV * Twists.gravity() * dt;
                 const nx = m.position.x + d.vel.x * dt;
                 const nz = m.position.z + d.vel.z * dt;
                 if (this.groundAt(nx, nz) > m.position.y + 0.15) {

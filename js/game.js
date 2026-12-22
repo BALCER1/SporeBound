@@ -26,6 +26,8 @@ const Game = {
         Levels.init();
         Shop.init();
         UniqueRoom.init();
+        Twists.init();
+        DevTwists.init();
         Arsenal.init();
         Vitals.init();
         Players.init();
@@ -214,6 +216,7 @@ const Game = {
         Levels.reset();
         Shop.reset();
         UniqueRoom.reset();
+        Twists.reset();
         Items.clear();
         Threat.start(difficulty || Settings.values.difficulty);
         Vitals.reset();
@@ -234,6 +237,8 @@ const Game = {
             RunMap.single('devitems');
         } else if (DevArena.isUnique(Rng.seed)) {
             RunMap.single('unique');
+        } else if (DevArena.isTwists(Rng.seed)) {
+            RunMap.single('devtwists');
         } else if (Events.fromSeed(Rng.seed)) {
             RunMap.single('event');
         } else {
@@ -302,6 +307,7 @@ const Game = {
         Player.reset(b);
         Life.enteredRoom();
         Arsenal.reset();
+        Twists.enter(key, node.type);
         Rng.use('spawn/' + key);
         Rng.think('ai/' + key);
         if (Coop.running && Net.isGuest) {
@@ -310,6 +316,7 @@ const Game = {
         } else {
             Enemies.load(b);
         }
+        Twists.loaded();
         scene.background = new THREE.Color(b.background);
         scene.fog = b.fog;
         // The stage number is on the run clock (js/threat.js).
@@ -334,6 +341,7 @@ const Game = {
         Sfx.stopMusic(1.5);
         Enemies.clear();
         Turrets.clear();
+        Twists.leave();
         GroundFX.clear();
         this.roomKey = '';
         this.present = false;
@@ -445,17 +453,20 @@ const Game = {
             if (this.state !== 'playing') {
                 Input.keys = {};
             }
+            // While a room twist's cards slide the player and the enemy side run in slow motion.
+            Twists.update(dt);
+            const slow = Twists.enemyClock();
             if (this.present && !Players.local.dead) {
                 if (Players.local.down || BossCam.active) {
                     Input.keys = {};
                 }
-                Player.update(dt);
+                Player.update(dt * Twists.playerClock());
             }
             Players.update(dt);
             if (!Loading.holds()) {
-                Enemies.update(dt);
+                Enemies.update(dt * slow);
                 Turrets.update(dt);
-                Threat.tick(dt);
+                Threat.tick(dt * slow);
             }
             Threat.updateHud(dt);
             Board.update(dt);

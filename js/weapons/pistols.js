@@ -656,7 +656,7 @@
             const q0 = new THREE.Vector3();
             const q1 = new THREE.Vector3();
             for (const e of Enemies.list) {
-                if (e.dead) {
+                if (e.dead || e.friend) {
                     continue;
                 }
                 q0.set(e.pos.x, e.pos.y + e.height * 0.1, e.pos.z);

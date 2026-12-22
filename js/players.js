@@ -29,6 +29,9 @@ const Players = {
             god: false,
             loading: false,
             loadT: 0,
+            spin: false,        // the room twist's cards are sliding for them (js/twists.js)
+            spinT: 0,
+            dash: false,        // mid-dash (the Dash twist)
             rv: '',
             rvT: 0,
             nav: { floor: 0, top: false, cells: [0, 0] },
@@ -83,7 +86,14 @@ const Players = {
         if (!p || p.down || p.god) {
             return 0;
         }
-        const dmg = Math.round(amount * this.damageScale);
+        const dmg = Math.round(Twists.taken(p, amount * this.damageScale, o));
+        if (!dmg && amount > 0) {
+            return 0;
+        }
+        if (p.friend) {
+            Twists.hurtFriend(p.friend, dmg);
+            return dmg;
+        }
         if (p.turret) {
             Turrets.hurt(p.turret, dmg);
             return dmg;
@@ -101,7 +111,7 @@ const Players = {
     // a guest through `onRemoteSlow` (Coop's `slow` message). Not skipped for god mode, so the
     // effect can still be tested; it never deals damage.
     slow(p, k, dur) {
-        if (!p || p.down || p.turret || !(dur > 0) || !(k >= 0 && k < 1)) {
+        if (!p || p.down || p.turret || p.friend || !(dur > 0) || !(k >= 0 && k < 1)) {
             return false;
         }
         if (p.local) {

@@ -994,7 +994,7 @@ class Shellcap extends Enemy {
         const root = this.root;
         root.position.set(this.pos.x, d.y - 1.3 * sink, this.pos.z);
         root.rotation.set(0, this.yaw, -d.side * 1.45 * fall);
-        root.scale.setScalar(1 - 0.4 * sink);
+        root.scale.setScalar(this.size * (1 - 0.4 * sink));
         this.eyeMat.color.copy(d.col).multiplyScalar(1 - fall);
         if (t < 1.5) {
             return false;
@@ -1047,7 +1047,7 @@ class Shellcap extends Enemy {
         const root = this.root;
         root.position.set(this.pos.x, this.visY, this.pos.z);
         root.rotation.set(0.18 * curl + d.tremble.x * 0.5, this.yaw, -d.side * 1.3 * roll + d.tremble.z);
-        root.scale.setScalar(1 - 0.06 * d.squeeze);
+        root.scale.setScalar(this.size * (1 - 0.06 * d.squeeze));
         root.updateMatrixWorld(true);
         const low = spanY(root, _span).x - this.visY;
         d.low += (low - d.low) * Math.min(1, dt * 25);
@@ -1736,7 +1736,8 @@ class Shellcap extends Enemy {
     }
 
     restWorld(i, out) {
-        const [bx, bz] = LIMB_REST[i];
+        const bx = LIMB_REST[i][0] * this.size;
+        const bz = LIMB_REST[i][1] * this.size;
         const s = Math.sin(this.yaw);
         const c = Math.cos(this.yaw);
         return out.set(this.pos.x + bx * c + bz * s, this.pos.y, this.pos.z - bx * s + bz * c);
@@ -3131,7 +3132,7 @@ class ShellcapMind extends HiveMind {
             if (Rng.ai() < 0.35 + near * 0.4 + (e.pack ? e.pack.aggression * 0.25 : 0.15)) {
                 e.cd.lunge = cfg.lungeCd;
                 e.blockT = 0;
-                e.action = { name: 'lunge', t: 0, dur: 1.6, wind: 0.38, hit: false, fly: false, lock: true };
+                e.action = { name: 'lunge', t: 0, dur: 1.6 / Twists.gravity(), wind: 0.38, hit: false, fly: false, lock: true };
                 e.thought = 'pouncing';
             }
         }
@@ -3244,7 +3245,7 @@ class ShellcapMind extends HiveMind {
                     const dz = P.z - e.pos.z;
                     const d = Math.hypot(dx, dz) || 1;
                     const vy = 3.8 + d * 0.32;
-                    const sp = Math.min(13, (d - 0.6) / (2 * vy / GRAV));
+                    const sp = Math.min(13, (d - 0.6) / (2 * vy / (GRAV * Twists.gravity())));
                     e.vel.set(dx / d * sp, vy, dz / d * sp);
                     e.onGround = false;
                     a.flyT = a.t;

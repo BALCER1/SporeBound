@@ -570,7 +570,7 @@ const Turrets = {
         const C = CONFIG.turret;
         const cands = [];
         for (const e of Enemies.list) {
-            if (e.dead || e.immune) {
+            if (e.dead || e.immune || e.friend) {
                 continue;
             }
             const a = this.angles(t, e);

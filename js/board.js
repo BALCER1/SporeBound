@@ -141,7 +141,7 @@ const Board = {
         const key = Game.roomKey;
         let left = 0;
         for (const e of Enemies.list) {
-            if (!e.dead && !e.def.noKill) {
+            if (Twists.foe(e)) {
                 left++;
             }
         }

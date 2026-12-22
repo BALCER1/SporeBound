@@ -197,6 +197,11 @@ const Life = {
 
     update(dt) {
         const L = Players.local;
+        // `noDeath`: a dev room nobody goes down in.
+        if (Vitals.dead && !L.down && Game.room && Game.room.noDeath) {
+            Vitals.dead = false;
+            Vitals.hp = Vitals.max;
+        }
         if (Vitals.dead && !L.down) {
             this.goDown();
         }

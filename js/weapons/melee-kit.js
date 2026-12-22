@@ -66,12 +66,12 @@ const MeleeKit = {
                 return;
             }
             const o = shot.origin;
-            const range = this.stats.range;
+            const range = this.stats.range * Twists.reach(this);
             const cos = Math.cos(this.assist * Math.PI / 180);
             let best = null;
             let bestD = Infinity;
             for (const e of Enemies.list) {
-                if (e.dead) {
+                if (e.dead || e.friend) {
                     continue;
                 }
                 const to = w.data.v.set(e.pos.x, e.pos.y + e.height * 0.5, e.pos.z).sub(o);

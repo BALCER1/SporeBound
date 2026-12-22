@@ -1256,7 +1256,7 @@ class Capling extends Enemy {
         const root = this.root;
         root.position.set(this.pos.x, this.visY - 0.14 * buckle * (1 - fall) + 0.15 * fall - 0.55 * sink, this.pos.z);
         root.rotation.set(d.fwd * 1.42 * fall, this.yaw, d.side * 0.15 * fall);
-        root.scale.setScalar(1 - 0.5 * sink);
+        root.scale.setScalar(this.size * (1 - 0.5 * sink));
 
         if (f >= 1 && !d.thumped) {
             d.thumped = true;
@@ -2071,7 +2071,7 @@ class CaplingMind extends HiveMind {
             return false;
         }
         e.cd.pounce = cfg.pounceCd + Rng.ai();
-        e.action = { name: 'pounce', t: 0, dur: 1.5, wind: cfg.pounceWind, hit: false, fly: false, lock: true };
+        e.action = { name: 'pounce', t: 0, dur: 1.5 / Twists.gravity(), wind: cfg.pounceWind, hit: false, fly: false, lock: true };
         e.stop();
         e.face(P.x, P.z);
         e.thought = 'pouncing';
@@ -2142,7 +2142,7 @@ class CaplingMind extends HiveMind {
                     const dz = tz - e.pos.z;
                     const d = Math.hypot(dx, dz) || 1;
                     const vy = cfg.pounceUp;
-                    const sp = Math.min(cfg.pounceSpeed, Math.max(0, d - 0.6) / (2 * vy / GRAV));
+                    const sp = Math.min(cfg.pounceSpeed, Math.max(0, d - 0.6) / (2 * vy / (GRAV * Twists.gravity())));
                     e.vel.set(dx / d * sp, vy, dz / d * sp);
                     e.onGround = false;
                     e.faceYaw = Math.atan2(dx, dz);

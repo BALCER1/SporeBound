@@ -124,24 +124,6 @@ Rooms.register('devitems', {
         ch.open += ((ch.t > 0 ? 1 : 0) - ch.open) * (1 - Math.exp(-dt * 10));
         ch.hinge.rotation.x = -1.6 * ch.open;
 
-        let best = null;
-        let bd = CONFIG.devItems.range;
-        if (Game.present && !Players.local.down) {
-            for (const u of room.uses) {
-                const d = Math.hypot(Player.pos.x - u.x, Player.pos.z - u.z);
-                if (d < bd) {
-                    bd = d;
-                    best = u;
-                }
-            }
-        }
-        if (!best) {
-            room.use = null;
-        } else if (!room.use || room.use.from !== best) {
-            room.use = { from: best, text: '', act: best.act };
-        }
-        if (room.use) {
-            room.use.text = best.text();
-        }
+        RoomKit.offerUse(room, CONFIG.devItems.range);
     }
 });

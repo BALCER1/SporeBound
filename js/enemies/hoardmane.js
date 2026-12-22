@@ -1529,7 +1529,7 @@ class Hoardmane extends Enemy {
     snd(name, pos) {
         const key = name.toLowerCase();
         const own = (this.def.sfx || 'hm') + '-' + key;
-        Sfx.clip(Sfx.files[own] ? own : 'hm-' + key, pos || this.pos, { reach: this.def.earshot || 1, rate: 0.95 + Math.random() * 0.1, gap: 0.04 });
+        Sfx.clip(Sfx.files[own] ? own : 'hm-' + key, pos || this.pos, { reach: this.def.earshot || 1, rate: (0.95 + Math.random() * 0.1) * Twists.pitch(), gap: 0.04 });
     }
 
     // The roar action's sound (the Hoard King plays a recording instead).

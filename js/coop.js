@@ -493,7 +493,7 @@ const Coop = {
         const r3 = v => Math.round(v * 1000) / 1000;
         const flags = (Player.onGround ? 1 : 0) | (L.sprinting ? 2 : 0) | (w.reloading ? 4 : 0) | (w.altHeld ? 8 : 0) |
             (w.zoom > 0.5 ? 16 : 0) | (L.inRoom && door && door.isOpen ? 32 : 0) | (L.down ? 64 : 0) | (L.dead ? 128 : 0) | (L.god ? 256 : 0) | (L.crouching ? 512 : 0) |
-            (L.loading ? 1024 : 0);
+            (L.loading ? 1024 : 0) | (L.spin ? 2048 : 0) | (L.dash ? 4096 : 0);
         const out = [
             Net.id, r2(Player.pos.x), r2(Player.pos.y), r2(Player.pos.z), r2(Player.vel.x), r2(Player.vel.y), r2(Player.vel.z),
             r3(Player.yaw), r3(Player.pitch), w.id, w.state, w.ammo, flags, Math.round(Vitals.hp / Vitals.max * 100),
@@ -537,6 +537,12 @@ const Coop = {
             p.loadT = now;
         }
         p.loading = loading;
+        const spin = !!(f & 2048);
+        if (spin && !p.spin) {
+            p.spinT = now;
+        }
+        p.spin = spin;
+        p.dash = !!(f & 4096);
         p.hpF = Math.max(0, Math.min(1, (+a[13] || 0) / 100));
         p.room = String(a[14] || '');
         p.rv = String(a[15] || '');
@@ -742,8 +748,10 @@ const Coop = {
             if (Array.isArray(d)) {
                 const point = new THREE.Vector3(+d[2] || 0, +d[3] || 0, +d[4] || 0);
                 DamageNumbers.add(d[0], +d[1] || 0, point, String(d[5]));
+                Twists.onMyDamage(+d[1] || 0);
                 if (d[5] === 'kill' && !Enemies.noKill.has(d[0])) {
                     RunStats.kill();
+                    Twists.onMyKill();
                 }
             }
         }
@@ -865,7 +873,9 @@ const Coop = {
         this.leftRoom = false;
         this.partyNode = node;
         this.partyKey = this.keyOf(node);
-        Game.enterRoom(node, () => Net.broadcast({ t: 'room', l: node.layer, i: node.index }));
+        Game.enterRoom(node, () => Net.broadcast({
+            t: 'room', l: node.layer, i: node.index, tw: Twists.current ? Twists.current.id : ''
+        }));
     },
 
     partyMoved(msg) {
@@ -876,6 +886,7 @@ const Coop = {
         }
         this.partyNode = node;
         this.partyKey = this.keyOf(node);
+        Twists.fromHost(this.partyKey, String(msg.tw || ''));
         // Anyone still on the event board now has `CONFIG.board.coopWait` seconds to choose.
         Board.hostMoved();
         if (Game.state === 'map' || Players.local.dead) {
