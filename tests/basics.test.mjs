@@ -1,0 +1,62 @@
+// The quick checks that need no room: game data, item pictures, the map, the item grid, saved settings.
+export default async function (t) {
+    t.report(await t.page(() => {
+        const r = [];
+        const ids = Items.order;
+        r.push(['every item has a name, a description and a real rarity',
+            ids.length > 0 && ids.every(id => Items.get(id).name && Items.get(id).desc && CONFIG.items.rarities[Items.get(id).rarity])]);
+        r.push(['Spore and EXP tables only name real enemies',
+            [...Object.keys(CONFIG.spores.drop), ...Object.keys(CONFIG.levels.exp)].every(k => Enemies.defs[k])]);
+
+        // 20 maps: starts at the start, ends at the boss, every room can be reached.
+        const bad = [];
+        const map = seed => {
+            Game.startRun(seed, 'normal');
+            return RunMap.layers.map(ns => ns.map(n => n.type + '>' + n.next.map(m => m.index)).join(' ')).join(' | ');
+        };
+        for (let s = 1; s <= 20; s++) {
+            map(s);
+            const L = RunMap.layers;
+            const seen = new Set(L[0]);
+            for (const n of seen) {
+                n.next.forEach(m => seen.add(m));
+            }
+            if (L[0][0].type !== 'start' || L[L.length - 1][0].type !== 'boss' || seen.size !== L.flat().length ||
+                !L.flat().every(n => Rooms.get(n.type))) {
+                bad.push(s);
+            }
+        }
+        r.push(['maps run from start to boss and every room can be reached', !bad.length, bad]);
+        r.push(['the same seed gives the same map, another seed another one', map(42) === map(42) && map(42) !== map(43)]);
+
+        // The item grid.
+        Items.clear();
+        const it = Items.give('sporeFang')[0];
+        r.push(['an item goes on the grid and gives its bonus', it.x === 0 && it.y === 0 && Items.mod('damage') > 1]);
+        r.push(['items cannot overlap or leave the grid',
+            !Items.fits(Items.owned, 'sporeFang', 0, 0, 0) && !Items.fits(Items.owned, 'sporeFang', -1, 0, 0)]);
+        Levels.add(Levels.need(1), 'dev');
+        r.push(['enough EXP gives a level', Levels.level === 2]);
+        Game.startRun(1, 'normal');
+        r.push(['a new run starts empty', !Items.owned.length && Levels.level === 1 && Spores.total === 0]);
+        return r;
+    }));
+
+    const missing = await t.page(() => Promise.all(Items.order.map(id => new Promise(done => {
+        const img = new Image();
+        img.onload = () => done(null);
+        img.onerror = () => done(id);
+        img.src = 'media/items/' + id + '.png';
+    }))).then(a => a.filter(Boolean)));
+    t.equal('every item picture loads', missing, []);
+
+    await t.page(() => {
+        Settings.set('fov', 100);
+        const s = JSON.parse(localStorage.getItem('sporebound.settings'));
+        s.expColor = 'junk';
+        localStorage.setItem('sporebound.settings', JSON.stringify(s));
+    });
+    await t.reload();
+    t.ok('settings survive a reload and bad saved ones fall back',
+        await t.page(() => Settings.values.fov === 100 && Settings.values.expColor === Settings.defaults.expColor));
+}

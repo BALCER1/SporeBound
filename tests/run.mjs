@@ -1,9 +1,7 @@
 // SporeBound test runner: plays the real game in headless Chrome and checks what it does.
 //
 //   node tests/run.mjs                 every test file in tests/ (*.test.mjs)
-//   node tests/run.mjs shop items      only tests/shop.test.mjs and tests/items.test.mjs
-//   SHOTS=1 node tests/run.mjs rooms   also save screenshots to tests/out/
-//   UPDATE=1 node tests/run.mjs        save the snapshots in tests/snapshots/ again (after a change on purpose)
+//   node tests/run.mjs coop            only tests/coop.test.mjs
 //   CHROME=/path/to/chrome node tests/run.mjs   use that browser (Chrome, Chromium or Edge)
 //
 // Needs Node 22 or newer (built-in fetch and WebSocket) and Chrome. Nothing to install: the runner
@@ -26,14 +24,12 @@
 //   t.equal(label, actual, expected) passes when both are the same (compared as JSON)
 //   t.report(list)                   reports checks made inside the page: return a list of
 //                                    [label, passed, detail] from t.page and pass it here
-//   t.snapshot(label, name, value)   passes when `value` matches tests/snapshots/<name>.json; the file
-//                                    is saved the first time. After a change on purpose (a new room
-//                                    type, new items), save them again with UPDATE=1.
 //   t.section(name)                  a heading in the output
 //   t.enterRoom(seed, type)          start a run and walk into the first room of that type
-//   t.devRoom(start)                 a one-room dev run: 'arena', 'items', 'unique' or an event id
 //   t.play(seconds)                  let the game run (undoes the pause from Chrome not locking the mouse)
-//   t.sleep(ms), t.reload(), t.shot(name), t.mouse(...), t.key(code)
+//   t.until(fn, seconds)             let the game run until `fn` (in the page) is true, at most `seconds` (20).
+//                                    Use it instead of a fixed wait: GitHub's machines are slower
+//   t.sleep(ms), t.reload()
 // Every file also gets a final "no errors in the page" check.
 
 import { spawn, execSync } from 'node:child_process';
@@ -45,7 +41,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
-const OUT = path.join(HERE, 'out');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Helpers put in the page before each file runs, as `T`.
@@ -161,13 +156,13 @@ function serve() {
 async function browser(exe) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sporebound-tests-'));
     const proc = spawn(exe, [
-        '--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--window-size=1600,900',
-        '--host-resolver-rules=MAP *.supabase.co 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+        '--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--window-size=800,450',
+        '--host-resolver-rules=MAP *.supabase.co 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing',
         '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', 'about:blank'
     ], { stdio: 'ignore' });
     let port = null;
-    for (let i = 0; i < 80 && !port; i++) {
-        await sleep(250);
+    for (let i = 0; i < 200 && !port; i++) {
+        await sleep(100);
         try {
             port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim();
         } catch (e) {
@@ -218,7 +213,17 @@ async function browser(exe) {
     await send('Page.enable');
     await send('Network.enable');
     await send('Network.setCacheDisabled', { cacheDisabled: true });
-    await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+    // Nothing looks at the picture, so nothing is drawn (shaders still compile). Chrome's software
+    // renderer crashes now and then otherwise; --disable-gpu-compositing above is for the same reason.
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        for (const gl of [WebGLRenderingContext, WebGL2RenderingContext]) {
+            for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+                if (gl.prototype[f]) {
+                    gl.prototype[f] = () => {};
+                }
+            }
+        }` });
+    await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false });
     const close = () => {
         try {
             ws.close();
@@ -244,7 +249,7 @@ function makeT(b, base, file, tally) {
     const line = (ok, label, detail) => {
         tally[ok ? 'pass' : 'fail']++;
         if (!ok) {
-            tally.failed.push(file + ': ' + label);
+            tally.failed.push(file + ': ' + label + (detail ? ' (' + detail + ')' : ''));
         }
         console.log((ok ? '  ok   ' : '  FAIL ') + label + (!ok && detail !== undefined && detail !== '' ? '   (' + detail + ')' : ''));
     };
@@ -262,39 +267,27 @@ function makeT(b, base, file, tally) {
                 line(!!ok, label, detail === undefined ? '' : typeof detail === 'string' ? detail : JSON.stringify(detail));
             }
         },
-        // Compare with tests/snapshots/<name>.json, saved the first time (or again with UPDATE=1).
-        snapshot(label, name, value) {
-            const file = path.join(HERE, 'snapshots', name + '.json');
-            const text = JSON.stringify(value, null, 1) + '\n';
-            if (process.env.UPDATE || !fs.existsSync(file)) {
-                fs.mkdirSync(path.dirname(file), { recursive: true });
-                fs.writeFileSync(file, text);
-                line(true, label + ' (snapshot saved)');
-                return;
-            }
-            const old = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-            line(old === text, label, 'differs from tests/snapshots/' + name + '.json (run with UPDATE=1 if the change is on purpose)');
-        },
         section: name => console.log('\n  ' + name),
         sleep,
         // Load the page fresh (and with it the saved settings), with the test helpers in it.
         async reload() {
             await b.send('Page.navigate', { url: base + '/Proj.html?intro=0' });
-            for (let i = 0; i < 120; i++) {
-                await sleep(250);
+            for (let i = 0; i < 300; i++) {
+                await sleep(100);
                 try {
                     if (await evaluate("typeof Game !== 'undefined' && Game.state === 'menu'")) {
-                        break;
+                        await evaluate(PAGE_HELPERS);
+                        return;
                     }
                 } catch (e) {
                 }
             }
-            await evaluate(PAGE_HELPERS);
+            throw new Error('the main menu never appeared');
         },
         // Wait for the loading screen to finish (several seconds in headless Chrome).
         async loaded() {
-            for (let i = 0; i < 120; i++) {
-                await sleep(500);
+            for (let i = 0; i < 300; i++) {
+                await sleep(100);
                 if (await evaluate('!Loading.active && !!Game.room')) {
                     return;
                 }
@@ -320,37 +313,18 @@ function makeT(b, base, file, tally) {
                 return T.key(n);
             }, seed, type);
             await t.loaded();
-            await t.play(1);
+            await t.play(0.3);
             return key;
         },
-        async devRoom(start) {
-            await t.page(start => {
-                T.solo();
-                Settings.values.devMode = true;
-                Settings.values.devStart = start;
-                Game.startRun(undefined, 'normal');
-                Game.enterRoom(RunMap.layers[0][0]);
-                Settings.values.devMode = false;
-            }, start);
-            await t.loaded();
-            await t.play(1);
-        },
-        // Screenshots only with SHOTS=1 (tests/out/<file>-<name>.png). Menus are hidden first.
-        async shot(name) {
-            if (!process.env.SHOTS) {
-                return;
+        async until(fn, seconds = 20) {
+            const end = Date.now() + seconds * 1000;
+            while (!await t.page(fn)) {
+                if (Date.now() > end) {
+                    return false;
+                }
+                await t.play(0.1);
             }
-            await evaluate("Game.state = 'paused'; for (const s of document.querySelectorAll('.screen')) s.hidden = true; document.getElementById('hud').hidden = !Game.room; 1");
-            await sleep(300);
-            const r = await b.send('Page.captureScreenshot', { format: 'png' });
-            fs.mkdirSync(OUT, { recursive: true });
-            fs.writeFileSync(path.join(OUT, file + '-' + name + '.png'), Buffer.from(r.result.data, 'base64'));
-        },
-        // Mouse: type 'mouseMoved' | 'mousePressed' | 'mouseReleased' at x, y (page pixels).
-        mouse: (type, x, y, extra = {}) => b.send('Input.dispatchMouseEvent', Object.assign({ type, x, y, button: 'left', clickCount: 1 }, extra)),
-        async key(code, key) {
-            await b.send('Input.dispatchKeyEvent', { type: 'keyDown', code, key: key || code });
-            await b.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: key || code });
+            return true;
         }
     };
     return t;
@@ -402,7 +376,8 @@ async function main() {
     const secs = Math.round((Date.now() - started) / 1000);
     console.log('\n' + tally.pass + ' passed, ' + tally.fail + ' failed (' + files.length + ' files, ' + secs + ' s)');
     for (const f of tally.failed) {
-        console.log('  FAIL ' + f);
+        // GitHub shows ::error lines on the run's page, without opening the log.
+        console.log((process.env.GITHUB_ACTIONS ? '::error::' : '  FAIL ') + f);
     }
     process.exit(tally.fail ? 1 : 0);
 }

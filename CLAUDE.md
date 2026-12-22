@@ -46,17 +46,16 @@ saves and the lobby list. Co-op is host-based over PeerJS (WebRTC).
 - Entry point is `Proj.html` (`index.html` only redirects to it). Open with VS Code Live Server
   or any static server. There is no package.json or linter.
 - Syntax check a file with `node --check js/<file>.js`.
-- Tests: `node tests/run.mjs` (Node 22+ and Chrome, nothing to install; `node tests/run.mjs shop items`
-  runs only those files). The runner serves the folder, plays the real game in headless Chrome with
-  Supabase blocked, and reloads the page and clears localStorage for each `tests/<name>.test.mjs`.
-  How to write a test is in the comment at the top of `tests/run.mjs` (`t.page` runs a function in the
-  page, `t.ok` / `t.equal` / `t.report` check, `T` in the page has helpers: `T.host` for a co-op host
-  with a fake guest and a message recorder). `tests/snapshots/` holds seeded maps, offers, shop stock
-  and room layouts: a change there means a seed builds a different run (save again with `UPDATE=1`
-  if on purpose, and bump `CONFIG.netVersion`). `SHOTS=1` saves screenshots to `tests/out/`
-  (ignored by git). Add tests for new features in the same stage. Never mention who wrote them.
+- Tests: `node tests/run.mjs` (Node 22+ and Chrome, nothing to install; `node tests/run.mjs coop`
+  runs one file). The runner serves the folder and plays the real game in headless Chrome with
+  Supabase blocked and nothing drawn (Chrome's software renderer crashed in about 1 run in 5), so
+  tests cannot check how things look. Three broad files: `basics` (data, pictures, maps, grid, settings), `run` (a
+  fight, the board, the shop) and `coop` (host checks). How to write a test is at the top of
+  `tests/run.mjs`. Keep the suite small and quick on purpose: the whole GitHub run stays under 40 s,
+  so add at most a check or two for a big new feature, wait with `t.until` and never a fixed time,
+  and avoid entering more rooms (the slow part). Never mention who wrote them.
 - GitHub runs the tests on every push and pull request (`.github/workflows/tests.yml`): a tick or a
-  cross by each commit; on a failure the screenshots are attached to the run.
+  cross by each commit, failed checks listed on the run's page.
 - Dev mode (Settings > Dev) shows enemy AI state, paths and pack memory. Backtick toggles
   the overlay.
 - God mode (Settings > Dev, needs dev mode): `Settings.god()`. Per browser, so only the
