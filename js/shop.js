@@ -261,10 +261,15 @@ const Shop = {
         const wood = 0x6b4a2f;
         const dark = 0x3e2a1b;
         const hex = new THREE.Color(color).getHex();
-        // Back shelf, with boards and a few jars.
-        b.box(X(A.shelf), 0, z, 0.5, 2.1, w, dark);
-        for (const y of [0.75, 1.3, 1.85]) {
-            b.deco(X(A.shelf + 0.1), y, z, 0.42, 0.05, w - 0.1, wood);
+        // Back shelf: an open case (back, sides, top) with boards and a few jars.
+        b.solid(X(A.shelf), 0, z, 0.5, 2.1, w);
+        b.deco(X(0.04), 0, z, 0.08, 2.1, w, dark);
+        b.deco(X(A.shelf), 2.04, z, 0.5, 0.06, w, dark);
+        for (const s of [-1, 1]) {
+            b.deco(X(A.shelf), 0, z + s * (w / 2 - 0.03), 0.5, 2.04, 0.06, dark);
+        }
+        for (const y of [0.75, 1.2, 1.65]) {
+            b.deco(X(A.shelf + 0.02), y, z, 0.42, 0.05, w - 0.12, wood);
             for (let k = 0; k < 4; k++) {
                 const jar = [0x8fd6a4, 0xc99872, 0x9fc3d8, 0xe8c36a][(k + Math.round(y * 4)) % 4];
                 b.deco(X(A.shelf + 0.12), y + 0.05, z - w / 2 + 0.35 + k * (w - 0.7) / 3, 0.18, 0.22, 0.18, jar);
@@ -301,11 +306,12 @@ const Shop = {
         sign.position.set(X(run - 0.05), 2.98, z);
         sign.rotation.y = -side * Math.PI / 2;
         b.group.add(sign);
-        // The item's picture on the counter, turned toward the camera each frame.
+        // The item's picture on the counter, turned toward the camera each frame. It stands to the
+        // buyer's left, clear of the shopkeeper and of the prompt in the middle of the screen.
         const s = Math.min(0.4, 0.62 / Math.max(pw, ph));
         const pic = new THREE.Mesh(new THREE.PlaneGeometry(pw * s, ph * s),
             new THREE.MeshBasicMaterial({ map: this.texture(picture), alphaTest: 0.5, side: THREE.DoubleSide }));
-        pic.position.set(X(A.counter), 1.08 + ph * s / 2, z);
+        pic.position.set(X(A.counter), 1.08 + ph * s / 2, z - side * Math.min(0.65, w / 2 - 0.45));
         pic.userData.y = pic.position.y;
         b.group.add(pic);
         const at = this.front(side, z);
@@ -461,6 +467,6 @@ const Shop = {
         }
         const price = Items.value(st.id);
         return key + ': buy ' + def.name + ' (' + def.rarity + ') for ' + price + ' Spores' +
-            (have < price ? '  (you have ' + have + ')' : '');
+            (have < price ? '  (you have ' + have + ')' : '') + '\n' + def.desc;
     }
 };

@@ -284,7 +284,8 @@ const Game = {
         }
         scene.background = new THREE.Color(b.background);
         scene.fog = b.fog;
-        this.el.stageLabel.textContent = `Stage ${node.layer + 1} / ${RunMap.layers.length} - ${b.event ? Events.get(b.event).name : this.def.name}` +
+        // The stage number is on the run clock (js/threat.js).
+        this.el.stageLabel.textContent = (b.event ? Events.get(b.event).name : this.def.name) +
             (Settings.values.devMode ? ` - seed ${Rng.seed}` : '');
     },
 

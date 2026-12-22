@@ -1302,7 +1302,7 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 - Use `Rng.ai()` for enemy decisions. It runs on the host only and will not replay identically,
   because it depends on player input and frame timing.
 - Bullet spread (`WeaponKit.cone`) and all effects stay on `Math.random`.
-- Dev mode has a "Run seed" field (Settings > Dev). The seed shows next to the stage name (dev mode)
+- Dev mode has a "Run seed" field (Settings > Dev). The seed shows next to the room name (dev mode; the stage number is only on the run clock)
   and on the death and run complete screens, with a copy button, as the number that field accepts.
   Test starts (test arena, boss) are picked from a list instead: see "DEV seed test arena".
 

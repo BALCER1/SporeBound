@@ -16,8 +16,8 @@ const Life = {
         const hud = document.getElementById('hud');
         const center = document.createElement('div');
         center.style.cssText = 'position:fixed;left:50%;top:63%;transform:translateX(-50%);min-width:15rem;text-align:center;color:var(--hud-text);' +
-            'font:600 .875rem var(--hud-font);letter-spacing:.03em;text-shadow:var(--hud-shadow)';
-        center.innerHTML = '<div data-t></div><div data-w style="height:6px;margin-top:6px;background:rgba(10,13,20,.6);border:1px solid var(--hud-line);border-radius:3px;overflow:hidden">' +
+            'font:600 .875rem var(--hud-font);letter-spacing:.03em;text-shadow:var(--hud-shadow);white-space:pre-line';
+        center.innerHTML = '<div data-t style="display:inline-block;padding:5px 12px;background:var(--hud-panel);border-radius:6px"></div><div data-w style="height:6px;margin-top:6px;background:rgba(10,13,20,.6);border:1px solid var(--hud-line);border-radius:3px;overflow:hidden">' +
             '<i data-b style="display:block;height:100%;width:0;background:var(--hud-ok)"></i></div>';
         hud.appendChild(center);
 
