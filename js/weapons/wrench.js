@@ -1,5 +1,6 @@
-// Wrench: a rough placeholder. LMB is a one-handed swing (see MeleeKit). RMB places a turret
-// where you are looking (see js/turrets.js, numbers in CONFIG.turret).
+// Wrench (rough model). LMB is a one-handed swing (see MeleeKit) that marks the enemy it hits: your
+// turrets aim at it first and hit it harder. Tapping RMB places the chosen turret where you are looking,
+// holding it opens a wheel to choose another kind (js/turrets.js, numbers in CONFIG.turret).
 Weapons.register('wrench', MeleeKit.def({
     name: 'Wrench',
     altName: 'Turret',
@@ -33,16 +34,49 @@ Weapons.register('wrench', MeleeKit.def({
 
     initExtra(w) {
         w.data.placeT = -9;
+        w.data.holdT = -1;      // seconds RMB has been down, -1 when it is not
     },
 
-    // RMB: place a turret. Teammates' copies only play the thrust.
+    // RMB: a tap places a turret, holding it opens the wheel.
     altPress(w) {
-        if (w.state !== 'ready' && w.state !== 'draw') {
+        if (!w.remote && (w.state === 'ready' || w.state === 'draw')) {
+            w.data.holdT = 0;
+        }
+    },
+
+    altTick(w, dt) {
+        const d = w.data;
+        if (w.remote || d.holdT < 0) {
             return;
         }
-        if (w.remote || Turrets.place()) {
-            w.data.placeT = w.time;
+        d.holdT += dt;
+        if (d.holdT >= CONFIG.turret.wheel.hold) {
+            Turrets.openWheel();
         }
+    },
+
+    // Let go: before the wheel opened it was a tap, which places a turret.
+    altRelease(w) {
+        const d = w.data;
+        if (w.remote || d.holdT < 0) {
+            return;
+        }
+        d.holdT = -1;
+        if (!Turrets.closeWheel(true) && Turrets.place()) {
+            d.placeT = w.time;
+        }
+    },
+
+    cancel(w) {
+        w.data.holdT = -1;
+        if (!w.remote) {
+            Turrets.closeWheel(false);
+        }
+    },
+
+    // Host: every enemy a swing hits, a guest's swings included.
+    struck(shot, e) {
+        Turrets.mark(shot.by, e);
     },
 
     // Quick downward thrust when a turret is placed.
@@ -59,10 +93,12 @@ Weapons.register('wrench', MeleeKit.def({
     },
 
     meter(w) {
-        return Turrets.cooldownLeft() > 0 ? 1 - Turrets.cooldownLeft() / CONFIG.turret.placeCooldown : 0;
+        const c = Turrets.cooldown();
+        return c.left > 0 ? 1 - c.left / c.of : 0;
     },
 
     status() {
-        return 'Turrets ' + Turrets.mine() + ' / ' + CONFIG.turret.max;
+        const c = Turrets.cooldown();
+        return CONFIG.turret.kinds[Turrets.kind].name + (c.left > 1 ? ' ' + Math.ceil(c.left) + 's' : '') + '  ·  ' + Turrets.mine() + ' / ' + CONFIG.turret.max;
     }
 }));

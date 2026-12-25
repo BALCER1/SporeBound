@@ -1163,7 +1163,24 @@ class Weapon {
         }
     }
 
+    // Plays this weapon's sound `<id>-<name>` if `Sfx.files` has one: at full level in the player's own
+    // hands, placed in the room for a teammate's copy. Attacks play their mode's sound or else `fire`
+    // (`fire`), weapon states the one named after them (`setState`: reload, charge, throw, slam...).
+    sound(name, o = {}) {
+        const key = this.id + '-' + name;
+        if (!Sfx.files[key]) {
+            return false;
+        }
+        const C = CONFIG.sfx.weapons;
+        const pos = this.remote ? _wv.setFromMatrixPosition((this.root.parent || this.root).matrixWorld) : null;
+        Sfx.clip(key, pos, Object.assign({ gap: 0.03, gain: this.remote ? C.others : C.own, rate: 1 + (Math.random() - 0.5) * C.vary }, o));
+        return true;
+    }
+
     setState(s, blend = true) {
+        if (s !== this.state) {
+            this.sound(s);
+        }
         this.state = s;
         this.actT = 0;
         this.prevActT = -1e-4;
@@ -1212,6 +1229,9 @@ class Weapon {
         this.buffer = 0;
         this.fireT = 0;
         this.prevFireT = -1e-4;
+        if (!this.sound(this.lastMode)) {
+            this.sound('fire');
+        }
 
         const k = this.stats.kick;
         const ks = (o.kickScale || 1) * 22;
@@ -1249,6 +1269,9 @@ class Weapon {
         if (this.def.onTrace) {
             this.def.onTrace(this, shot);
         }
+        if (this.melee && !this.remote && shot.hits && shot.hits.some(h => h && Weapons.get('hammer').enemyOf(h.object))) {
+            this.sound('hit');
+        }
         if (this.onShot) {
             this.onShot(shot);
         }
@@ -1272,6 +1295,7 @@ class Weapon {
     }
 
     reportHits(hits, extra = {}) {
+        this.sound('hit');
         if (this.onShot) {
             this.onShot(Object.assign({ weapon: this.id, damage: this.stats.damage, dirs: [], hits }, extra));
         }
@@ -1299,7 +1323,7 @@ class Weapon {
             dirs,
             damage: o.damage || this.stats.damage,
             mode: this.lastMode,
-            range: this.stats.range * Twists.reach(this.def),
+            range: (o.range || this.stats.range) * Twists.reach(this.def),
             muzzle,
             side
         };
@@ -1320,6 +1344,7 @@ class Weapon {
             this.setState('ready');
         }
         if (this.state === 'reload' && this.actT >= st.reloadTime) {
+            this.sound('ready');
             this.ammo = st.mag;
             this.setState('ready');
         }

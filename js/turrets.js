@@ -1,4 +1,12 @@
-// Turrets placed with the wrench's RMB (rough placeholder ability). Numbers in CONFIG.turret.
+// Turrets placed with the wrench's RMB (rough models). Numbers in CONFIG.turret: shared ones, then one
+// block per kind (`kinds`, read as `t.cfg`). Three kinds, chosen on a wheel (hold RMB, `openWheel`):
+//   gun    shoots.
+//   slime  weak shots that slow what they hit (`Enemies.slow`).
+//   heal   a glowing jar that heals its owner within `range` while enemies are alive, until `total` HP
+//          is used up. One can be built every `cooldown` s.
+//
+// The wrench's swing marks an enemy (`mark`, host, one per player): that player's turrets aim at it
+// first and hit it harder. Only its owner sees the mark and only the owner's turrets care.
 //
 // The host (or singleplayer) owns every turret and runs it. For `warmup` s after placing it rises
 // into place; then it looks for the nearest enemy within `range` that it can see from its head and
@@ -20,18 +28,26 @@
 // shows the local player's turret slots and the placing cooldown while the wrench is held. Dev mode
 // with the overlay on shows a stats label over each turret and its range as a ring on the floor.
 //
-// Co-op: a guest sends `tp` (place: position, yaw) and the host checks it. The host broadcasts the
-// whole list as `tl` (room key, [id, owner, x, y, z, yaw, hp %, age, aim yaw, aim pitch] per turret)
-// whenever it changes and every `sync` s while any exist, and `tf` (id, hit point) per shot for the
-// tracer and flash.
+// Co-op: a guest sends `tp` (place: position, yaw, kind) and the host checks it. The host broadcasts the
+// whole list as `tl` (room key, [id, owner, x, y, z, yaw, hp %, age, aim yaw, aim pitch, kind, jar left %]
+// per turret, and the marks `m`: [owner, enemy id, seconds left]) whenever it changes and every `sync` s
+// while any exist, `tf` (id, hit point, slowed enemy id) per shot for the tracer and flash, and `th` (id,
+// HP) per heal, which the owner's client applies.
 const Turrets = {
     list: [],
     tracers: [],
     group: null,
     nextId: 1,
+    KINDS: ['gun', 'slime', 'heal'],        // sent by index: only add to the end
+    kind: 'gun',            // the local player's choice
     placedAt: -99,
+    healAt: -99,
+    time: 0,                // seconds of play, for the marks
+    marks: new Map(),       // owner id -> { e, until }
+    wheel: { open: false, x: 0, y: 0, pick: '' },
     dirty: false,
     syncT: 0,
+    healColor: new THREE.Color(0xff7fa6),
     _kit: null,
     _v: null,
     _v2: null,
@@ -48,6 +64,12 @@ const Turrets = {
         Net.on('tp', (msg, from) => this.request(msg, from));
         Net.on('tl', msg => this.applyList(msg));
         Net.on('tf', msg => this.applyFire(msg));
+        Net.on('th', msg => this.applyHeal(msg));
+        Sfx.preload(Sfx.group('turret-'));
+    },
+
+    sound(name, pos, o) {
+        Sfx.clip('turret-' + name, pos, Object.assign({ gap: 0.04, gain: CONFIG.sfx.weapons.others, rate: 0.96 + Math.random() * 0.08 }, o));
     },
 
     // The host or singleplayer runs turrets; guests only draw the host's.
@@ -59,8 +81,13 @@ const Turrets = {
         return performance.now() / 1000;
     },
 
-    cooldownLeft() {
-        return Math.max(0, CONFIG.turret.placeCooldown - (this.now() - this.placedAt));
+    // How long until the local player may place the chosen kind: { left, of } seconds.
+    cooldown() {
+        const C = CONFIG.turret;
+        const now = this.now();
+        const place = Math.max(0, C.placeCooldown - (now - this.placedAt));
+        const heal = this.kind === 'heal' ? Math.max(0, C.kinds.heal.cooldown - (now - this.healAt)) : 0;
+        return heal > place ? { left: heal, of: C.kinds.heal.cooldown } : { left: place, of: C.placeCooldown };
     },
 
     localId() {
@@ -142,7 +169,14 @@ const Turrets = {
                 barBack: new THREE.BoxGeometry(0.5, 0.06, 0.01),
                 tracer: new THREE.BoxGeometry(0.02, 0.02, 1),
                 tracerGlow: new THREE.BoxGeometry(0.09, 0.09, 1),
-                ring: new THREE.BufferGeometry().setFromPoints(ring)
+                ring: new THREE.BufferGeometry().setFromPoints(ring),
+                // Slime: a fat tank with a cap and a stubby nozzle. Healing: a jar on a stand with a lid.
+                tank: new THREE.SphereGeometry(0.19, 12, 9),
+                cap: new THREE.CylinderGeometry(0.07, 0.09, 0.07, 8),
+                nozzle: this.along(new THREE.CylinderGeometry(0.05, 0.085, 0.24, 8), -0.26),
+                stand: new THREE.CylinderGeometry(0.16, 0.1, 0.16, 8),
+                jar: new THREE.CylinderGeometry(0.15, 0.17, 0.42, 10),
+                lid: new THREE.CylinderGeometry(0.12, 0.17, 0.08, 10)
             };
         }
         if (!unlit) {
@@ -150,6 +184,12 @@ const Turrets = {
             const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
             unlit = {
                 eye: new THREE.MeshBasicMaterial({ color: 0xffb347 }),
+                slimeEye: new THREE.MeshBasicMaterial({ color: 0x9dff6a }),
+                jar: new THREE.MeshBasicMaterial({ color: 0xff8fb4 }),
+                slimeTracer: new THREE.MeshBasicMaterial(Object.assign({ color: 0xd8ffb8, opacity: 0.95 }, add)),
+                slimeTracerGlow: new THREE.MeshBasicMaterial(Object.assign({ color: 0x6fe03a, opacity: 0.4 }, add)),
+                slimeGlow: new THREE.SpriteMaterial(Object.assign({ map: tex, color: 0x7dff4a, opacity: 0.85 }, add)),
+                healGlow: new THREE.SpriteMaterial(Object.assign({ map: tex, color: 0xff6f9c, opacity: 0.8 }, add)),
                 barBack: new THREE.MeshBasicMaterial({ color: 0x101010, transparent: true, opacity: 0.6, depthWrite: false }),
                 bar: new THREE.MeshBasicMaterial({ color: 0x7dff9a }),
                 tracer: new THREE.MeshBasicMaterial(Object.assign({ color: 0xfff1c4, opacity: 0.95 }, add)),
@@ -165,13 +205,22 @@ const Turrets = {
             lv, geo, unlit,
             mat: Object.assign({
                 body: lit({ color: 0x5c656e, roughness: 0.5, metalness: 0.5 }),
-                dark: lit({ color: 0x2c3136, roughness: 0.7 })
+                dark: lit({ color: 0x2c3136, roughness: 0.7 }),
+                rust: lit({ color: 0x8a5a38, roughness: 0.8, metalness: 0.2 }),
+                tank: lit({ color: 0x5fae3c, roughness: 0.35 })
             }, unlit)
         };
         return this._kit;
     },
 
-    model() {
+    // Moves an upright cylinder so it lies along the barrel, its middle at `z`.
+    along(geo, z) {
+        geo.rotateX(-Math.PI / 2);
+        geo.translate(0, 0, z);
+        return geo;
+    },
+
+    model(kind = 'gun') {
         const C = CONFIG.turret;
         const { geo: G, mat: M } = this.kit();
         const obj = new THREE.Group();
@@ -182,13 +231,35 @@ const Turrets = {
         obj.add(head);
         const tiltG = new THREE.Group();
         head.add(tiltG);
-        tiltG.add(new THREE.Mesh(G.head, M.body), new THREE.Mesh(G.barrel, M.dark));
-        const eye = new THREE.Mesh(G.eye, M.eye);
-        eye.position.set(0, 0.04, -0.151);
-        const glow = new THREE.Sprite(M.glow);
-        glow.position.set(0, 0.04, -0.17);
-        glow.scale.setScalar(0.42);
-        const flash = new THREE.Sprite(M.flash);
+        let eye;
+        let glow;
+        const put = (geo, mat, x, y, z) => {
+            const m = new THREE.Mesh(geo, mat);
+            m.position.set(x, y, z);
+            tiltG.add(m);
+            return m;
+        };
+        if (kind === 'slime') {
+            put(G.tank, M.tank, 0, 0.06, 0.04);
+            put(G.cap, M.rust, 0, 0.27, 0.04);
+            put(G.nozzle, M.dark, 0, 0, 0);
+            eye = new THREE.Mesh(G.eye, M.slimeEye);
+            glow = new THREE.Sprite(M.slimeGlow);
+        } else if (kind === 'heal') {
+            put(G.stand, M.rust, 0, -0.2, 0);
+            put(G.lid, M.dark, 0, 0.35, 0);
+            // `juice` sinks to the bottom of the jar as it is used up.
+            eye = new THREE.Mesh(G.jar, M.jar);
+            glow = new THREE.Sprite(M.healGlow);
+        } else {
+            tiltG.add(new THREE.Mesh(G.head, M.body), new THREE.Mesh(G.barrel, M.dark));
+            eye = new THREE.Mesh(G.eye, M.eye);
+            glow = new THREE.Sprite(M.glow);
+        }
+        const jar = kind === 'heal';
+        eye.position.set(0, jar ? 0.1 : 0.04, jar ? 0 : kind === 'slime' ? -0.155 : -0.151);
+        glow.position.set(0, jar ? 0.1 : 0.04, jar ? 0 : -0.17);
+        const flash = new THREE.Sprite(kind === 'slime' ? M.slimeGlow : M.flash);
         flash.position.set(0, 0, -C.barrel);
         flash.visible = false;
         tiltG.add(eye, glow, flash);
@@ -199,15 +270,26 @@ const Turrets = {
         fill.position.set(-0.24, 0, 0.008);
         bar.add(back, fill);
         obj.add(bar);
-        return { obj, head, tiltG, eye, glow, flash, bar, fill };
+        // The healing jar's reach, drawn on the floor.
+        let area = null;
+        if (jar) {
+            area = TwistKit.pic('weapons/fx/heal-ring', 'soft', 'floor');
+            area.position.y = 0.05;
+            area.scale.setScalar(C.kinds.heal.range * 2);
+            obj.add(area);
+        }
+        return { obj, head, tiltG, eye, glow, flash, bar, fill, area };
     },
 
     // Loading screen: one of everything, so no turret shader compiles mid-run.
     warm(parent) {
         const K = this.kit();
-        const m = this.model();
-        m.flash.visible = true;
-        parent.add(m.obj);
+        for (const kind of this.KINDS) {
+            const m = this.model(kind);
+            m.flash.visible = true;
+            parent.add(m.obj);
+        }
+        parent.add(TwistKit.pic('weapons/fx/mark', 'soft', 'face'));
         parent.add(new THREE.Mesh(K.geo.tracer, K.mat.tracer), new THREE.Mesh(K.geo.tracerGlow, K.mat.tracerGlow));
         parent.add(new THREE.LineLoop(K.geo.ring, K.mat.ring), this.lineTo(K.mat.aimLine));
     },
@@ -239,6 +321,119 @@ const Turrets = {
             n: -1
         };
         this.hud.cool.setAttribute('d', this.arc(24, 0, 359.9));
+        this.makeWheel();
+    },
+
+    // ------------------------------------------------------------------ the kind wheel
+
+    // Line icons on a 24 x 24 grid.
+    ICONS: {
+        gun: 'M4 9h9v6H4z M13 11h7v2h-7 M8 15v5 M5 20h6',
+        slime: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z M9.5 15a2.5 2.5 0 0 0 2.5 2.5',
+        heal: 'M8 7h8v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z M7 4h10v3H7z M12 11v6 M9 14h6'
+    },
+
+    // What each choice says under its name.
+    kindText(kind) {
+        const K = CONFIG.turret.kinds[kind];
+        return kind === 'heal' ? 'Heals you' : kind === 'slime' ? 'Slows ' + Math.round((1 - K.slow[0]) * 100) + '%' : K.damage + ' damage';
+    },
+
+    // Where a choice sits: evenly round the middle, the first at the top.
+    wheelAngle(i) {
+        return i / this.KINDS.length * Math.PI * 2;
+    },
+
+    makeWheel() {
+        const el = document.createElement('div');
+        el.id = 'turretWheel';
+        el.hidden = true;
+        this.wheel.opts = this.KINDS.map((kind, i) => {
+            const o = document.createElement('div');
+            const a = this.wheelAngle(i);
+            o.className = 'tkOpt k-' + kind;
+            o.style.left = (50 + Math.sin(a) * 36).toFixed(1) + '%';
+            o.style.top = (50 - Math.cos(a) * 36).toFixed(1) + '%';
+            o.innerHTML = `<svg viewBox="0 0 24 24"><path d="${this.ICONS[kind]}"/></svg><b>${CONFIG.turret.kinds[kind].name}</b><span></span>`;
+            el.appendChild(o);
+            return { kind, el: o, text: o.lastChild, last: '' };
+        });
+        (document.getElementById('hud') || document.body).appendChild(el);
+        this.wheel.el = el;
+    },
+
+    openWheel() {
+        const W = this.wheel;
+        if (W.open || !W.el || Players.local.down) {
+            return;
+        }
+        W.open = true;
+        W.x = W.y = 0;
+        W.pick = this.kind;
+        W.el.hidden = false;
+        this.drawWheel();
+    },
+
+    // Returns whether it was open. `take`: keep the choice.
+    closeWheel(take) {
+        const W = this.wheel;
+        if (!W.open) {
+            return false;
+        }
+        W.open = false;
+        W.el.hidden = true;
+        if (take && W.pick !== this.kind) {
+            this.kind = W.pick;
+            Sfx.play('click');
+        }
+        return true;
+    },
+
+    // Mouse movement while the wheel is open picks the choice it points at (`Arsenal.init` asks first
+    // before turning the view). Returns whether the wheel took it.
+    wheelLook(dx, dy) {
+        const W = this.wheel;
+        if (!W.open) {
+            return false;
+        }
+        const R = CONFIG.turret.wheel.reach;
+        W.x += dx;
+        W.y += dy;
+        const d = Math.hypot(W.x, W.y);
+        if (d > R * 2) {
+            W.x *= R * 2 / d;
+            W.y *= R * 2 / d;
+        }
+        if (d >= R) {
+            const a = Math.atan2(W.x, -W.y);
+            let best = 0;
+            let bestD = Infinity;
+            this.KINDS.forEach((kind, i) => {
+                const off = Math.abs(wrapAngle(a - this.wheelAngle(i)));
+                if (off < bestD) {
+                    bestD = off;
+                    best = i;
+                }
+            });
+            if (W.pick !== this.KINDS[best]) {
+                W.pick = this.KINDS[best];
+                Sfx.play('hover');
+            }
+        }
+        this.drawWheel();
+        return true;
+    },
+
+    drawWheel() {
+        const left = CONFIG.turret.kinds.heal.cooldown - (this.now() - this.healAt);
+        for (const o of this.wheel.opts) {
+            o.el.classList.toggle('on', o.kind === this.wheel.pick);
+            const text = o.kind === 'heal' && left > 0 ? 'Ready in ' + Math.ceil(left) + 's' : this.kindText(o.kind);
+            if (o.last !== text) {
+                o.last = text;
+                o.text.textContent = text;
+            }
+        }
     },
 
     // SVG path of a circular arc of radius `r` from angle `a0` to `a1` (degrees, 0 = top, clockwise).
@@ -286,7 +481,7 @@ const Turrets = {
         const mine = this.list.filter(t => t.owner === id).sort((a, b) => b.age - a.age);
         H.list.forEach((s, i) => {
             const t = mine[i];
-            const cls = !t ? '' : t.age < C.warmup ? 'on warm' : C.life - t.age < 3 ? 'on end' : 'on';
+            const cls = !t ? '' : 'k-' + t.kind + (t.age < C.warmup ? ' on warm' : C.life - t.age < 3 ? ' on end' : ' on');
             if (s.cls !== cls) {
                 s.cls = cls;
                 s.el.setAttribute('class', cls);
@@ -298,8 +493,11 @@ const Turrets = {
                 s.fill.setAttribute('stroke-dasharray', k);
             }
         });
-        const left = this.cooldownLeft();
-        const ck = (Math.round((1 - left / C.placeCooldown) * 200) / 2) + ' 100';
+        if (this.wheel.open) {
+            this.drawWheel();
+        }
+        const { left, of } = this.cooldown();
+        const ck = (Math.round((1 - left / of) * 200) / 2) + ' 100';
         if (H._ck !== ck) {
             H._ck = ck;
             H.cool.setAttribute('stroke-dasharray', ck);
@@ -315,16 +513,26 @@ const Turrets = {
 
     // Local player pressed RMB with the wrench. Returns true if a turret was placed or asked for.
     place() {
-        if (!Game.room || !Game.present || Players.local.down || this.cooldownLeft() > 0) {
+        if (!Game.room || !Game.present || Game.state !== 'playing' || Players.local.down) {
+            return false;
+        }
+        const { left } = this.cooldown();
+        if (left > 0) {
+            if (left > CONFIG.turret.placeCooldown) {
+                Sfx.play('error');
+            }
             return false;
         }
         const spot = this.spot();
         this.placedAt = this.now();
+        if (this.kind === 'heal') {
+            this.healAt = this.placedAt;
+        }
         if (this.authority()) {
-            this.spawn(this.localId(), spot, Player.yaw);
+            this.spawn(this.localId(), spot, Player.yaw, this.kind);
         } else {
             const r = v => Math.round(v * 100) / 100;
-            Net.send({ t: 'tp', p: [r(spot.x), r(spot.y), r(spot.z)], y: r(Player.yaw) });
+            Net.send({ t: 'tp', p: [r(spot.x), r(spot.y), r(spot.z)], y: r(Player.yaw), k: this.KINDS.indexOf(this.kind) });
         }
         return true;
     },
@@ -371,24 +579,31 @@ const Turrets = {
         if (now - (by.turretT || -99) < C.placeCooldown * 0.8) {
             return;
         }
+        const kind = this.KINDS[msg.k | 0];
+        if (!kind || (kind === 'heal' && now - (by.turretHealT || -99) < C.kinds.heal.cooldown * 0.95)) {
+            return;
+        }
         by.turretT = now;
-        this.spawn(from, pos, +msg.y || 0);
+        if (kind === 'heal') {
+            by.turretHealT = now;
+        }
+        this.spawn(from, pos, +msg.y || 0, kind);
     },
 
     // Host: a new turret for `owner` (a player id). That player's oldest goes past the limit.
-    spawn(owner, pos, yaw) {
+    spawn(owner, pos, yaw, kind = 'gun') {
         const C = CONFIG.turret;
         const mine = this.list.filter(t => t.owner === owner);
         while (mine.length >= C.max) {
             this.destroy(mine.shift());
         }
-        this.make(this.nextId++, owner, pos, yaw, C.hp, 0);
+        this.make(this.nextId++, owner, pos, yaw, C.hp, 0, kind);
         this.dirty = true;
     },
 
-    make(id, owner, pos, yaw, hp, age) {
+    make(id, owner, pos, yaw, hp, age, kind) {
         const C = CONFIG.turret;
-        const m = this.model();
+        const m = this.model(kind);
         m.obj.position.copy(pos);
         m.head.rotation.y = yaw;
         this.group.add(m.obj);
@@ -398,13 +613,17 @@ const Turrets = {
         rec.yaw = yaw;
         rec.aim.set(-Math.sin(yaw), 0, -Math.cos(yaw));
         const t = Object.assign(m, {
-            id, owner, pos: pos.clone(), yaw, hp, maxHp: C.hp, age, rec,
+            id, owner, kind, cfg: C.kinds[kind], pos: pos.clone(), yaw, hp, maxHp: C.hp, age, rec,
+            given: 0, tickT: 0, pulse: 0,      // the healing jar: HP handed out, time to the next, its flash
             aimYaw: yaw, aimPitch: 0, pitch: 0, cool: 0, seekT: 0, aimE: null, hitT: 0, flashT: 9,
             state: 'warming', shots: 0, dealt: 0, kills: 0, lastHit: ''
         });
         rec.turret = t;
         rec.hpF = hp / C.hp;
         this.list.push(t);
+        if (age < 0.5) {
+            this.sound('place', pos);
+        }
         return t;
     },
 
@@ -422,6 +641,7 @@ const Turrets = {
         if (Enemies.fx) {
             Enemies.fx.burst(this._v.set(t.pos.x, t.pos.y + 0.5, t.pos.z), 8, new THREE.Color(0x9aa3ab), 2.2, 0.5, { grav: 6 });
         }
+        this.sound('break', t.pos);
         this.dirty = true;
     },
 
@@ -438,6 +658,71 @@ const Turrets = {
         }
         this.nextId = 1;
         this.dirty = false;
+        this.marks.clear();
+        this.closeWheel(false);
+        if (this.markPic) {
+            this.markPic.visible = false;
+        }
+    },
+
+    // ------------------------------------------------------------------ the mark
+
+    // Host: `by`'s wrench hit `e`. One mark per player; hitting the same enemy again restarts it.
+    mark(by, e) {
+        if (!this.authority() || !by || by.turret || !e || e.dead || e.friend) {
+            return;
+        }
+        const was = this.marks.get(by.id);
+        this.setMark(by.id, e, CONFIG.turret.mark.time);
+        this.dirty = true;
+        if (!was || was.e !== e) {
+            for (const t of this.list) {
+                if (t.owner === by.id) {
+                    t.seekT = 0;
+                }
+            }
+        }
+    },
+
+    setMark(owner, e, time) {
+        const was = this.marks.get(owner);
+        this.marks.set(owner, { e, until: this.time + time });
+        if (owner === this.localId() && (!was || was.e !== e)) {
+            Sfx.clip('wrench-mark', null, { gain: CONFIG.sfx.weapons.own });
+        }
+    },
+
+    // The enemy `owner` has marked, or null.
+    marked(owner) {
+        const m = this.marks.get(owner);
+        return m && !m.e.dead && m.until > this.time ? m.e : null;
+    },
+
+    // The local player's own mark, hanging over the enemy's head.
+    drawMark() {
+        for (const [owner, m] of this.marks) {
+            if (m.e.dead || m.until <= this.time) {
+                this.marks.delete(owner);
+            }
+        }
+        const e = this.marked(this.localId());
+        if (!e) {
+            if (this.markPic) {
+                this.markPic.visible = false;
+            }
+            return;
+        }
+        if (!this.markPic) {
+            this.markPic = TwistKit.pic('weapons/fx/mark', 'soft', 'face');
+            this.group.add(this.markPic);
+        }
+        const p = this.markPic;
+        const left = this.marks.get(this.localId()).until - this.time;
+        p.visible = left > 1 || Math.sin(left * 30) > -0.3;
+        p.position.set(e.pos.x, e.visY + e.height + 0.45 + 0.05 * Math.sin(this.time * 4), e.pos.z);
+        p.quaternion.copy(camera.quaternion);
+        // Bigger far away, so it stays readable across the room.
+        p.scale.setScalar(Math.max(0.5, camera.position.distanceTo(p.position) * 0.08));
     },
 
     // ------------------------------------------------------------------ damage
@@ -458,10 +743,11 @@ const Turrets = {
         const C = CONFIG.turret;
         const host = this.authority();
         const dev = this.dev();
+        this.time += dt;
         for (let i = this.list.length - 1; i >= 0; i--) {
             const t = this.list[i];
             t.age += dt;
-            if (host && (t.hp <= 0 || t.age >= C.life)) {
+            if (host && (t.hp <= 0 || t.age >= C.life || (t.kind === 'heal' && t.given >= t.cfg.total))) {
                 this.destroy(t);
                 continue;
             }
@@ -482,12 +768,13 @@ const Turrets = {
         }
         if (host && Coop.running) {
             this.syncT -= dt;
-            if (this.dirty || (this.list.length && this.syncT <= 0)) {
+            if (this.dirty || ((this.list.length || this.marks.size) && this.syncT <= 0)) {
                 this.broadcast();
             }
         }
         this.dirty = false;
         this.updateTracers(dt);
+        this.drawMark();
         this.updateHud();
     },
 
@@ -521,6 +808,10 @@ const Turrets = {
         if (t.age < C.warmup) {
             return;
         }
+        if (t.kind === 'heal') {
+            this.tend(t, dt);
+            return;
+        }
         t.seekT -= dt;
         if (t.seekT <= 0 || (t.aimE && t.aimE.dead)) {
             t.seekT = C.seekEvery;
@@ -532,7 +823,7 @@ const Turrets = {
             return;
         }
         const a = this.angles(t, e);
-        if (!a.ok || a.dist - e.radius > C.range) {
+        if (!a.ok || a.dist - e.radius > t.cfg.range) {
             t.aimE = null;
             t.state = 'idle';
             return;
@@ -547,8 +838,48 @@ const Turrets = {
         }
         t.state = 'firing';
         if (t.cool <= 0) {
-            t.cool = 1 / C.rate;
+            t.cool = 1 / t.cfg.rate;
             this.fire(t);
+        }
+    },
+
+    // The healing jar (host): a small dose for its owner every `tick` s while a fight is on.
+    tend(t, dt) {
+        const K = t.cfg;
+        t.state = 'idle';
+        t.tickT -= dt;
+        if (t.tickT > 0) {
+            return;
+        }
+        t.tickT = K.tick;
+        const p = Players.get(t.owner);
+        if (!p || !p.inRoom || p.down || p.hpF >= 1 || !Twists.foes()) {
+            return;
+        }
+        if (Math.hypot(p.pos.x - t.pos.x, p.pos.z - t.pos.z) > K.range || Math.abs(p.pos.y - t.pos.y) > 3) {
+            return;
+        }
+        t.state = 'healing';
+        const hp = Math.min(K.rate * K.tick, K.total - t.given);
+        t.given += hp;
+        this.heal(t, hp);
+        if (Coop.running) {
+            Net.broadcast({ t: 'th', i: t.id, h: hp });
+        }
+    },
+
+    // Every client: the jar pulses and its owner glows; the owner's own client adds the HP.
+    heal(t, hp) {
+        const p = Players.get(t.owner);
+        t.pulse = 1;
+        this.sound('heal', t.pos);
+        if (!p) {
+            return;
+        }
+        Players.heal(p, hp, 0.3);
+        if (Enemies.fx) {
+            Enemies.fx.burst(this._v.set(p.pos.x, p.pos.y + 0.4, p.pos.z), 4, this.healColor, 0.8, 0.7, { up: 1.2 });
+            Enemies.fx.burst(this.head(t, this._v), 3, this.healColor, 0.8, 0.6, { up: 1 });
         }
     },
 
@@ -565,20 +896,21 @@ const Turrets = {
         t.rec.aim.copy(this.dirOf(t.head.rotation.y, t.pitch, this._v));
     },
 
-    // Nearest enemy in range, inside the tilt limits, with a clear line from the head.
+    // Nearest enemy in range, inside the tilt limits, with a clear line from the head. The one its
+    // owner marked comes first.
     seek(t) {
-        const C = CONFIG.turret;
         const cands = [];
+        const marked = this.marked(t.owner);
         for (const e of Enemies.list) {
             if (e.dead || e.immune || e.friend) {
                 continue;
             }
             const a = this.angles(t, e);
-            if (a.ok && a.dist - e.radius <= C.range) {
+            if (a.ok && a.dist - e.radius <= t.cfg.range) {
                 cands.push({ e, a });
             }
         }
-        cands.sort((x, y) => x.a.dist - y.a.dist);
+        cands.sort((x, y) => (y.e === marked) - (x.e === marked) || x.a.dist - y.a.dist);
         for (let i = 0; i < cands.length && i < 4; i++) {
             const { e, a } = cands[i];
             const s = this.cast(t, this.dirOf(a.yaw, a.pitch, this._v2), a.dist + e.radius + 1);
@@ -625,20 +957,26 @@ const Turrets = {
     // One shot along the barrel as it points now.
     fire(t) {
         const C = CONFIG.turret;
+        const K = t.cfg;
         const dir = this.dirOf(t.head.rotation.y, t.pitch, new THREE.Vector3());
-        const s = this.cast(t, dir, C.range + 1);
+        const s = this.cast(t, dir, K.range + 1);
         const origin = this.head(t, new THREE.Vector3());
-        const end = s ? s.hit.point : origin.clone().addScaledVector(dir, C.range);
+        const end = s ? s.hit.point : origin.clone().addScaledVector(dir, K.range);
+        let slowed = 0;
         t.shots++;
         if (s && s.e) {
             const shot = {
-                weapon: 'turret', mode: 'turret', damage: C.damage, origin, aim: dir, dirs: [dir],
+                weapon: 'turret', mode: 'turret', damage: K.damage * (s.e === this.marked(t.owner) ? C.mark.damage : 1), origin, aim: dir, dirs: [dir],
                 by: t.rec, owner: Players.get(t.owner), turret: true
             };
             const before = s.e.hp;
             const kind = Enemies.applyHit(s.e, s.part, s.hit, shot);
             t.dealt += Math.max(0, before - Math.max(0, s.e.hp));
             t.lastHit = kind || '';
+            if (K.slow) {
+                slowed = s.e.id;
+                Enemies.slow(s.e, 'slime', K.slow[0], 1, K.slow[1]);
+            }
             if (kind === 'kill') {
                 t.kills++;
             }
@@ -650,13 +988,14 @@ const Turrets = {
         this.shotFx(t, end);
         if (Coop.running) {
             const r = v => Math.round(v * 100) / 100;
-            Net.broadcast({ t: 'tf', i: t.id, p: [r(end.x), r(end.y), r(end.z)] });
+            Net.broadcast({ t: 'tf', i: t.id, p: [r(end.x), r(end.y), r(end.z)], e: slowed });
         }
     },
 
     shotFx(t, end) {
         t.flashT = 0;
         t.flash.material.rotation = Math.random() * Math.PI;
+        this.sound(t.kind === 'slime' ? 'slime' : 'fire', t.pos);
         this.tracer(t, end);
     },
 
@@ -675,6 +1014,14 @@ const Turrets = {
         t.eye.visible = on;
         t.glow.visible = on;
         t.glow.scale.setScalar(0.42 + 0.05 * Math.sin(t.age * 7));
+        if (t.kind === 'heal') {
+            t.pulse = Math.max(0, t.pulse - dt * 3);
+            const full = Math.max(0.04, 1 - t.given / t.cfg.total);
+            t.eye.scale.y = full;
+            t.eye.position.y = 0.1 - 0.21 * (1 - full);
+            t.glow.position.y = t.eye.position.y;
+            t.glow.scale.setScalar((0.55 + 0.4 * full) * (1 + 0.35 * t.pulse) + 0.05 * Math.sin(t.age * 4));
+        }
         t.flashT += dt;
         t.flash.visible = t.flashT < 0.07;
         if (t.flash.visible) {
@@ -701,9 +1048,14 @@ const Turrets = {
             core.frustumCulled = glow.frustumCulled = false;
             obj.add(core, glow);
             this.group.add(obj);
-            tr = { obj, from: new THREE.Vector3(), dir: new THREE.Vector3(), end: new THREE.Vector3() };
+            tr = { obj, core, glow, from: new THREE.Vector3(), dir: new THREE.Vector3(), end: new THREE.Vector3() };
             this.tracers.push(tr);
         }
+        const M = this.kit().mat;
+        const slime = t.kind === 'slime';
+        tr.core.material = slime ? M.slimeTracer : M.tracer;
+        tr.glow.material = slime ? M.slimeTracerGlow : M.tracerGlow;
+        tr.slime = slime;
         this.muzzle(t, tr.from);
         tr.end.copy(to);
         tr.dir.copy(to).sub(tr.from);
@@ -732,7 +1084,11 @@ const Turrets = {
             if (!tr.hit && tr.d >= tr.dist) {
                 tr.hit = true;
                 if (Enemies.fx) {
-                    Enemies.fx.burst(tr.end, 5, new THREE.Color(0xffd27a), 2.4, 0.3, { grav: 3 });
+                    if (tr.slime) {
+                        Enemies.fx.burst(tr.end, 9, Enemies.slowColor, 2.2, 0.6, { grav: 7 });
+                    } else {
+                        Enemies.fx.burst(tr.end, 5, new THREE.Color(0xffd27a), 2.4, 0.3, { grav: 3 });
+                    }
                 }
             }
             if (head - tail < 0.01) {
@@ -763,11 +1119,11 @@ const Turrets = {
             (document.getElementById('hud') || document.body).appendChild(d.label);
         }
         d.ring.position.set(t.pos.x, t.pos.y + 0.05, t.pos.z);
-        d.ring.scale.setScalar(C.range);
+        d.ring.scale.setScalar(t.cfg.range);
         // Line from the barrel along where it points, to the range or what it would hit first.
         const pos = d.line.geometry.attributes.position;
         const a = this.muzzle(t, this._v2);
-        const b = this.dirOf(t.head.rotation.y, t.pitch, this._v).multiplyScalar(C.range).add(this.head(t, this._v3));
+        const b = this.dirOf(t.head.rotation.y, t.pitch, this._v).multiplyScalar(t.cfg.range).add(this.head(t, this._v3));
         pos.setXYZ(0, a.x, a.y, a.z);
         pos.setXYZ(1, b.x, b.y, b.z);
         pos.needsUpdate = true;
@@ -777,12 +1133,13 @@ const Turrets = {
         const owner = Players.get(t.owner);
         const e = t.aimE;
         const lines = [
-            `TURRET #${t.id}  ${owner ? owner.name || (owner.local ? 'you' : owner.id) : t.owner}  ${this.authority() ? t.state.toUpperCase() : 'remote'}`,
+            `${t.kind.toUpperCase()} TURRET #${t.id}  ${owner ? owner.name || (owner.local ? 'you' : owner.id) : t.owner}  ${this.authority() ? t.state.toUpperCase() : 'remote'}`,
             `hp ${Math.max(0, Math.ceil(t.hp))}/${t.maxHp}  life ${Math.max(0, C.life - t.age).toFixed(1)}s${t.age < C.warmup ? '  warm ' + (C.warmup - t.age).toFixed(1) + 's' : ''}`,
             e && !e.dead ? `target ${e.type} #${e.id}  ${this.angles(t, e).dist.toFixed(1)}m  err ${deg(t.aimErr || 0)}°` : 'target none',
             `yaw ${deg(wrapAngle(t.head.rotation.y))}°  pitch ${deg(t.pitch)}° (${deg(C.pitch[0])}..${deg(C.pitch[1])})`,
             `shots ${t.shots}  dealt ${Math.round(t.dealt)}  kills ${t.kills}  last ${t.lastHit || '-'}`,
-            `range ${C.range}m  ${C.rate}/s x ${C.damage}  cool ${Math.max(0, t.cool).toFixed(2)}s`
+            t.kind === 'heal' ? `heals ${t.cfg.rate}/s  given ${Math.round(t.given)}/${t.cfg.total}`
+                : `range ${t.cfg.range}m  ${t.cfg.rate}/s x ${t.cfg.damage}  cool ${Math.max(0, t.cool).toFixed(2)}s`
         ];
         const txt = lines.join('\n');
         if (d.txt !== txt) {
@@ -817,7 +1174,9 @@ const Turrets = {
         this.syncT = CONFIG.turret.sync;
         Net.broadcast({
             t: 'tl', r: Game.roomKey,
-            l: this.list.map(t => [t.id, t.owner, r(t.pos.x), r(t.pos.y), r(t.pos.z), r(t.yaw), Math.round(100 * t.hp / t.maxHp), r(t.age), r(t.aimYaw), r(t.aimPitch)])
+            l: this.list.map(t => [t.id, t.owner, r(t.pos.x), r(t.pos.y), r(t.pos.z), r(t.yaw), Math.round(100 * t.hp / t.maxHp), r(t.age), r(t.aimYaw), r(t.aimPitch),
+                this.KINDS.indexOf(t.kind), t.kind === 'heal' ? Math.round(100 * (1 - t.given / t.cfg.total)) : 0]),
+            m: Array.from(this.marks).filter(([owner]) => this.marked(owner)).map(([owner, m]) => [owner, m.e.id, r(m.until - this.time)])
         });
     },
 
@@ -829,7 +1188,7 @@ const Turrets = {
         const C = CONFIG.turret;
         const seen = new Set();
         for (const row of msg.l) {
-            if (!Array.isArray(row) || row.length < 10) {
+            if (!Array.isArray(row) || row.length < 12 || !this.KINDS[row[10] | 0]) {
                 continue;
             }
             const id = row[0] | 0;
@@ -837,7 +1196,7 @@ const Turrets = {
             const hp = Math.max(0, Math.min(100, +row[6] || 0)) / 100 * C.hp;
             let t = this.list.find(x => x.id === id);
             if (!t) {
-                t = this.make(id, String(row[1]), new THREE.Vector3(+row[2] || 0, +row[3] || 0, +row[4] || 0), +row[5] || 0, hp, +row[7] || 0);
+                t = this.make(id, String(row[1]), new THREE.Vector3(+row[2] || 0, +row[3] || 0, +row[4] || 0), +row[5] || 0, hp, +row[7] || 0, this.KINDS[row[10] | 0]);
             } else if (hp < t.hp - 0.5) {
                 t.hitT = 0.15;
             }
@@ -845,6 +1204,17 @@ const Turrets = {
             t.age = +row[7] || t.age;
             t.aimYaw = +row[8] || 0;
             t.aimPitch = +row[9] || 0;
+            if (t.kind === 'heal') {
+                t.given = t.cfg.total * (1 - (+row[11] || 0) / 100);
+            }
+        }
+        // Only our own mark matters here: the host's turrets do the aiming.
+        const mine = (Array.isArray(msg.m) ? msg.m : []).find(m => Array.isArray(m) && m[0] === this.localId());
+        const e = mine && Enemies.get(mine[1]);
+        if (e) {
+            this.setMark(this.localId(), e, Math.min(CONFIG.turret.mark.time, +mine[2] || 0));
+        } else {
+            this.marks.delete(this.localId());
         }
         for (const t of this.list.slice()) {
             if (!seen.has(t.id)) {
@@ -865,5 +1235,16 @@ const Turrets = {
         const p = new THREE.Vector3(+msg.p[0] || 0, +msg.p[1] || 0, +msg.p[2] || 0);
         t.shots++;
         this.shotFx(t, p);
+        if (msg.e && t.cfg.slow) {
+            Enemies.slow(Enemies.get(msg.e), 'slime', t.cfg.slow[0], 1, t.cfg.slow[1]);
+        }
+    },
+
+    // Guest: a healing jar's dose. HP lives with its player, so only the owner's client adds it.
+    applyHeal(msg) {
+        const t = Net.isHost ? null : this.list.find(x => x.id === (msg.i | 0));
+        if (t) {
+            this.heal(t, Math.max(0, Math.min(t.cfg.total || 0, +msg.h || 0)));
+        }
     }
 };

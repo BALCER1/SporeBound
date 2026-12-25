@@ -46,13 +46,15 @@ const TwistKit = {
 
     FX: ['cross', 'bomb', 'trail', 'marked', 'acid', 'acid-glob', 'aura', 'shield', 'rot', 'vine', 'bounty',
         'pad-bounce', 'pad-boom', 'pad-heal', 'pad-speed', 'potato', 'move', 'frenzy', 'swap', 'glass', 'dash', 'cracks',
-        'card-glow-bad', 'card-glow-good', 'card-glow-gold'],
+        'card-glow-bad', 'card-glow-good', 'card-glow-gold', 'weapons/fx/slash', 'weapons/fx/blood', 'weapons/fx/mark', 'weapons/fx/heal-ring'],
     texs: new Map(),
     picMats: new Map(),
     geos: {},
 
+    // A name with a folder in it is a picture of something else that uses this kit
+    // ('weapons/fx/slash': media/weapons/fx/slash.png).
     path(name) {
-        return 'media/twists/fx/' + name + '.png';
+        return name.includes('/') ? 'media/' + name + '.png' : 'media/twists/fx/' + name + '.png';
     },
 
     // Fetched when a run starts, so nothing pops in; the files are kept for the session.

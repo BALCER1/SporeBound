@@ -26,6 +26,7 @@
     --dmg-flesh: #8ff0bf;
     --dmg-crit: #f7a35c;
     --dmg-kill: #ff5f6d;
+    --dmg-bleed: #e23b3b;
 }
 
 #hud {
@@ -828,10 +829,86 @@ html.cinematic #hud > :not(#bossTitle):not(#bossBar) {
     opacity: 0;
 }
 
+#turretMeter .k-slime .tm-fill {
+    stroke: #8fe35a;
+}
+
+#turretMeter .k-heal .tm-fill {
+    stroke: #ff8fb4;
+}
+
 @keyframes tm-blink {
     50% {
         opacity: .3;
     }
+}
+
+/* The wrench's turret wheel (held RMB): three choices round the crosshair. */
+#turretWheel {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 17rem;
+    height: 17rem;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle, transparent 24%, rgba(10, 13, 20, .5) 25%, rgba(10, 13, 20, .5) 69%, transparent 70%);
+    pointer-events: none;
+}
+
+#turretWheel[hidden] {
+    display: none;
+}
+
+#turretWheel .tkOpt {
+    --k: #ffc04d;
+    position: absolute;
+    width: 6.25rem;
+    padding: .5rem .25rem;
+    box-sizing: border-box;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--hud-line);
+    border-radius: .625rem;
+    background: rgba(10, 13, 20, .72);
+    color: var(--hud-text);
+    text-align: center;
+    font: 500 .75rem var(--font-ui);
+    opacity: .75;
+}
+
+#turretWheel .k-slime {
+    --k: #8fe35a;
+}
+
+#turretWheel .k-heal {
+    --k: #ff8fb4;
+}
+
+#turretWheel .tkOpt.on {
+    opacity: 1;
+    border-color: var(--k);
+    box-shadow: inset 0 0 0 1px var(--k);
+}
+
+#turretWheel svg {
+    display: block;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin: 0 auto .125rem;
+    fill: none;
+    stroke: var(--k);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+#turretWheel b {
+    display: block;
+    font: 600 1rem var(--font-num);
+}
+
+#turretWheel span {
+    color: var(--hud-muted);
 }
 
 /* ---------------------------------------------------------------- run clock (js/threat.js) */

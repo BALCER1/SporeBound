@@ -127,12 +127,12 @@ const Players = {
     },
 
     // Healing. HP lives on the player's own client, so only the local player can be healed here.
-    heal(p, amount) {
+    heal(p, amount, glow) {
         if (!p || !p.local || p.down || !(amount > 0)) {
             return 0;
         }
         const before = Vitals.hp;
-        Vitals.heal(amount);
+        Vitals.heal(amount, glow);
         return Vitals.hp - before;
     },
 

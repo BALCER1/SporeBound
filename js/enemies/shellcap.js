@@ -1603,7 +1603,7 @@ class Shellcap extends Enemy {
     updateMantle(dt, now) {
         const a = this.action;
         for (const k in this.cd) {
-            this.cd[k] -= dt * this.atk;
+            this.cd[k] -= dt * this.atk * this.slowAtk;
         }
         a.t += dt;
         this.want.set(0, 0, 0);

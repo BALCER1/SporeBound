@@ -88,7 +88,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/weapons/weapon-kit.js` | `WeaponKit`, `WeaponBuilder`, `SporeFX`, `SporeProjectiles`, `Weapon`, `WeaponView`, `ScopeOverlay`, `Weapons` registry |
 | `js/weapons/ground-fx.js` | `GroundFX`: slam effects (purple shockwave, radius flash and edge ring, sparks, floor-coloured debris, dust, crack decal with glowing cracks), floor colour sampling |
 | `js/weapons/{shotgun,rifle,sniper,pistols,spear,hammer}.js` | One `Weapons.register(id, def)` each: model, pose, hand pose, effects (pistols: revolvers and the root-caught throw; spear: grapnel throw and trail; see below) |
-| `js/weapons/melee-kit.js`, `js/weapons/{wrench,sword}.js` | `MeleeKit` (shared rough one-handed swing) and the two placeholder melee weapons. See "Wrench, sword and turrets" |
+| `js/weapons/melee-kit.js`, `js/weapons/{wrench,sword}.js` | `MeleeKit` (shared rough one-handed swing) and the two melee weapons that use it (rough models). See "Wrench, sword and turrets" |
 | `js/turrets.js` | `Turrets`: the wrench's turrets (host-run, enemy targets, co-op sync). Tunables in `CONFIG.turret` |
 | `js/hands.js` | `HandKit`, `HandShapes`, `Hand`, `Hands` (grip-driven hands) |
 | `js/weapons/arsenal.js` | `Arsenal`: local player's weapons, input, HUD, two-pass render |
@@ -134,7 +134,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -542,7 +542,7 @@ numbers).
   per enemy (layout in `Enemy.packNet` / `applyNet`), `e` is a list of events.
 - Events are arrays starting with a code: `h` hit, `k` kick, `d` death, `a` action, `p` plates,
   `v` comm vines, `n` new enemy mid-fight (same row as `fullState`, from `Enemies.spawnLive`),
-  `f` / `x` enemy projectile fired / hit (`EnemyShots`), `z` area effect and `q` trap sprung (`Hazards`). The host records
+  `b` bleeding (id, stacks, seconds), `f` / `x` enemy projectile fired / hit (`EnemyShots`), `z` area effect and `q` trap sprung (`Hazards`). The host records
   them with `Enemies.emit` (only while `Enemies.record`).
 - `Enemies.INTENTS` is sent by index: only ever add to the end (`sit`, `hold`, `dig`, `throw`, `rage`
   were added for the Hoardmane, `plant`, `load`, `fire`, `panic` for the Thumpcap, now the Spitecap).
@@ -1055,7 +1055,7 @@ proportions, rig points and springs in `TC`.
     (`sw`, `cv`, `bo`, `buy`, `pk` carries `c` on a turned-down card); it is 31 since the shop (`shop`, `buy` kinds
     `shop` and `heal`); it was 32 for levels (`xp`); it was 33 for the Unique room (map layer types,
     `buy` kind `unique`); it is 34 since room twists (`tw` in `room`, `tws`, state bits 2048 and 4096, index 9 of
-    enemy rows, event `g`).
+    enemy rows, event `g`); it is 35 since the twin swords and the turret kinds (sword mode `wave`, event `b`, `tp` carries `k`, `tl` rows two more fields and the marks `m`, `tf` carries `e`, message `th`).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and
@@ -1070,16 +1070,64 @@ proportions, rig points and springs in `TC`.
   screen a little below the crosshair (`SWIPE_Y`; `levelE` raises it at the sides, where it is closer). It kicks
   `swayX` / `recoilR` so the view turns with it.
 
-## Wrench, sword and turrets (rough placeholders)
+## Weapon sounds
+
+- `Weapon.sound(name)` plays `<weapon id>-<name>` if `Sfx.files` has it (`media/audio/sfx/<id>-<name>-<take>.mp3`):
+  full level for the held weapon, placed in the room for a teammate's copy (`CONFIG.sfx.weapons`). It is
+  called by `fire` (the mode's own sound, else `fire`), `setState` (a state's name: `reload`, `charge`,
+  `throw`, `slam`...), the end of a reload (`ready`), and a melee or thrown hit (`hit`). So a new attack or
+  state only needs a file with its name and its take count in `Sfx.files`. `weapon-draw` plays on a switch.
+- The files are placeholders from `weapon-sounds.js`, `render-weapons.mjs` and `encode-weapons.py` in
+  `Downloads/sporebound-sound-tools`. Never run that folder's older `encode.py` for them: it deletes every
+  mp3 in `media/audio/sfx/` first.
+
+## Enemy slows and bleeding
+
+`Enemies.slow(e, key, move, atk, dur)` (host): what is left of an enemy's move speed and attack rate. The
+strongest running slow counts, the same `key` only restarts its time. Kept apart from the threat numbers as
+`e.slowMove` / `e.slowAtk` (used beside `spd` / `atk` in `locomote` and the `cd` timers), so nothing has to
+be put back. `def.slowResist` is a boss's share (the Hoard King 0.5; his attacks have their own timers, so
+only his movement slows). On a guest's puppet it only shows the drips.
+
+`Enemies.bleed(e, by, { dps, max, time, tick })` (host): one more stack for that player on that enemy; every
+player has their own. `updateBleed` hurts through `drain`: no flinch, armour or hit marker, but energy shields
+(`Twists.soak`) and a boss's phase limits (`absorb`) hold. Its damage goes to the player as kind `bleed`
+(damage numbers, `--dmg-bleed`), a guest's in `hm`; kills count as theirs. Guests get event `b` for the drops.
+`Blood` (enemy-kit.js) draws the drops: `media/weapons/fx/blood.png`, one draw call. The spore cloud
+(`Enemies.fx`) only adds light, so nothing dark can be drawn with it.
+
+## Wrench, sword and turrets (rough models)
 
 - `MeleeKit.def({...})` builds a one-handed melee def: `fireOpts` alternates `swingL` / `swingR`,
   `onTrace` keeps the crosshair hit or takes the nearest enemy within reach and `assist` degrees
   (the hammer's `losHit`), `pose` lays `arcs` (`rest`, `wind`, `end`: rotation YXZ and position of
   `parts.model`) over the rest pose, the left hand is hidden. A def adds `initExtra` / `poseExtra`.
-  Parts must include `muzzle` (`makeShot` needs it) and `tip` (trail). Default co-op path: no
+  Parts must include `muzzle` (`makeShot` needs it) and `tip` (trail). Default co-op path (the wrench): no
   `validate`, one hit per shot, damage clamped to `stats.damage`. Keys 7 and 8 select them.
-- Wrench RMB (`altPress`, local copy only) calls `Turrets.place()`: `placeDist` m ahead, short of
-  walls, on `Enemies.floorAt`. A guest sends `tp`; the host checks distance and cooldown.
+- Sword (id `sword`, shown as Twin Swords; numbers in its def): two short blades with their own poses
+  (`bladePose`: each blade's current move in `d.moves`; the left one mirrors the right one; a hand's cuts
+  alternate between the two in `cuts`). LMB slashes in turn while held, `swingL` = the right hand, `swingR` =
+  the left, everyone in `swing.arc` (`hammer.swipeHits` with the swords' numbers). Each slash draws a
+  `streak` (one mesh per hand under `parts.model`), leans the view and throws blood (`gash`); on a hit the
+  blade sticks for `swing.hitStop` s (looks only, the next slash is not delayed). Every hit, the X's too,
+  adds a bleed stack (`struck` -> `Enemies.bleed`). `moveSpeed` (`def.move`) while they are out.
+  RMB fires mode `wave`, the X: `startWave` / `stepWave` fly it from the eye to the nearest wall (found
+  once, at the start), each enemy once, reported with `reportHits`, drawn as `slash.png` twice. Its
+  cooldown runs on the wall clock, so also with another weapon out; switching weapons ends an X in flight.
+  Host checks in `validate`: slashes by timing, reach and arc (`hammer.keepArc`), the X as one launch
+  message (no hits) and then hits on its path.
+- Wrench swings mark the enemy (`def.struck(shot, e)`, called by `Enemies.applyHit` on the host for every
+  weapon that has it): `Turrets.mark`, one per player for `CONFIG.turret.mark.time` s. That player's turrets
+  aim at it first and deal `mark.damage` x to it; only its owner sees the mark (`drawMark`).
+- Wrench RMB, local copy only: a tap calls `Turrets.place()` on release (`placeDist` m ahead, short of
+  walls, on `Enemies.floorAt`); held `wheel.hold` s it opens the kind wheel (`#turretWheel`), where the mouse
+  picks (`Turrets.wheelLook`, asked first by `Player.look`) and letting go takes the choice. A guest
+  sends `tp` with the kind; the host checks distance and cooldowns.
+- Kinds (`Turrets.KINDS`, sent by index; `CONFIG.turret.kinds`, `t.cfg`): `gun`, `slime` (slows through
+  `Enemies.slow`) and `heal` (`tend`: a dose for its owner every `tick` s within `range`, only while
+  `Twists.foes()`; gone when `total` is used up; one every `cooldown` s; message `th`, applied by the owner's
+  own client). The limit of `max` counts all kinds together.
+- The pictures are `media/weapons/fx/` (`slash`, `blood`, `mark`, `heal-ring`), through `TwistKit.pic('weapons/fx/...')`.
 - `Turrets` (host or singleplayer runs them): rises for `warmup` s, then `seek`s the nearest enemy
   in `range`, inside the tilt limits (`pitch`) and with a clear line from the head. The head turns
   (`turn`) and the barrel tilts (`tilt`, `tiltG`) toward it; it fires only within `onTarget` rad,
@@ -1095,8 +1143,8 @@ proportions, rig points and springs in `TC`.
   `Enemies.update` sets `targets = Turrets.addTargets(Players.active())`, so every enemy type
   targets, chases and hits turrets with no per-type code. `Players.hurt` sends a turret's damage
   to `Turrets.hurt`; `Players.slow` skips turrets. Snapshots send a turret target as -1.
-- Co-op: host broadcasts `tl` (room key, `[id, owner, x, y, z, yaw, hp %, age, aim yaw, aim pitch]`) on change and every
-  `sync` s, and `tf` (id, hit point) per shot. Guests only draw. `Loading.warmEffects` calls
+- Co-op: host broadcasts `tl` (room key, `[id, owner, x, y, z, yaw, hp %, age, aim yaw, aim pitch, kind, jar left %]`, marks `m`) on change and every
+  `sync` s, and `tf` (id, hit point, slowed enemy) per shot. Guests only draw. `Loading.warmEffects` calls
   `Turrets.warm`; `Game.unloadRoom` calls `Turrets.clear`.
 
 ## Rootbound Spear (throw)

@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 34,
+    netVersion: 35,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -31,20 +31,20 @@ const CONFIG = {
         level: 1, gap: { any: 0.04, hover: 0.06 }, warmth: 3200, reverb: 0.22, room: 1.1,
         world: { near: 6, far: 70, bright: 2600, dull: 450 },
         clips: 0.9,
+        // Weapon sounds (media/audio/sfx/<weapon>-<name>): level in your own hands, level of a
+        // teammate's before distance, and random pitch spread (0.08 = 4% either way).
+        weapons: { own: 0.55, others: 0.9, vary: 0.08 },
         music: { level: 0.55, fadeIn: 4, fadeOut: 5 }
     },
     // Crosshair base size in px per style, at Settings > Interface > Size 100% (js/crosshair.js).
     crosshair: { dot: 6, cross: 16, gap: 20, circle: 18 },
     maxPlayers: 4,
-    // Wrench turrets (js/turrets.js).
+    // Wrench turrets (js/turrets.js). The first block is the same for every kind.
     turret: {
-        max: 2,             // alive per player at once (placing another removes your oldest)
+        max: 2,             // alive per player at once, any mix (placing another removes your oldest)
         life: 15,           // seconds before one falls apart
-        warmup: 1.5,        // seconds after placing (rising into place) before it can shoot
+        warmup: 1.5,        // seconds after placing (rising into place) before it works
         hp: 120,            // its health (enemies hurt it like a player)
-        range: 26,          // metres it looks for and shoots enemies
-        rate: 1.36,         // shots a second
-        damage: 19.8,       // per shot (about 27 dps each)
         speed: 144,         // tracer speed in m/s (looks only: hits land at once)
         turn: 4,            // head turn speed, rad/s
         tilt: 3.2,          // barrel tilt speed, rad/s
@@ -56,7 +56,20 @@ const CONFIG = {
         seekEvery: 0.3,     // seconds between target searches
         noise: 20,          // shot noise radius for enemies
         eye: 0.7,           // height of its head pivot (it aims and is seen from there)
-        sync: 0.25          // co-op: seconds between host list resends
+        sync: 0.25,         // co-op: seconds between host list resends
+        // The wrench's swing marks one enemy: its owner's turrets aim at it first and hit it harder.
+        mark: { time: 5, damage: 1.25 },
+        // The kind wheel: seconds the button is held before it opens (shorter = place a turret), and
+        // mouse pixels from its middle to a choice.
+        wheel: { hold: 0.2, reach: 28 },
+        kinds: {
+            gun: { name: 'Gun', range: 26, rate: 1.36, damage: 19.8 },     // shots a second, per shot
+            // `slow`: what is left of the enemy's move speed (0.65 = 35% slower), for how many seconds.
+            slime: { name: 'Slime', range: 18, rate: 1, damage: 6, slow: [0.65, 1.5] },
+            // Heals only its owner, only while enemies are alive: `rate` HP a second in steps every
+            // `tick` s, `total` HP in all. `cooldown`: seconds before another can be built.
+            heal: { name: 'Healing', range: 5, rate: 3, tick: 0.5, total: 30, cooldown: 20 }
+        }
     },
     downed: {
         bleedout: 30,
@@ -191,7 +204,7 @@ const CONFIG = {
             // ---- bad: curses
             glass: { deal: 3, hits: 3, broken: 0.5, gap: 0.7 },  // `broken`: damage once shattered, `gap`: seconds between hits that count
             moving: { grace: 1, dps: 8, speed: 1.6 },       // slower than `speed` m/s counts as standing still
-            roulette: { hits: 5, skip: ['wrench'] },        // melee hits before it changes (guns: one magazine)
+            roulette: { hits: 5, skip: [] },                // melee hits before it changes (guns: one magazine)
             potato: { time: 11, per: 0.5, least: 5, damage: 40 },  // seconds, less `per` for every enemy alive
             close: { full: 9, none: 18, least: 0.2 },       // metres of full damage, metres where only `least` is left
             marked: { step: 1.05, life: 9, reach: 1.1, speed: 1.75, dur: 2.5 },
@@ -505,6 +518,7 @@ const CONFIG = {
     // The Hoard King, chapter 1's final boss (js/enemies/hoardking.js, js/rooms/midden.js): a giant
     // Hoardmane on a trash pile. Four phases: the Throne, the Rot Bloom, the Falling, the Ruin.
     hoardKing: {
+        slowResist: 0.5,    // share of a slow that works on him (movement only: his attacks run on their own timers)
         scale: 2.1,             // size of the Hoardmane model and body (about 9 m standing)
         packScale: 1.5,         // its backpack pile, on top of the Hoardmane's own pack scale
         hp: 3600,               // x co-op health scale

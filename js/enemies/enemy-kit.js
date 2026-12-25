@@ -171,6 +171,72 @@ class SporeCloud {
     }
 }
 
+// Blood: falling drops, the picture media/weapons/fx/blood.png in one draw call. Not part of the spore
+// cloud, whose points only add light and cannot show anything dark.
+const Blood = {
+    MAX: 96,
+    list: [],
+    mesh: null,
+
+    init() {
+        if (this.mesh) {
+            return;
+        }
+        this.mesh = new THREE.InstancedMesh(TwistKit.geo('face'), TwistKit.mat('weapons/fx/blood', 'cut'), this.MAX);
+        this.mesh.count = 0;
+        this.mesh.frustumCulled = false;
+        this.mesh.userData.shared = true;
+        scene.add(this.mesh);
+    },
+
+    drop(x, y, z, vx, vy, vz, size) {
+        if (DETAIL.skip()) {
+            return;
+        }
+        this.init();
+        if (this.list.length >= this.MAX) {
+            this.list.shift();
+        }
+        this.list.push({ x, y, z, vx, vy, vz, size, t: 0, life: 0.5 + Math.random() * 0.35 });
+    },
+
+    clear() {
+        this.list.length = 0;
+        if (this.mesh) {
+            this.mesh.count = 0;
+        }
+    },
+
+    update(dt) {
+        const list = this.list;
+        if (!this.mesh || (!list.length && !this.mesh.count)) {
+            return;
+        }
+        const o = TwistKit._o;
+        for (let i = list.length - 1; i >= 0; i--) {
+            const d = list[i];
+            d.t += dt;
+            d.vy -= 9 * dt;
+            d.x += d.vx * dt;
+            d.y += d.vy * dt;
+            d.z += d.vz * dt;
+            if (d.t >= d.life) {
+                list.splice(i, 1);
+            }
+        }
+        list.forEach((d, i) => {
+            const s = d.size * Math.min(1, (d.life - d.t) / 0.15);
+            o.position.set(d.x, d.y, d.z);
+            o.quaternion.copy(camera.quaternion);
+            o.scale.set(s, s * 1.25, s);
+            o.updateMatrix();
+            this.mesh.setMatrixAt(i, o.matrix);
+        });
+        this.mesh.count = list.length;
+        this.mesh.instanceMatrix.needsUpdate = true;
+    }
+};
+
 class Memory {
     constructor() {
         this.tracks = new Map();
@@ -297,6 +363,12 @@ class Enemy {
         // rate (named cooldowns in `cd` run this much faster). Elite modifiers can raise them too.
         this.spd = 1;
         this.atk = 1;
+        // What slows from players leave of its move speed and attack rate (`Enemies.slow`).
+        this.slowMove = 1;
+        this.slowAtk = 1;
+        // Bleeding (`Enemies.bleed`): stacks and until when, for the drips.
+        this.bleedN = 0;
+        this.bleedT = 0;
         this.dr = 0;
         this.crouch = 0;
         this.crouchTarget = 0;
@@ -628,7 +700,7 @@ class Enemy {
             return;
         }
         for (const k in this.cd) {
-            this.cd[k] -= dt * this.atk;
+            this.cd[k] -= dt * this.atk * this.slowAtk;
         }
         const a = this.action;
         if (a) {
@@ -741,8 +813,9 @@ class Enemy {
     }
 
     locomote(dt) {
-        let tx = this.wantS.x * this.spd;
-        let tz = this.wantS.z * this.spd;
+        const spd = this.spd * this.slowMove;
+        let tx = this.wantS.x * spd;
+        let tz = this.wantS.z * spd;
         const ws = Math.hypot(tx, tz);
         if (ws > 0.05 && !this.strafe) {
             const diff = wrapAngle(Math.atan2(tx, tz) - this.yaw);
@@ -754,7 +827,7 @@ class Enemy {
         const dz = tz - this.vel.z;
         const dv = Math.hypot(dx, dz);
         const speeding = Math.hypot(tx, tz) > Math.hypot(this.vel.x, this.vel.z);
-        const lim = (this.onGround ? (speeding ? this.accel : this.decel) : 1.5) * this.spd * dt;
+        const lim = (this.onGround ? (speeding ? this.accel : this.decel) : 1.5) * spd * dt;
         const k = dv > lim ? lim / dv : 1;
         this.vel.x += dx * k;
         this.vel.z += dz * k;
@@ -1202,6 +1275,7 @@ const Enemies = {
     debris: [],
     dying: [],
     shakeAmt: 0,
+    slowColor: new THREE.Color(0x8df05a),
     time: 0,
     pathBudget: 0,
     chaseCell: 0,
@@ -1360,6 +1434,7 @@ const Enemies = {
         this.room = null;
         this.blast = null;
         this.fx.reset();
+        Blood.clear();
         CommFX.clear();
         EnemyShots.clear();
         Hazards.clear();
@@ -1564,6 +1639,8 @@ const Enemies = {
             }
             if (kind === 'h') {
                 e.showHit(ev[2], new THREE.Vector3(ev[3], ev[4], ev[5]), new THREE.Vector3(ev[6], 0, ev[7]), ev[8], ev[9]);
+            } else if (kind === 'b') {
+                this.showBleed(e, ev[2], ev[3]);
             } else if (kind === 'k') {
                 e.kick(ev[2], new THREE.Vector3(ev[3], 0, ev[4]));
             } else if (kind === 'd') {
@@ -1910,7 +1987,10 @@ const Enemies = {
         this.updateDebris(dt);
         EnemyShots.update(dt);
         Hazards.update(dt);
+        this.updateSlows(dt, now);
+        this.updateBleed(dt, now);
         this.fx.update(dt);
+        Blood.update(dt);
         CommFX.update(dt);
         this.applyShake(dt);
         this.hitT = Math.max(0, this.hitT - dt);
@@ -2062,6 +2142,145 @@ const Enemies = {
         }
     },
 
+    // Slows an enemy (host): `move` and `atk` are what is left of its move speed and attack rate
+    // (0.65 = 35% slower) for `dur` seconds. `key` names the source: hitting again with the same one
+    // only restarts its time. Slows do not add up, the strongest running one counts. `def.slowResist`
+    // is the share a boss takes. On a guest's puppet it only shows the drips.
+    slow(e, key, move, atk, dur) {
+        if (!e || e.dead || e.friend || e.immune || e.def.noKill || !(dur > 0)) {
+            return;
+        }
+        const share = e.def.slowResist === undefined ? 1 : e.def.slowResist;
+        e.slows = e.slows || {};
+        e.slows[key] = { move: 1 - (1 - move) * share, atk: 1 - (1 - atk) * share, until: this.time + dur };
+    },
+
+    updateSlows(dt, now) {
+        for (const e of this.list) {
+            if (!e.slows || e.dead) {
+                continue;
+            }
+            let move = 1;
+            let atk = 1;
+            let left = 0;
+            for (const key in e.slows) {
+                const s = e.slows[key];
+                if (now >= s.until) {
+                    delete e.slows[key];
+                    continue;
+                }
+                left++;
+                move = Math.min(move, s.move);
+                atk = Math.min(atk, s.atk);
+            }
+            if (!this.puppets) {
+                e.slowMove = move;
+                e.slowAtk = atk;
+            }
+            if (!left) {
+                e.slows = null;
+            } else if (this.fx && Math.random() < dt * 9) {
+                const a = Math.random() * Math.PI * 2;
+                _ev.set(e.pos.x + Math.cos(a) * e.radius, e.pos.y + e.height * (0.2 + 0.5 * Math.random()), e.pos.z + Math.sin(a) * e.radius);
+                this.fx.burst(_ev, 1, this.slowColor, 0.3, 0.6, { grav: 7 });
+            }
+        }
+    },
+
+    // Makes an enemy bleed (host): one more stack of `o` { dps: damage a second per stack, max: stacks,
+    // time: seconds after the last hit, tick: seconds between hurts }. Every player has their own stacks
+    // on it. The damage ignores armour. Guests get the drips through event `b`.
+    bleed(e, by, o) {
+        if (this.puppets || !e || e.dead || e.friend || e.immune || e.def.noKill) {
+            return;
+        }
+        const all = e.bleeds || (e.bleeds = new Map());
+        let B = all.get(by.id);
+        if (!B) {
+            all.set(by.id, B = { by, n: 0, t: 0 });
+        }
+        B.n = Math.min(o.max, B.n + 1);
+        B.dps = o.dps;
+        B.tick = o.tick;
+        B.until = this.time + o.time;
+        let n = 0;
+        for (const b of all.values()) {
+            n += b.n;
+        }
+        this.showBleed(e, n, o.time);
+        this.emit(['b', e.id, n, o.time]);
+    },
+
+    showBleed(e, n, time) {
+        e.bleedN = n;
+        e.bleedT = this.time + time;
+    },
+
+    updateBleed(dt, now) {
+        for (const e of this.list) {
+            if (e.dead) {
+                continue;
+            }
+            if (now < e.bleedT && Math.random() < dt * (8 + 3 * Math.min(10, e.bleedN))) {
+                this.bleedDrip(e, 1);
+            }
+            if (!e.bleeds || this.puppets) {
+                continue;
+            }
+            for (const [id, B] of e.bleeds) {
+                B.t += dt;
+                const over = now >= B.until;
+                if (B.t >= B.tick || over) {
+                    this.drain(e, B.n * B.dps * B.t, B.by);
+                    B.t = 0;
+                }
+                if (over) {
+                    e.bleeds.delete(id);
+                }
+                if (e.dead) {
+                    break;
+                }
+            }
+        }
+    },
+
+    bleedDrip(e, count) {
+        for (let i = 0; i < count; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const x = Math.cos(a);
+            const z = Math.sin(a);
+            Blood.drop(e.pos.x + x * e.radius, e.pos.y + e.height * (0.35 + 0.4 * Math.random()), e.pos.z + z * e.radius,
+                x * 0.5, 0.6 * Math.random(), z * 0.5, 0.07 + 0.05 * Math.random());
+        }
+    },
+
+    // Host: health lost to bleeding. No blow behind it: no flinch, no armour, no hit marker (but a kill
+    // has one). It still stops at an energy shield and at a boss's phase limits.
+    drain(e, amount, by) {
+        const shot = { weapon: 'bleed', mode: 'bleed', damage: amount, dirs: [], by, origin: by.eye.clone(), remote: !by.local, dealt: [] };
+        const point = new THREE.Vector3(e.pos.x, e.pos.y + e.height * 0.6, e.pos.z);
+        let d = amount * Twists.hitScale(e, shot);
+        d *= Twists.soak(e, d, point, shot);
+        if (e.absorb) {
+            d = e.absorb(d);
+        }
+        const before = e.hp;
+        let kind = 'bleed';
+        e.hp -= d;
+        this.bleedDrip(e, 4);
+        if (e.hp <= 0) {
+            kind = 'kill';
+            e.lastHeavy = false;
+            e.die(point.clone().sub(shot.origin).setY(0).normalize());
+        }
+        this.dealt(e, before - Math.max(0, e.hp), point, kind, shot);
+        if (by.local) {
+            this.hitmark(kind);
+        } else if (Coop.running && shot.dealt.length) {
+            Net.sendTo(by.id, { t: 'hm', k: kind, d: shot.dealt });
+        }
+    },
+
     applyHit(e, part, hit, shot) {
         if (e.friend) {
             return null;
@@ -2075,6 +2294,11 @@ const Enemies = {
             }
             list.push({ part, hit, dir });
             return null;
+        }
+        // The weapon's own business with whoever it hits (the wrench marks it for its turrets).
+        const def = Weapons.get(shot.weapon);
+        if (def && def.struck) {
+            def.struck(shot, e);
         }
         const before = e.hp;
         const shape = this.shapeHit(e, hit, shot);
@@ -2206,7 +2430,7 @@ const Enemies = {
 
     hitmark(kind) {
         const mode = Settings.values.hitmarkers;
-        if (!kind || mode === 'off') {
+        if (!kind || kind === 'bleed' || mode === 'off') {
             return;
         }
         this.hitEl.style.color = mode === 'white' ? '#fff' : DamageNumbers.colors[kind] || '#fff';

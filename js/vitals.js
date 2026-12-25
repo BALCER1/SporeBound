@@ -92,9 +92,10 @@ const Vitals = {
         this.draw();
     },
 
-    heal(n) {
+    // `glow` (0..1): how green the screen flashes; small steady healing keeps it faint.
+    heal(n, glow = 1) {
         this.hp = Math.min(this.max, this.hp + n);
-        this.healGlow = 1;
+        this.healGlow = Math.max(this.healGlow || 0, glow);
         this.draw();
     },
 

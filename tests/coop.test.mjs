@@ -20,18 +20,45 @@ export default async function (t) {
         r.push(['but not for a guest that went quiet', Twists.enemyClock() === 1]);
         G.spin = false;
 
+        // Guests report their own hits: the host checks the swords' against their reach and the X's path.
+        const sword = Weapons.get('sword');
+        const at = (id, z) => Enemies.byId.set(id, { id, pos: new THREE.Vector3(0, 0, z), radius: 0.5, height: 2 });
+        at(901, -2);
+        at(902, -10);
+        at(903, 5);
+        G.pos.set(0, 0, 0);
+        G.eye.set(0, 1.6, 0);
+        G.aim.set(0, 0, -1);
+        const hits = (mode, ...ids) => {
+            const list = ids.map(id => [id, 0, 0, 1, Enemies.get(id).pos.z]);
+            const kept = sword.validate({ mode, origin: G.eye.clone(), aim: G.aim.clone() }, list, G);
+            return kept && kept.map(h => h[0]).join();
+        };
+        r.push(['a guest cannot cut an enemy out of reach', hits('swingL', 902) === '']);
+        r.push(['its X slash hits what is in the way, once', hits('wave') === '' && hits('wave', 901, 902, 903) === '901,902' && hits('wave', 902) === '']);
+        const cut = Object.assign(Enemies.get(901), { hp: 100, maxHp: 100, def: {} });
+        Enemies.list.push(cut);
+        sword.struck({ mode: 'swingL', damage: sword.stats.damage, by: G }, cut);
+        Enemies.updateBleed(1, Enemies.time);
+        Enemies.list.pop();
+        const told = T.msgs('to', 'hm').pop();
+        r.push(["what a guest cuts bleeds, and the guest hears how much", cut.hp === 100 - sword.bleed.dps && !!told && told.k === 'bleed' && told.d[0][1] === sword.bleed.dps]);
+        for (const id of [901, 902, 903]) {
+            Enemies.byId.delete(id);
+        }
+
         const shop = T.key(T.node('shop'));
         const price = Items.value(Shop.stock(shop)[0]);
-        const at = Shop.spot(0);
+        const stall = Shop.spot(0);
         const buy = q => {
             Net.handlers.buy({ t: 'buy', q, w: 'shop', r: shop, s: 0 }, 'G');
             return T.msgs('to', 'buy').find(m => m.q === q).ok;
         };
         Spores.add(1000, 'dev');
         G.room = shop;
-        G.pos.set(at.x + 20, 0, at.z);
+        G.pos.set(stall.x + 20, 0, stall.z);
         r.push(['a guest too far from a stall cannot buy', !buy(1) && Spores.total === 1000]);
-        G.pos.set(at.x, 0, at.z);
+        G.pos.set(stall.x, 0, stall.z);
         r.push(['a guest at the stall can, from the shared wallet', buy(2) && Spores.total === 1000 - price]);
         r.push(['but not the same item twice', !buy(3) && Spores.total === 1000 - price]);
 

@@ -41,7 +41,19 @@ const Sfx = {
             // Room twists (js/twists.js): the card strip, then what the twists themselves need.
             'twist-tick': 2, 'twist-rise': 1, 'twist-bad': 1, 'twist-good': 1,
             'twist-boom': 1, 'twist-bounce': 1, 'twist-dash': 1, 'twist-coin': 1, 'twist-swap': 1,
-            'twist-crack': 1, 'twist-shatter': 1, 'twist-shield': 1, 'twist-splat': 1, 'twist-acid': 1, 'twist-pop': 1
+            'twist-crack': 1, 'twist-shatter': 1, 'twist-shield': 1, 'twist-splat': 1, 'twist-acid': 1, 'twist-pop': 1,
+            // Weapons (`Weapon.sound`): <weapon>-fire is the main attack, the others are named after the attack
+            // or state they belong to (`ready`: the end of a reload, `hit`: it struck an enemy). Then turrets.
+            'weapon-draw': 2,
+            'shotgun-charge': 1, 'shotgun-charged': 1, 'shotgun-fire': 2, 'shotgun-ready': 1, 'shotgun-reload': 1,
+            'rifle-fire': 3, 'rifle-ready': 1, 'rifle-reload': 1,
+            'sniper-fire': 2, 'sniper-ready': 1, 'sniper-reload': 1,
+            'pistols-fire': 3, 'pistols-hit': 2, 'pistols-ready': 1, 'pistols-reload': 1, 'pistols-throw': 1,
+            'spear-charge': 1, 'spear-fire': 3, 'spear-hit': 2, 'spear-regrow': 1, 'spear-throw': 1,
+            'hammer-fire': 2, 'hammer-hit': 2, 'hammer-impact': 1, 'hammer-slam': 1, 'hammer-slamAir': 1,
+            'sword-fire': 3, 'sword-hit': 2, 'sword-wave': 1,
+            'wrench-fire': 2, 'wrench-hit': 2, 'wrench-mark': 1,
+            'turret-break': 1, 'turret-fire': 2, 'turret-heal': 1, 'turret-place': 1, 'turret-slime': 2
         };
         for (const k in takes) {
             f[k] = [];

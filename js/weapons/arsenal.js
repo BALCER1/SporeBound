@@ -22,6 +22,10 @@ const Arsenal = {
         this.hands = new Hands();
         const look = Player.look.bind(Player);
         Player.look = (dx, dy) => {
+            // The wrench's turret wheel is open: the mouse picks from it and the view stays put.
+            if (Turrets.wheelLook(dx, dy)) {
+                return;
+            }
             const k = this.scope.sensitivity(this.current);
             look(dx * k, dy * k);
         };
@@ -90,7 +94,9 @@ const Arsenal = {
     },
 
     buildWeapons() {
+        Sfx.preload(['weapon-draw']);
         for (const id of Weapons.order) {
+            Sfx.preload(Sfx.group(id + '-'));
             const w = new Weapon(id, {
                 worldParent: scene,
                 trace: (origin, dir, range) => this.trace(origin, dir, range),
@@ -138,6 +144,7 @@ const Arsenal = {
             this.current.setHands(null);
         }
         this.current = this.weapons[id];
+        Sfx.clip('weapon-draw', null, { gain: CONFIG.sfx.weapons.own * 0.7 });
         camera.add(this.current.root);
         this.current.setHands(this.hands);
         this.current.equip();

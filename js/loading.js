@@ -84,6 +84,7 @@ const Loading = {
             }
         }
         GroundFX.init();
+        Blood.init();
         for (const def of Object.values(EnemyShots.kinds)) {
             if (def.mesh) {
                 add(EnemyShots.group, def.mesh());
@@ -100,8 +101,9 @@ const Loading = {
         if (Game.room && Game.room.warm) {
             Game.room.warm(g);
         }
-        // Wrench turrets and their tracers.
+        // Wrench turrets, their tracers and the target mark; the swords' X.
         Turrets.warm(g);
+        g.add(Weapons.get('sword').wavePic());
         for (const e of Enemies.list) {
             if (e.warm) {
                 e.warm(g);

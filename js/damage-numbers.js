@@ -3,9 +3,9 @@
 const DamageNumbers = {
     list: [],
     root: null,
-    rank: { shell: 1, flesh: 2, break: 3, crit: 4, kill: 5 },
+    rank: { bleed: 0, shell: 1, flesh: 2, break: 3, crit: 4, kill: 5 },
     // CSS colours (css/hud.css), also used by the coloured hit markers (Enemies.hitmark).
-    colors: { shell: 'var(--dmg-shell)', break: 'var(--dmg-break)', flesh: 'var(--dmg-flesh)', crit: 'var(--dmg-crit)', kill: 'var(--dmg-kill)' },
+    colors: { bleed: 'var(--dmg-bleed)', shell: 'var(--dmg-shell)', break: 'var(--dmg-break)', flesh: 'var(--dmg-flesh)', crit: 'var(--dmg-crit)', kill: 'var(--dmg-kill)' },
     _v: new THREE.Vector3(),
 
     mode() {

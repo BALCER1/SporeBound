@@ -2708,6 +2708,7 @@ const HOARDKING_DEF = (() => {
         name: 'Hoard King',
         color: 0xffd27a,
         hp: C.hp,
+        slowResist: C.slowResist,
         radius: D.radius * s,
         height: D.height * s,
         cull: D.cull * s * 1.3,

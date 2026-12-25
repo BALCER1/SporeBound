@@ -425,10 +425,9 @@ Weapons.register('hammer', {
     },
 
     // Every enemy in the arc in front, nearest first, at most once each. The one under the
-    // crosshair keeps the crosshair hit, so aiming at a head still crits.
-    swipeHits(w, shot) {
-        const S = this.swipe;
-        const range = this.stats.range * Twists.reach(this);
+    // crosshair keeps the crosshair hit, so aiming at a head still crits. `S`: { arc (degrees),
+    // maxTargets }. The twin swords slash with it too, with their own numbers.
+    swipeHits(w, shot, S = this.swipe, range = this.stats.range * Twists.reach(this)) {
         const o = shot.origin;
         const fwd = w.data.v.set(shot.aim.x, 0, shot.aim.z);
         if (fwd.lengthSq() < 1e-6) {
@@ -641,6 +640,7 @@ Weapons.register('hammer', {
         const R = this.slamRadius(k);
         GroundFX.slam({ point: I.point, color: I.color, glow: this.slamColor, power: k, radius: R, box: I.box });
         Enemies.shake((w.remote ? 0.9 : 1.15) + 0.6 * k, I.point);
+        w.sound('impact');
         d.stopT = S.hitStop;
         d.squash.kick(9 + 5 * k);
         d.bulge.kick(6 + 3 * k);
@@ -828,6 +828,39 @@ Weapons.register('hammer', {
         return this.isSwipe(mode) ? this.swipe.maxTargets : this.slam.maxTargets;
     },
 
+    // Host: a guest's hits that really lie in an arc in front of it (`S` as in `swipeHits`, with some
+    // slack), or null if it did not aim where the host sees it looking.
+    keepArc(shot, hits, by, S, range) {
+        const a = new THREE.Vector3();
+        if (!shot.aim || this.flat(shot.aim, a).dot(this.flat(by.aim, new THREE.Vector3())) < Math.cos(0.75)) {
+            return null;
+        }
+        const seen = new Set();
+        const out = [];
+        const half = S.arc * Math.PI / 360 + 0.26;
+        for (const h of hits) {
+            const e = Enemies.get(h[0]);
+            if (!e || e.dead || seen.has(e.id)) {
+                continue;
+            }
+            const dx = (+h[2] || 0) - by.eye.x;
+            const dz = (+h[4] || 0) - by.eye.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist > range + e.radius + 1) {
+                continue;
+            }
+            if (dist > 0.5 && Math.acos(Math.max(-1, Math.min(1, (dx * a.x + dz * a.z) / dist))) > half + Math.asin(Math.min(1, e.radius / dist))) {
+                continue;
+            }
+            seen.add(e.id);
+            out.push(h);
+            if (out.length >= S.maxTargets) {
+                break;
+            }
+        }
+        return out;
+    },
+
     // Host check of a guest's swipe or slam against the hammer's own stats. Returns the hits to
     // keep, or null to drop the whole shot.
     validate(shot, hits, by) {
@@ -835,41 +868,18 @@ Weapons.register('hammer', {
         const H = by.hammerNet || (by.hammerNet = { swipe: -99, slam: -99 });
         const seen = new Set();
         const out = [];
-        const a = new THREE.Vector3();
         const b = new THREE.Vector3();
         if (this.isSwipe(shot.mode)) {
             // Fire rate items (the guest's run items, `Items.party`) make swings come faster.
             const rate = this.stats.rate * Items.modFor(Items.party[by.id], 'rate', 'hammer') * Twists.maxRate();
-            if (!shot.aim || now - H.swipe < 0.55 / rate) {
+            if (now - H.swipe < 0.55 / rate) {
                 return null;
             }
-            this.flat(shot.aim, a);
-            if (a.dot(this.flat(by.aim, b)) < Math.cos(0.75)) {
-                return null;
+            const keep = this.keepArc(shot, hits, by, this.swipe, this.stats.range * Twists.reach(this));
+            if (keep) {
+                H.swipe = now;
             }
-            H.swipe = now;
-            const half = this.swipe.arc * Math.PI / 360 + 0.26;
-            for (const h of hits) {
-                const e = Enemies.get(h[0]);
-                if (!e || e.dead || seen.has(e.id)) {
-                    continue;
-                }
-                const dx = (+h[2] || 0) - by.eye.x;
-                const dz = (+h[4] || 0) - by.eye.z;
-                const dist = Math.hypot(dx, dz);
-                if (dist > this.stats.range * Twists.reach(this) + e.radius + 1) {
-                    continue;
-                }
-                if (dist > 0.5 && Math.acos(Math.max(-1, Math.min(1, (dx * a.x + dz * a.z) / dist))) > half + Math.asin(Math.min(1, e.radius / dist))) {
-                    continue;
-                }
-                seen.add(e.id);
-                out.push(h);
-                if (out.length >= this.swipe.maxTargets) {
-                    break;
-                }
-            }
-            return out;
+            return keep;
         }
         if (shot.mode !== 'slam' && shot.mode !== 'slamAir') {
             return null;

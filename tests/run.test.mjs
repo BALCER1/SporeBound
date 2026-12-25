@@ -20,6 +20,12 @@ export default async function (t) {
     await t.page(() => {
         Arsenal.current.setTrigger(false);
     });
+    t.ok('a third turret replaces the oldest, whatever the kinds', await t.page(() => {
+        for (const kind of Turrets.KINDS) {
+            Turrets.spawn(Turrets.localId(), Player.pos, 0, kind);
+        }
+        return Turrets.list.map(x => x.kind).join() === 'slime,heal';
+    }));
     // Errors thrown in here fail the check.
     t.ok('every twist sets up, runs and cleans up', await t.page(() => {
         const key = Twists.key;

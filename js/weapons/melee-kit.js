@@ -1,5 +1,5 @@
-// Shared bits for the rough placeholder melee weapons (wrench, sword): a one-handed horizontal
-// swing that alternates forehand / backhand, a small aim assist so a swing near an enemy connects,
+// Shared bits for the rough melee weapons (the wrench, and the aim and hits of the twin swords, which
+// have their own poses): a one-handed horizontal swing that alternates forehand / backhand, a small aim assist so a swing near an enemy connects,
 // a blade trail and scrape sparks. A def is built with `MeleeKit.def({...})`; its own keys win.
 //   arcs: { rest, wind, end }: [rot x, y, z, pos x, y, z] of the model (order YXZ, model +y is the
 //         blade / handle direction, grip at the model's origin). A backhand swaps wind and end.
