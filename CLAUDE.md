@@ -57,7 +57,8 @@ saves and the lobby list. Co-op is host-based over PeerJS (WebRTC).
 - GitHub runs the tests on every push and pull request (`.github/workflows/tests.yml`): a tick or a
   cross by each commit, failed checks listed on the run's page.
 - Dev mode (Settings > Dev) shows enemy AI state, paths and pack memory. Backtick toggles
-  the overlay.
+  the overlay. It draws every enemy, also the doll's puppet: an error there repeats every frame and
+  looks like a freeze, so check new enemies with it on.
 - God mode (Settings > Dev, needs dev mode): `Settings.god()`. Per browser, so only the
   player who ticked it. `Players.hurt` skips players with `god` (state bit 256 for remote players),
   own shots deal `CONFIG.god.damage`, and the host lets a god guest's shots past its damage clamp.
@@ -85,11 +86,12 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/rooms/devtwists.js` | `DevTwists` and the `devtwists` room: every room twist on demand (see "DEV seed test arena"). Tunables in `CONFIG.devTwists` |
 | `js/rooms/events.js` | `Events`: registry of room events (`register`, `pick(node)`, `devSeed`, `fromSeed`), used by Event rooms and by the Boss room for chapter bosses. See "Event rooms and the Hoard King" |
 | `js/rooms/midden.js` | `HKPile` and the `hoardKing` event's room, The Midden (heightfield trash heap, hall detail, pillars, floor telegraph marks, phase moods, roots, collapse, door seal) |
-| `js/weapons/weapon-kit.js` | `WeaponKit`, `WeaponBuilder`, `SporeFX`, `SporeProjectiles`, `Weapon`, `WeaponView`, `ScopeOverlay`, `Weapons` registry |
+| `js/weapons/weapon-kit.js` | `WeaponKit`, `WeaponBuilder`, `SporeFX`, `SporeProjectiles`, `Weapon`, `WeaponView`, `ScopeOverlay`, `WeaponModels`, `Weapons` registry |
+| `js/weapons/weapon-skin.js` | `WeaponSkin`: the weapons' pictures in `media/weapons/skin/`, one sheet each, with their bands and cut-outs. See "Painted weapons" |
 | `js/weapons/ground-fx.js` | `GroundFX`: slam effects (purple shockwave, radius flash and edge ring, sparks, floor-coloured debris, dust, crack decal with glowing cracks), floor colour sampling |
 | `js/weapons/{shotgun,rifle,sniper,pistols,spear,hammer}.js` | One `Weapons.register(id, def)` each: model, pose, hand pose, effects (pistols: revolvers and the root-caught throw; spear: grapnel throw and trail; see below) |
-| `js/weapons/melee-kit.js`, `js/weapons/{wrench,sword}.js` | `MeleeKit` (shared rough one-handed swing) and the two melee weapons that use it (rough models). See "Wrench, sword and turrets" |
-| `js/magic.js`, `js/weapons/{wand,staff,symbols,doll}.js` | `Magic` (mana and its bar, casting, sparks, chain lightning, root waves, curse rings, blink, symbols and their blasts, infection, host checks) and the weapons that use it (rough models). See "Magic weapons". Shared tunables in `CONFIG.magic` |
+| `js/weapons/melee-kit.js`, `js/weapons/{wrench,sword}.js` | `MeleeKit` (shared rough one-handed swing) and the two melee weapons that use it. See "Wrench, sword and turrets" |
+| `js/magic.js`, `js/weapons/{wand,staff,symbols,doll}.js` | `Magic` (mana and its bar, casting, sparks, chain lightning, root waves, curse rings, blink, symbols and their blasts, infection, host checks) and the weapons that use it. See "Magic weapons". Shared tunables in `CONFIG.magic` |
 | `js/enemies/ragdoll.js` | `RagKit` (the clay ghoul, shared by the doll in the hand and the puppet), `RagDoll` / `RagDollMind` (the doll's puppet), `Puppets` (making, needles, crushing, HUD bar, enemy targets). See "Magic weapons". Numbers in `CONFIG.magic.puppet` |
 | `js/turrets.js` | `Turrets`: the wrench's turrets (host-run, enemy targets, co-op sync). Tunables in `CONFIG.turret` |
 | `js/hands.js` | `HandKit`, `HandShapes`, `Hand`, `Hands` (grip-driven hands) |
@@ -137,7 +139,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`, `RagKit`, `RagDoll`, `RagDollMind`, `Puppets`, `Loadout`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`, `RagKit`, `RagDoll`, `RagDollMind`, `Puppets`, `Loadout`, `WeaponSkin`, `WeaponModels`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -219,9 +221,8 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `Hand`, so shapes can change but those cannot. The local hands follow `DETAIL.guns`, teammates' hands
   `DETAIL.remoteGuns`; `Hands.setDetail` swaps the geometry in place (Settings and
   `Coop.rebuildWeapons` call it). About 10.2k / 4.5k / 1.8k triangles for the pair.
-- A weapon def may set `segScale` (`{ high: 0.7 }`) to lower its own curve detail at a level on top
-  of `DETAIL.scale` (`WeaponBuilder.n`). The shotgun, rifle, sniper and spear use it so every gun is
-  about 9-12k triangles at High.
+- A weapon def may set `segScale` (`{ high: 0.85 }`) to change its own curve detail at a level on top
+  of `DETAIL.scale` (`WeaponBuilder.n`). Triangle budget: see "Painted weapons".
 - Teammates' guns are cached per `Avatar` (`weapons` map; `stow` and `dropWeapons`). Settings
   changes call `Coop.rebuildWeapons`, which drops the cache.
 - Settings > Video > Graphics quality picks one of `DETAIL.presets` (high, medium, low), which sets gun
@@ -1125,6 +1126,37 @@ proportions, rig points and springs in `TC`.
   screen a little below the crosshair (`SWIPE_Y`; `levelE` raises it at the sides, where it is closer). It kicks
   `swayX` / `recoilR` so the view turns with it.
 
+## Painted weapons
+
+Every weapon, the wrench's turrets and the doll's puppet are real shapes covered in low-resolution inked pictures, in
+the style of the twist cards.
+
+- Each weapon has its own picture in `media/weapons/skin/` (512 wide), listed in `WeaponSkin.sheets`: `bands`, strips
+  of material that repeat left to right, so a whole weapon is one material, and `cuts`, small cut-out pictures. No
+  weapon uses another's sheet (the user wants no two to look alike). The carbine's are `surfaces.png` and `bits.png`.
+  The user may redraw them: everything keeps its place. Loaded once at page load, never freed; the loading screen waits
+  for them.
+- `WeaponBuilder` tools: `skin(key, glow)` the shared material (with `glow`, a second one that can light up),
+  `paint(mesh, band, o)` lays a band on any mesh, `loft(sections, band, parent, o)` carves a shape through cross-sections,
+  `blade(rows, band)` a two-sided blade, `hoop` a band round a shaft, `root`, `toadcap`, `shelf`, `bit` (a cut-out
+  card), `cross` (two crossed ones), and `bake(root)` last: soft shadows into the vertex colours.
+- Painted meshes need `uv` and `color`. `compact` and `MeshBatch` (`colors`, `uvs`) keep both (`b.painted`).
+- Detail goes in deliberate places (engraving, fittings, inlays, inked lines), not in dense patterns all over (the user
+  disliked the first shotgun and sword blades, then found plain smooth ones too empty), and no little flowers, mushroom clusters, leaves or moss stuck on a weapon.
+- Budget, triangles High / Medium / Low: aim for 6000 / 3000 / 1200. Now: carbine 6.0k / 3.5k / 2.0k, sniper 5.1k / 2.8k /
+  1.5k, shotgun 4.3k / 2.6k / 1.2k, pistols, spear and hammer 2.6-3.4k / 1.1-2.0k / 0.7-1.5k, swords 2.3k / 1.4k / 0.7k,
+  wrench, wand, staff and the symbol hands' cuffs 1.2-1.9k / 0.5-1.2k / 0.4-0.8k, doll 4.2k / - / 1.9k, puppet 4.4k / - / 2.1k, a turret about 1k / 0.36k / 0.3k.
+  2-7 draw calls (1-6 on low).
+- Quality: only high uses the picture as a height map. On low small pieces and cards are left out, and the cut-outs share
+  the weapon's one material (`alphaTest`), which saves a draw call. A flat picture is cheaper than small shapes: use one
+  for anything smaller than a finger.
+- `WeaponModels`: finished models by weapon, detail level and lighting, kept for the session. Every `Weapon` is a copy
+  with its own parts and materials and the same geometry. In co-op the loading screen makes teammates' ones too, and
+  `Loading.mateSkin` compiles their shader when it differs from yours.
+- A def's `warm(w)` makes what a throw needs (pistols' roots, spear's trail) for the loading compile.
+- Remaking a weapon must not move its grips, moving parts or muzzle: the poses rely on them.
+- The pictures of the weapons in `media/weapons/icons/` and `media/readme/weapon-*.jpg` are taken from the models.
+
 ## Weapon sounds
 
 - `Weapon.sound(name)` plays `<weapon id>-<name>` if `Sfx.files` has it (`media/audio/sfx/<id>-<name>-<take>.mp3`):
@@ -1154,7 +1186,7 @@ player has their own. `updateBleed` hurts through `drain`: no flinch, armour or 
 `Blood` (enemy-kit.js) draws the drops: `media/weapons/fx/blood.png`, one draw call. The spore cloud
 (`Enemies.fx`) only adds light, so nothing dark can be drawn with it.
 
-## Wrench, sword and turrets (rough models)
+## Wrench, sword and turrets
 
 - `MeleeKit.def({...})` builds a one-handed melee def: `fireOpts` alternates `swingL` / `swingR`,
   `onTrace` keeps the crosshair hit or takes the nearest enemy within reach and `assist` degrees
@@ -1205,7 +1237,7 @@ player has their own. `updateBleed` hurts through `drain`: no flinch, armour or 
   `sync` s, and `tf` (id, hit point, slowed enemy) per shot. Guests only draw. `Loading.warmEffects` calls
   `Turrets.warm`; `Game.unloadRoom` calls `Turrets.clear`.
 
-## Magic weapons (wand, staff, symbol hands and doll; rough models)
+## Magic weapons (wand, staff, symbol hands and doll)
 
 Built with `Magic.def({...})` (`js/magic.js`; what a def must add is listed at its top).  Pictures are flat PNGs in `media/weapons/fx/` (`spark`, `bolt`,
 `root-spike`, `earth`, `vines`, `curse-ring`, `symbol-1..5` (the thrown characters), `symbol-ring`, `blast`
@@ -1258,7 +1290,7 @@ Built with `Magic.def({...})` (`js/magic.js`; what a def must add is listed at i
   `rec.lure` ([points, metres]) makes enemies near it prefer it (`HiveMind.lure`, in every mind's choice of target): keep it small,
   or they ignore a player who is shooting them;
   every client reads `Puppets.of(id)`. Removed when its owner is not in the room. `RagKit.mats()` is shared and never
-  disposed, `mats(true)` is a weapon's own set. It can be made in every room, also ones without enemies.
+  disposed, `mats(b)` (a builder) is a weapon's own set. It can be made in every room, also ones without enemies.
 - Weapon roulette counts 10 casts (`roulette.casts`, or the def's `roulette`: 5 for the doll); Giant bullets widens sparks and waves (`giant.magic`).
 
 ## Rootbound Spear (throw)
@@ -1305,8 +1337,7 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   the middle of the view. `chambers` are marker groups for the spent husks. Blades
   (`buildBlade`, an extruded profile with a scalloped edge and a pale honed strip): a long one
   under the barrel (its tip hooks up past the muzzle, glowing fullers) and a spur on the trigger
-  guard. They do not move. `segScale` { high 0.7, medium 0.85 } and the `lo` / `po` flags (fewer
-  decoration boxes at medium / low) keep the pair at about 10.9k / 5.5k / 2.7k triangles.
+  guard. They do not move. About 3.4k / 2.0k / 1.5k triangles for the pair.
 - Fire: the hammer snaps; the cylinder turns one chamber after each of that gun's shots, from
   `share()`, so teammates' copies get it for free. No casing per shot (revolvers keep them).
 - Reload (`tl()`): the twirl, vines, sac and wither are unchanged. The cylinder swings out after

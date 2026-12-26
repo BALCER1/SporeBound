@@ -71,133 +71,94 @@ Weapons.register('hammer', {
 
     // ------------------------------------------------------------------ model
 
+    // A living beetle on a jointed limb: iridescent wing cases over raw flesh, a horn anvil for a face.
+    // Pictures: media/weapons/skin/hammer.png.
     build(b) {
         const K = WeaponKit;
         const R = this.R;
-        const lod = b.lod;
+        const low = b.lod === 'potato';
+        const skin = b.skin();
         const m = {
-            chitin: b.mat('chitin', { color: 0x2b2433, roughness: 0.3, metalness: 0.25 }),
-            chitinHi: b.mat('chitinHi', { color: 0x5a4864, roughness: 0.36, metalness: 0.2 }),
-            rim: b.mat('rim', { color: 0x8c7088, roughness: 0.45, metalness: 0.15 }),
-            face: b.mat('face', { color: 0x3a3140, roughness: 0.5, metalness: 0.3, flatShading: true }),
-            joint: b.mat('joint', { color: 0x19141d, roughness: 0.5 }),
-            leg: b.mat('leg', { color: 0x3b2f40, roughness: 0.45, metalness: 0.1 }),
-            sinew: b.mat('sinew', { color: 0xc9a28f, roughness: 0.75 }),
-            sinewDark: b.mat('sinewDark', { color: 0x7a574c, roughness: 0.8 }),
-            flesh: b.mat('flesh', { color: 0x9c4a60, roughness: 0.5, emissive: 0xff3d6e, emissiveIntensity: 0.15 }),
-            vein: b.glow('vein', 0xff3d6e, 0.45, { color: 0xc8576f, roughness: 0.4 }),
+            skin,
+            flesh: b.skin('flesh', 0xff3d6e),
             eye: b.glow('eye', 0xffa84a, 1.1, { color: 0xffc27a, roughness: 0.2 })
-        };
-        const fixed = mesh => {
-            delete mesh.userData.tube;
-            return mesh;
         };
         const model = b.part(b.group());
         const body = b.group(model);
         body.quaternion.copy(this.restQuat());
         b.part(body);
 
-        // Handle: a jointed chitin leg with sinew wraps where the hands go and a clawed pommel.
-        const segs = [[-0.24, -0.06], [-0.06, 0.12], [0.12, 0.31], [0.31, 0.48]];
-        for (const [y0, y1] of segs) {
-            const len = y1 - y0;
-            b.lathe([[R * 0.86, y0], [R * 1.08, y0 + len * 0.3], [R * 1.02, y0 + len * 0.75], [R * 0.86, y1]], m.chitin, body, null, null, { seg: 12 });
+        // ---- handle: a jointed limb, sinew where the hands go, a clawed foot at the end
+        b.loft([[0, -0.262, 0, R * 1.05, R * 1.05], [0, -0.19, 0, R * 0.94, R * 0.94], [0, -0.06, 0, R * 1.02, R * 1.02], [0, 0.05, 0, R * 0.92, R * 0.92], [0, 0.13, 0, R * 1.02, R * 1.02], [0, 0.24, 0, R * 0.94, R * 0.94], [0, 0.32, 0, R * 1.1, R * 1.1], [0, 0.41, 0, R * 0.92, R * 0.92], [0, 0.49, 0, R * 1.1, R * 1.1]],
+            'limb', body, { rows: 14, radial: 10, u: 2.2 });
+        for (const [y0, y1] of [[-0.235, -0.01], [0.13, 0.24]]) {
+            b.loft([[0, y0, 0, R, R], [0, y0 + 0.006, 0, R + 0.005, R + 0.005], [0, y0 + 0.03, 0, R + 0.0035, R + 0.0035], [0, y1 - 0.03, 0, R + 0.0035, R + 0.0035], [0, y1 - 0.006, 0, R + 0.005, R + 0.005], [0, y1, 0, R, R]],
+                'sinew', body, { rows: 8, radial: 10, u: (y1 - y0) * 6 });
         }
-        for (const y of [-0.06, 0.12, 0.31]) {
-            b.ring(R * 0.92, 0.0042, m.joint, body, [0, y, 0], [Math.PI / 2, 0, 0], { ts: 14, rs: 5 });
-            if (lod !== 'potato') {
-                for (const a of [0.4, 2.5, 4.4]) {
-                    b.mesh(new THREE.ConeGeometry(0.0035, 0.018, 5), m.chitinHi, body,
-                        [Math.cos(a) * R, y + 0.012, Math.sin(a) * R], [Math.sin(a) * 2.3, 0, -Math.cos(a) * 2.3]);
-                }
-            }
-        }
-        const wrap = (y0, y1) => {
-            b.mesh(new THREE.CylinderGeometry(R + 0.0018, R + 0.0018, y1 - y0, b.n(14)), m.sinewDark, body, [0, (y0 + y1) / 2, 0]);
-            const turns = Math.round((y1 - y0) / 0.013);
-            const pts = [];
-            for (let i = 0; i <= turns * 8; i++) {
-                const a = (i / 8) * Math.PI * 2;
-                pts.push([Math.cos(a) * (R + 0.003), y0 + (i / (turns * 8)) * (y1 - y0), Math.sin(a) * (R + 0.003)]);
-            }
-            fixed(b.tube(pts, 0.0017, 0.0017, m.sinew, body, { seg: turns * 14, radial: 4 }));
-        };
-        wrap(-0.235, -0.01);
-        wrap(0.13, 0.24);
-        b.lathe([[0.001, -0.3], [0.012, -0.292], [0.022, -0.268], [R * 0.9, -0.24]], m.chitinHi, body, null, null, { seg: 12 });
+        const claw = new THREE.ConeGeometry(0.0075, 0.045, b.n(6, 4));
         for (let i = 0; i < 3; i++) {
             const a = (i / 3) * Math.PI * 2 + 0.5;
-            b.mesh(new THREE.ConeGeometry(0.004, 0.028, 5), m.chitin, body,
-                [Math.cos(a) * 0.016, -0.282, Math.sin(a) * 0.016], [Math.sin(a) * 2.6, 0, -Math.cos(a) * 2.6]);
+            b.paint(b.mesh(claw, skin, body, [Math.cos(a) * 0.015, -0.278, Math.sin(a) * 0.015], [Math.sin(a) * 2.7, 0, -Math.cos(a) * 2.7]), 'horn', { u: [0, 0.1] });
         }
-        // Glowing threads running down from the head.
-        for (let k = 0; k < 3; k++) {
-            const pts = [];
-            for (let i = 0; i <= 8; i++) {
-                const y = 0.5 - i * 0.03;
-                const a = k * 2.1 + Math.sin(i * 0.9 + k) * 0.5;
-                pts.push([Math.cos(a) * (R * 1.06), y, Math.sin(a) * (R * 1.06)]);
+        if (!low) {
+            for (const [y, a] of [[0.34, 0.6], [0.375, 2.9], [0.43, 4.6], [0.07, 1.8]]) {
+                b.bit('barb', 0.016, body, [Math.cos(a) * R * 0.9, y, Math.sin(a) * R * 0.9], [0, -a, -0.9]);
             }
-            fixed(b.tube(pts, 0.0018, 0.0006, m.vein, body, { seg: 24, radial: 4 }));
         }
         // Fleshy socket where the handle grows into the head.
-        b.lathe([[R * 1.02, 0.465], [0.029, 0.5], [0.037, 0.53], [0.032, 0.555], [0.015, 0.57]], m.flesh, body, null, null, { seg: 14 });
-        b.ring(R * 1.1, 0.004, m.chitinHi, body, [0, 0.47, 0], [Math.PI / 2, 0, 0], { ts: 14, rs: 5 });
+        b.loft([[0, 0.455, 0, R, R], [0, 0.5, 0, 0.03, 0.03], [0, 0.535, 0, 0.039, 0.039], [0, 0.565, 0, 0.02, 0.02]],
+            'flesh', body, { rows: 5, radial: 12, u: 0.5 }).material = m.flesh;
 
-        // Head: everything that squashes and breathes.
+        // ---- head: everything that squashes and breathes
         const head = b.part(b.group(body, [0, 0.6, 0]));
         const fleshG = b.part(b.group(head));
-        b.sphere(1, m.flesh, fleshG, [0, 0, 0], [0.05, 0.047, 0.11], { ws: 20, hs: 14, wobble: 0.05, freq: 6 });
-        for (let k = 0; k < 4; k++) {
-            const pts = [];
-            const t0 = -Math.PI / 2 + (k - 1.5) * 0.55;
-            for (let i = 0; i <= 8; i++) {
-                const z = -0.09 + i * 0.0225;
-                const s = Math.sqrt(Math.max(0, 1 - (z / 0.11) * (z / 0.11)));
-                const th = t0 + 0.25 * Math.sin(z * 40 + k);
-                pts.push([Math.cos(th) * 0.0508 * s, Math.sin(th) * 0.0478 * s, z]);
-            }
-            fixed(b.tube(pts, 0.0022, 0.0012, m.vein, fleshG, { seg: 26, radial: 4 }));
+        b.loft([[0, 0, 0.108, 0.012, 0.012], [0, 0, 0.085, 0.036, 0.034], [0, 0, 0, 0.053, 0.05], [0, 0, -0.085, 0.036, 0.034], [0, 0, -0.108, 0.012, 0.012]],
+            'flesh', fleshG, { rows: 8, radial: 14, u: 0.8 }).material = m.flesh;
+        // Wings folded away under the shell: they show when it opens.
+        for (const s of [-1, 1]) {
+            b.bit('wing', 0.16, fleshG, [s * 0.03, 0.038, 0.035], [-Math.PI / 2 + 0.1, s * 0.35, Math.PI / 2 + s * 0.12], { mid: true });
         }
 
         // Shell: five overlapping segments, each split into a left and right half hinged on the
         // dorsal ridge, so they can lift (breathe) and open outward like wing cases.
         const plates = [];
-        const th = 0.0075;
+        const cols = b.n(9, 4);
         for (let i = 0; i < 5; i++) {
             const z0 = -0.1 + i * 0.04;
-            const len = 0.05;
             const Rr = 0.066 - i * 0.0022;
             for (const side of [-1, 1]) {
-                const aA = Math.PI / 2;
-                const aB = Math.PI / 2 - side * 2.6;
-                const n = b.n(10, 4);
-                const shape = new THREE.Shape();
-                for (let j = 0; j <= n; j++) {
-                    const a = K.lerp(aA, aB, j / n);
-                    if (j === 0) {
-                        shape.moveTo(Math.cos(a) * Rr, Math.sin(a) * Rr - Rr);
-                    } else {
-                        shape.lineTo(Math.cos(a) * Rr, Math.sin(a) * Rr - Rr);
-                    }
-                }
-                for (let j = n; j >= 0; j--) {
-                    const a = K.lerp(aA, aB, j / n);
-                    shape.lineTo(Math.cos(a) * (Rr - th), Math.sin(a) * (Rr - th) - Rr);
-                }
-                const bevel = lod !== 'potato';
-                const geo = new THREE.ExtrudeGeometry(shape, {
-                    depth: len, bevelEnabled: bevel, bevelThickness: 0.0018, bevelSize: 0.0012, bevelSegments: 1, curveSegments: 1
-                });
                 const pivot = b.part(b.group(head, [0, Rr, z0]));
-                b.mesh(geo, m.chitin, pivot);
-                if (lod !== 'potato') {
-                    b.mesh(new THREE.TorusGeometry(Rr - th * 0.4, 0.0022, b.n(5, 3), b.n(18, 6), 2.6), m.rim, pivot,
-                        [0, -Rr, len], [0, 0, side > 0 ? aB : aA]);
-                }
-                if (side > 0) {
-                    b.box(0.008, 0.006, len * 0.92, m.chitinHi, pivot, [0, 0.0012, len / 2]);
-                }
+                // Rings of points across the half: [how far out, how far back, row of the picture's span].
+                const pos = [];
+                const uv = [];
+                const idx = [];
+                const strip = rows => {
+                    const base = pos.length / 3;
+                    for (const [r, z] of rows) {
+                        for (let j = 0; j <= cols; j++) {
+                            const a = Math.PI / 2 - side * 2.6 * j / cols;
+                            // The ridge stands up a little and the rim curls out.
+                            const q = Rr + r + (j === 0 ? 0.003 : 0) + (j === cols ? 0.003 : 0);
+                            pos.push(Math.cos(a) * q, Math.sin(a) * q - Rr, z);
+                            uv.push(z * 4 + i * 0.19 + (side > 0 ? 0.4 : 0), j / cols);
+                        }
+                    }
+                    for (let k = 0; k < rows.length - 1; k++) {
+                        for (let j = 0; j < cols; j++) {
+                            const q = base + k * (cols + 1) + j;
+                            const n = q + cols + 1;
+                            idx.push(...(side > 0 ? [q, q + 1, n, q + 1, n + 1, n] : [q, n, q + 1, q + 1, n, n + 1]));
+                        }
+                    }
+                };
+                strip([[-0.006, 0], [0.0005, 0.012], [0.0025, 0.046], [-0.001, 0.054]]);
+                strip([[-0.004, 0.054], [-0.0085, 0.002]]);
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+                geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+                geo.setIndex(idx);
+                geo.computeVertexNormals();
+                b.paint(b.mesh(geo, skin, pivot), 'shell');
                 plates.push({ pivot, side, i });
             }
         }
@@ -206,76 +167,57 @@ Weapons.register('hammer', {
         // their seams and around the socket, where the legs come out.
         const scutes = [];
         for (const [z0, len] of [[-0.1, 0.03], [-0.072, 0.03], [0.04, 0.032], [0.07, 0.034]]) {
-            const Rr = 0.059;
-            const n = b.n(8, 3);
-            const shape = new THREE.Shape();
-            const aA = -Math.PI / 2 - 0.58;
-            const aB = -Math.PI / 2 + 0.58;
-            for (let j = 0; j <= n; j++) {
-                const a = K.lerp(aA, aB, j / n);
-                if (j === 0) {
-                    shape.moveTo(Math.cos(a) * Rr, Math.sin(a) * Rr);
-                } else {
-                    shape.lineTo(Math.cos(a) * Rr, Math.sin(a) * Rr);
-                }
-            }
-            for (let j = n; j >= 0; j--) {
-                const a = K.lerp(aA, aB, j / n);
-                shape.lineTo(Math.cos(a) * (Rr - 0.006), Math.sin(a) * (Rr - 0.006));
-            }
-            const geo = new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false, curveSegments: 1 });
             const sc = b.part(b.group(head, [0, 0, z0]));
-            b.mesh(geo, m.chitinHi, sc);
+            b.loft([[0, -0.051, 0, 0.033, 0.0065, 2.6], [0, -0.052, len * 0.8, 0.034, 0.008, 2.6], [0, -0.051, len, 0.031, 0.006, 2.6]], 'limb', sc, { rows: 2, radial: 8, u: 0.2 });
             scutes.push(sc);
         }
 
-        // Striking face: a flared chitin anvil with a ridged pad and rim.
+        // Striking face: a flared horn anvil, worn smooth in the middle.
         const face = b.part(b.group(head, [0, 0, -0.1]));
-        const anvil = new THREE.CylinderGeometry(0.064, 0.071, 0.04, b.n(18));
-        anvil.rotateX(Math.PI / 2);
-        b.mesh(anvil, m.face, face, [0, 0, -0.015]);
-        const pad = new THREE.CylinderGeometry(0.056, 0.06, 0.012, b.n(18));
-        pad.rotateX(Math.PI / 2);
-        b.mesh(pad, m.chitinHi, face, [0, 0, -0.04]);
-        b.ring(0.069, 0.0042, m.rim, face, [0, 0, -0.03], null, { ts: 28, rs: 5 });
-        if (lod !== 'potato') {
-            for (let k = 0; k < 6; k++) {
-                b.box(0.004, 0.05, 0.004, m.rim, face, [0, 0, -0.047], [0, 0, k * Math.PI / 3]);
+        b.loft([[0, 0, 0.008, 0.05, 0.05], [0, 0, -0.004, 0.063, 0.063], [0, 0, -0.026, 0.0735, 0.0735], [0, 0, -0.038, 0.071, 0.071], [0, 0, -0.047, 0.058, 0.058]],
+            'horn', face, { rows: 6, radial: 18, u: 0.4, ends: true, endTint: 0xb89a78 });
+        b.bit('bug', 0.07, face, [0, 0, -0.0478], [0, Math.PI, 0], { mid: true });
+        if (!low) {
+            for (let k = 0; k < 7; k++) {
+                const a = k / 7 * Math.PI * 2 + 0.2;
+                b.paint(b.mesh(new THREE.ConeGeometry(0.0075, 0.018, 5), skin, face, [Math.cos(a) * 0.076, Math.sin(a) * 0.076, -0.03], [0, 0, a - Math.PI / 2]), 'horn', { u: [0, 0.1] });
             }
         }
 
-        // The beetle's own head at the back: crown, eyes, mandibles and feelers.
+        // ---- the beetle's own head at the back: crown, eyes, mandibles and feelers
         const crown = b.group(head, [0, -0.004, 0.11]);
-        b.sphere(1, m.chitinHi, crown, [0, 0, 0.005], [0.044, 0.038, 0.034], { ws: 16, hs: 10 });
+        b.loft([[0, 0, -0.03, 0.036, 0.03], [0, 0, 0.004, 0.045, 0.038], [0, -0.002, 0.026, 0.035, 0.027], [0, -0.004, 0.036, 0.014, 0.012]],
+            'shell', crown, { rows: 5, radial: 12, u: 0.3, fold: 2, ends: true });
         for (const s of [-1, 1]) {
-            b.sphere(0.0085, m.eye, crown, [s * 0.03, 0.012, 0.016], null, { ws: 10, hs: 8 });
+            b.sphere(0.0095, m.eye, crown, [s * 0.031, 0.012, 0.016], null, { ws: 8, hs: 6 });
         }
+        b.bit('bristles', 0.05, crown, [0, 0.026, -0.004], [0.3, 0, 0]);
         const jaws = [];
         for (const s of [-1, 1]) {
             const jaw = b.part(b.group(crown, [s * 0.02, -0.014, 0.028]));
             jaw.userData.side = s;
-            fixed(b.tube([[0, 0, 0], [s * 0.02, -0.002, 0.025], [s * 0.014, 0.002, 0.05], [-s * 0.004, 0, 0.062]], 0.008, 0.0015, m.chitinHi, jaw, { seg: 16, radial: 6 }));
-            b.mesh(new THREE.ConeGeometry(0.003, 0.011, 5), m.rim, jaw, [s * 0.013, 0, 0.032], [0, 0, s * Math.PI / 2]);
+            b.root([[0, 0, 0], [s * 0.022, -0.002, 0.025], [s * 0.016, 0.002, 0.052], [-s * 0.006, 0, 0.068]], 0.0095, 0.0012, jaw, { band: 'horn', seg: 9, radial: 6 });
+            b.root([[s * 0.021, 0, 0.03], [s * 0.01, 0, 0.039], [s * 0.004, 0, 0.041]], 0.005, 0.0008, jaw, { band: 'horn', seg: 2, radial: 4 });
             jaws.push(jaw);
         }
         const antennae = [];
         for (const s of [-1, 1]) {
             const ant = b.part(b.group(crown, [s * 0.014, 0.03, 0]));
             ant.userData.side = s;
-            fixed(b.tube([[0, 0, 0], [s * 0.008, 0.022, 0.012], [s * 0.02, 0.038, 0.035], [s * 0.032, 0.042, 0.065]], 0.0016, 0.0007, m.leg, ant, { seg: 14, radial: 4 }));
-            b.sphere(0.0022, m.eye, ant, [s * 0.032, 0.042, 0.065], null, { ws: 6, hs: 4 });
+            b.root([[0, 0, 0], [s * 0.008, 0.022, 0.012], [s * 0.02, 0.038, 0.035], [s * 0.032, 0.042, 0.065]], 0.0022, 0.0008, ant, { band: 'limb', seg: 7, radial: 4 });
+            b.sphere(0.0032, m.eye, ant, [s * 0.032, 0.042, 0.065], null, { ws: 5, hs: 3 });
             antennae.push(ant);
         }
 
         // Little legs under the head, dangling out from under the shell.
         const legs = [];
-        const rows = lod === 'potato' ? [-0.02] : [-0.075, -0.02, 0.06];
+        const rows = low ? [-0.02] : [-0.075, -0.02, 0.06];
         rows.forEach((z, r) => {
             for (const s of [-1, 1]) {
                 const hip = b.part(b.group(head, [s * 0.034, -0.05, z], [0, 0, s * 0.1]));
-                fixed(b.tube([[0, 0, 0], [s * 0.013, -0.002, 0], [s * 0.026, -0.01, 0]], 0.0026, 0.0018, m.leg, hip, { seg: 6, radial: 5 }));
+                b.root([[0, 0, 0], [s * 0.013, -0.002, 0], [s * 0.027, -0.011, 0]], 0.0042, 0.0028, hip, { band: 'limb', seg: 3, radial: 5 });
                 const knee = b.part(b.group(hip, [s * 0.026, -0.01, 0]));
-                fixed(b.tube([[0, 0, 0], [s * 0.004, -0.015, 0.002], [s * 0.006, -0.03, 0.003]], 0.0018, 0.0007, m.leg, knee, { seg: 6, radial: 4 }));
+                b.root([[0, 0, 0], [s * 0.004, -0.017, 0.002], [s * 0.006, -0.036, 0.003]], 0.0032, 0.0006, knee, { band: 'horn', seg: 3, radial: 4 });
                 legs.push({ hip, knee, s, ph: r * 2.1 + (s > 0 ? Math.PI : 0), tw: 0 });
             }
         });
@@ -286,6 +228,7 @@ Weapons.register('hammer', {
         // Both hands at the very end of the handle, for the long sweeping swipe.
         b.grip('endLow', body, [0, -0.19, 0], { fingers: [0, 0, -1], back: [1, 0, 0], around: R + 0.004, curl: 1 });
         b.grip('endHigh', body, [0, -0.09, 0], { fingers: [0, 0, -1], back: [-1, 0, 0], around: R + 0.004, curl: 1 });
+        b.bake(model, low ? 0.5 : 0.8);
         return { model, body, head, fleshG, plates, scutes, face, jaws, antennae, legs, muzzle, m };
     },
 
@@ -1206,7 +1149,7 @@ Weapons.register('hammer', {
 
         const glow = 0.15 + 0.06 * Math.sin(t * 2.3) + 0.8 * d.open + 1.4 * Math.max(0, bulge);
         P.m.flesh.emissiveIntensity = glow;
-        P.m.vein.emissiveIntensity = 0.4 + glow * 0.7;
+
         P.m.eye.emissiveIntensity = 1 + 0.8 * d.open + 0.3 * Math.sin(t * 1.9);
     },
 

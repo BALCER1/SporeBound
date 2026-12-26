@@ -1,4 +1,4 @@
-// Twin swords (rough models): two short blades, one in each hand, light enough to run with.
+// Twin swords: two short blades, one in each hand, light enough to run with.
 //   LMB   wide slashes, right and left hand in turn, as long as it is held. Everyone in the arc is hit.
 //   RMB   both blades cut across each other and send out an X that flies through enemies (each hit once)
 //         until a wall.
@@ -53,13 +53,11 @@ Weapons.register('sword', MeleeKit.def({
     streak: { width: 1.8, at: [0, 0.05, -0.55], tilt: 0.48, sweep: 0.75, time: 0.2 },
     hands: { left: 'gripL', right: 'gripR' },
 
+    // The forelegs of a giant mantis: jade blades with a wavy tempered edge, claw marks inlaid on every side and a
+    // row of spines, growing out of its head (the guard), with grips of cord crossed over ray skin. Pictures: media/weapons/skin/sword.png.
     build(b) {
-        const m = {
-            steel: b.mat('steel', { color: 0xc9d0d8, roughness: 0.3, metalness: 0.6 }),
-            edge: b.mat('edge', { color: 0xeef3f8, roughness: 0.2, metalness: 0.7 }),
-            guard: b.mat('guard', { color: 0x8a6a3a, roughness: 0.5, metalness: 0.4 }),
-            grip: b.mat('grip', { color: 0x3a2a1e, roughness: 0.9 })
-        };
+        const low = b.lod === 'potato';
+        const skin = b.skin();
         const model = b.part(b.group());
         const blades = [];
         const turns = [];
@@ -67,31 +65,55 @@ Weapons.register('sword', MeleeKit.def({
         for (const side of [1, -1]) {
             const hold = b.part(b.group(model, [0.27 * side, 0, 0]));
             const g = b.part(b.group(hold));
-            b.mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.13, b.n(10)), m.grip, g, [0, -0.01, 0]);
-            b.sphere(0.02, m.guard, g, [0, -0.085, 0]);
-            b.box(0.1, 0.018, 0.032, m.guard, g, [0, 0.062, 0]);
-            b.box(0.038, 0.32, 0.007, m.steel, g, [0, 0.23, 0]);
-            b.box(0.009, 0.3, 0.0095, m.edge, g, [0, 0.23, 0]);
-            const tipGeo = new THREE.CylinderGeometry(0, 0.019, 0.07, 4);
-            tipGeo.rotateY(Math.PI / 4);
-            tipGeo.scale(1.41, 1, 0.18);
-            b.mesh(tipGeo, m.steel, g, [0, 0.425, 0]);
+            // ---- grip and the claw at its end
+            b.loft([[0, -0.082, 0, 0.0125, 0.0135], [0, -0.055, 0, 0.0155, 0.017], [0, -0.01, 0, 0.0145, 0.0165], [0, 0.036, 0, 0.0155, 0.017], [0, 0.05, 0, 0.0125, 0.0135]],
+                'braid', g, { rows: 6, radial: 10, u: 0.75 });
+            b.loft([[0, -0.076, 0, 0.0145, 0.0155], [0, -0.09, 0, 0.0185, 0.0195], [0.002, -0.104, 0, 0.013, 0.014], [0.008, -0.124, 0, 0.0055, 0.006], [0.017, -0.138, 0, 0.0008, 0.0008]],
+                'joint', g, { rows: 7, radial: 9, u: 0.35 });
+            // ---- the joint the blade folds out of
+            b.loft([[0, 0.044, 0, 0.0145, 0.0145], [0, 0.056, 0, 0.023, 0.019], [-0.002, 0.072, 0, 0.025, 0.0175], [-0.004, 0.094, 0, 0.018, 0.011]],
+                'joint', g, { rows: 6, radial: 12, u: 0.5 });
+            for (const s of [-1, 1]) {
+                b.root([[0.014 * s, 0.06, 0], [0.034 * s, 0.066, 0], [0.047 * s, 0.084, 0], [0.05 * s, 0.1, 0]], 0.0085, 0.0008, g, { band: 'joint', seg: 6, radial: 6 });
+            }
+            // Its eyes, one on either side, and a collar of horn where the blade comes out.
+            for (const s of [-1, 1]) {
+                b.paint(b.mesh(new THREE.SphereGeometry(0.0125, 10 - (low ? 4 : 0), low ? 4 : 7), skin, g, [-0.007, 0.075, s * 0.0135], [s * 1.25, 0, 0.35], [0.95, 0.85, 1.3]), 'eye', { u: [0, 1], v: [1, 0] });
+            }
+            b.loft([[-0.003, 0.09, 0, 0.0195, 0.0115, 2.6], [-0.002, 0.095, 0, 0.0225, 0.0125, 2.8], [-0.001, 0.104, 0, 0.0225, 0.0115, 2.8], [-0.001, 0.108, 0, 0.0205, 0.009, 2.6]],
+                'bone', g, { rows: 3, radial: 10, u: 0.3, ends: true });
+            for (const y of low ? [] : [-0.074, 0.043]) {
+                b.loft([[0, y - 0.004, 0, 0.0145, 0.0155], [0, y - 0.002, 0, 0.0172, 0.0185], [0, y + 0.002, 0, 0.0172, 0.0185], [0, y + 0.004, 0, 0.0145, 0.0155]], 'bone', g, { rows: 3, radial: 10, u: 0.3 });
+            }
+            // ---- blade: broad at the belly, hooked at the tip
+            const row = [[0.066, -0.014, 0.012, 0.0065], [0.1, -0.019, 0.019, 0.0075], [0.15, -0.021, 0.0235, 0.0072], [0.21, -0.0205, 0.0255, 0.0066], [0.27, -0.0185, 0.0255, 0.006], [0.325, -0.0145, 0.0245, 0.0052], [0.375, -0.0065, 0.0225, 0.0044], [0.415, 0.004, 0.0205, 0.0032], [0.45, 0.0165, 0.0195, 0.0008]];
+            b.blade(low ? row.filter((r, i) => i % 2 === 0) : row, 'leaf', g, { metres: 0.4, from: side > 0 ? 0 : 0.37, spine: [0.04, 0.33] });
+            // Spines down the back, the size of the hand that would catch on them.
+            for (let i = 0; i < (low ? 3 : 6); i++) {
+                const y = low ? 0.13 + i * 0.09 : 0.115 + i * 0.046;
+                const x = -0.0195 + Math.max(0, y - 0.3) * 0.14;
+                b.paint(b.mesh(new THREE.ConeGeometry(0.0055, 0.026 - i * 0.0018, 4), skin, g, [x - 0.007, y, 0], [0, 0, 1.15], [1, 1, 0.75]), 'bone', { u: [0, 0.3] });
+            }
             tips.push(b.group(g, [0, 0.45, 0]));
             b.grip(side > 0 ? 'gripR' : 'gripL', hold, [0, -0.01, 0], { fingers: [0, 0, -1], back: [side, 0, 0], around: 0.018, curl: 0.97 });
             blades.push(hold);
             turns.push(g);
         }
-        // One streak per hand, hidden until it cuts.
-        const streaks = [1, -1].map(() => {
+        b.bake(model, low ? 0.5 : 0.8);
+        return { model, blades, turns, tips, muzzle: tips[0], m: { skin } };
+    },
+
+    // One streak per hand, hidden until it cuts.
+    dress(w) {
+        w.parts.streaks = [1, -1].map(() => {
             const s = this.wavePic();
             s.material = s.material.clone();
             s.rotation.order = 'YXZ';
             s.position.fromArray(this.streak.at);
             s.visible = false;
-            model.add(s);
+            w.parts.model.add(s);
             return s;
         });
-        return { model, blades, turns, streaks, tips, muzzle: tips[0], m };
     },
 
     init(w) {

@@ -6,7 +6,7 @@
 Weapons.register('spear', {
     name: 'Rootbound Spear',
     // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
-    segScale: { high: 0.7 },
+    segScale: { medium: 1.2, potato: 1.3 },
     altName: 'Throw',
     about: { kind: 'Melee', main: 'A long, quick poke', alt: 'charge and throw it, and it heals you' },
     melee: true,
@@ -66,30 +66,24 @@ Weapons.register('spear', {
         return 0;
     },
 
+    // Bleached driftwood in fringed hide, a knapped flint blade bound on with roots, feathers and beads
+    // under the coral cap that guards it. Pictures: media/weapons/skin/spear.png.
+    // Bleached driftwood in fringed hide, a knapped flint blade bound on with roots, feathers and beads
+    // under the coral cap that guards it. Pictures: media/weapons/skin/spear.png.
     build(b) {
         const K = WeaponKit;
         const R = this.R;
+        const low = b.lod === 'potato';
+        const skin = b.skin();
         const m = {
-            wood: b.mat('wood', { color: 0xb59c7e, roughness: 0.85, emissive: 0xff6f63, emissiveIntensity: 0 }),
-            grain: b.mat('grain', { color: 0x8f7458, roughness: 0.9 }),
-            leather: b.mat('leather', { color: 0x4d3226, roughness: 0.8 }),
-            strap: b.mat('strap', { color: 0x2f1f18, roughness: 0.85 }),
-            steel: b.mat('steel', { color: 0xd8d6d0, metalness: 0.55, roughness: 0.28, flatShading: true }),
-            edge: b.mat('edge', { color: 0xf2f1ec, metalness: 0.6, roughness: 0.18, flatShading: true }),
-            iron: b.mat('iron', { color: 0xaaa59c, metalness: 0.3, roughness: 0.45 }),
-            root: b.mat('root', { color: 0xd98c83, roughness: 0.7 }),
-            rootDark: b.mat('rootDark', { color: 0xb0605a, roughness: 0.75 }),
-            cap: b.mat('cap', { color: 0xe38f84, roughness: 0.5 }),
-            capDeep: b.mat('capDeep', { color: 0xc96a60, roughness: 0.5 }),
-            gill: b.mat('gill', { color: 0xf6d6ce, roughness: 0.8, side: THREE.DoubleSide }),
-            stem: b.mat('stem', { color: 0xf3e5dd, roughness: 0.7 }),
-            spot: b.mat('spot', { color: 0xfff4ee, roughness: 0.6 }),
-            tendril: b.glow('tendril', 0xff5f52, 0.8, { color: 0xf0897d, roughness: 0.5 }),
-            hair: b.glow('hair', 0xff8073, 0.45, { color: 0xffb3a9, roughness: 0.6 }),
-            web: b.glow('web', 0xff6a5d, 0.5, { color: 0xf5a59a, roughness: 0.6 }),
+            skin,
+            wood: b.skin('wood', 0xff6f63),
+            tendril: b.glow('tendril', 0xff5f52, 0.8, { color: 0xc04a3e, roughness: 0.5 }),
+            web: b.glow('web', 0xff6a5d, 0.5, { color: 0xb0473c, roughness: 0.6 }),
             claw: b.glow('claw', 0xff6a5d, 0.25, { color: 0xf1e2d4, roughness: 0.35, metalness: 0.2 }),
             halo: new THREE.MeshBasicMaterial({ color: 0xff5a4c, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })
         };
+        m.hair = m.tendril;
         // Emissive the claws keep on the thrown copy (`flyingMesh` resets the rest to 0).
         m.claw.userData.flyGlow = 0.6;
         const model = b.part(b.group(null, null, [0.066, 0.096, 0.45]));
@@ -103,102 +97,61 @@ Weapons.register('spear', {
             return mesh;
         };
 
-        // Shaft, grain lines and a mushroom pommel.
-        b.tubeZ(R * 0.94, R, 1.06, m.wood, body, [0, 0, -0.17], { seg: 14, wobble: 0.0009, freq: 30 });
-        b.ring(R * 1.05, 0.003, m.iron, body, [0, 0, 0.355], null, { ts: 16, rs: 5 });
-        const pommel = b.cap(0.025, 0.018, m.cap, m.gill, body, [0, 0, 0.36], [Math.PI / 2, 0, 0], { flat: 0.6, fins: 14, stemR: R });
-        b.spots(pommel, 6, m.spot, 0.0042, 3);
-        const rnd = K.rng(11);
-        for (let i = 0; i < 4; i++) {
-            const a = rnd() * Math.PI * 2;
-            const z0 = 0.3 - rnd() * 0.25;
-            const pts = [];
-            for (let j = 0; j <= 6; j++) {
-                const z = z0 - j * 0.15;
-                const aa = a + Math.sin(j * 1.3 + i) * 0.12;
-                pts.push([Math.cos(aa) * R * 0.99, Math.sin(aa) * R * 0.99, z]);
-            }
-            fixed(b.tube(pts, 0.0011, 0.0006, m.grain, body, { seg: 30, radial: 4 }));
+        // ---- shaft: a branch with a few knots, a cap on its end
+        const shaft = b.loft([[0, 0, 0.36, R * 0.95, R * 0.95], [0.001, 0, 0.27, R * 1.12, R * 1.08], [0, 0, 0.17, R * 0.96, R * 0.96], [0, 0, -0.17, R, R], [0, 0, -0.35, R * 0.98, R * 0.98], [-0.001, 0.0005, -0.44, R * 1.2, R * 1.12], [0, 0, -0.52, R * 0.97, R * 0.97], [0, 0, -0.7, R * 1.05, R * 1.05]],
+            'drift', body, { rows: 14, radial: 9, u: 3.2 });
+        shaft.material = m.wood;
+        b.toadcap(0.026, 0.019, body, [0, 0, 0.352], [Math.PI / 2, 0, 0], { seg: 14, u: 0.7 });
+
+        // ---- hide where the hands go
+        for (const [z0, z1] of [[0.16, 0], [-0.16, -0.34]]) {
+            b.loft([[0, 0, z0, R + 0.001, R + 0.001], [0, 0, z0 - 0.006, R + 0.0055, R + 0.0055], [0, 0, z0 - 0.03, R + 0.0042, R + 0.0042], [0, 0, z1 + 0.03, R + 0.0042, R + 0.0042], [0, 0, z1 + 0.006, R + 0.0055, R + 0.0055], [0, 0, z1, R + 0.001, R + 0.001]],
+                'hide', body, { rows: 9, radial: 10, u: 1 });
         }
+        b.bit('rootlets', 0.1, body, [0, -R * 0.7, 0.215], [0, Math.PI / 2, 0], { hang: true, h: 0.03 });
 
-        // Leather wraps where the hands go.
-        const wrap = (z0, z1) => {
-            const len = z0 - z1;
-            b.tubeZ(R + 0.0022, R + 0.0022, len, m.leather, body, [0, 0, (z0 + z1) / 2], { seg: 14 });
-            const turns = Math.round(len / 0.014);
-            const pts = [];
-            for (let i = 0; i <= turns * 8; i++) {
-                const a = (i / 8) * Math.PI * 2;
-                pts.push([Math.cos(a) * (R + 0.0034), Math.sin(a) * (R + 0.0034), z0 - (i / (turns * 8)) * len]);
-            }
-            fixed(b.tube(pts, 0.0016, 0.0016, m.strap, body, { seg: turns * 16, radial: 4 }));
-            for (const z of [z0, z1]) {
-                b.ring(R + 0.003, 0.0022, m.strap, body, [0, 0, z], null, { ts: 18, rs: 5 });
-            }
-        };
-        wrap(0.16, 0);
-        wrap(-0.16, -0.34);
-
-        // Socket, a mushroom-cap guard with its gills toward the wielder, and the blade.
-        b.lathe([[R * 0.98, 0], [0.0185, 0.012], [0.0205, 0.05], [0.019, 0.085], [0.0135, 0.11]], m.iron, body, [0, 0, -0.69], [-Math.PI / 2, 0, 0], { seg: 16 });
-        b.ring(0.0205, 0.0022, m.iron, body, [0, 0, -0.705], null, { ts: 20, rs: 5 });
-        const guard = b.part(b.cap(0.036, 0.016, m.cap, m.gill, body, [0, 0, -0.738], [-Math.PI / 2, 0, 0], { flat: 0.55, fins: 22, stemR: 0.02, wobble: 0.0008, freq: 90 }));
-        b.spots(guard, 9, m.spot, 0.0055, 5, 0.25, 1.2);
-        b.ring(0.0345, 0.0018, m.capDeep, body, [0, 0, -0.737], null, { ts: 30, rs: 5 });
-        const bladeGeo = new THREE.LatheGeometry(this.BLADE.map(p => new THREE.Vector2(p[0], p[1])), 4);
-        bladeGeo.scale(1, 1, this.BLADE_FLAT);
-        bladeGeo.rotateX(-Math.PI / 2);
-        bladeGeo.computeVertexNormals();
-        const blade = b.part(b.group(body, [0, 0, this.BLADE_Z]));
-        b.mesh(bladeGeo, m.steel, blade);
-        for (const s of [-1, 1]) {
-            const pts = [];
-            for (let i = 0; i <= 12; i++) {
-                const d = 0.02 + (i / 12) * 0.275;
-                pts.push([s * this.bladeR(d) * 0.985, 0, -d]);
-            }
-            fixed(b.tube(pts, 0.0013, 0.0004, m.edge, blade, { seg: 28, radial: 4 }));
-        }
-
-        // Roots binding the socket and creeping down the shaft.
+        // ---- socket bound in roots, two of them creeping back down the shaft
+        b.loft([[0, 0, -0.625, R, R], [0, 0, -0.64, 0.0215, 0.0215], [0, 0, -0.72, 0.0225, 0.0225], [0, 0, -0.775, 0.017, 0.0145], [0, 0, -0.81, 0.013, 0.007]],
+            'hide', body, { rows: 6, radial: 10, u: 0.8, tint: 0xd8c0b0 });
         for (let k = 0; k < 2; k++) {
             const pts = [];
-            for (let i = 0; i <= 36; i++) {
-                const a = k * Math.PI + i * 0.55;
-                const r = 0.0215 + Math.sin(i * 0.9 + k) * 0.0012;
-                pts.push([Math.cos(a) * r, Math.sin(a) * r, -0.625 - i * 0.0026]);
+            for (let i = 0; i <= 14; i++) {
+                const a = k * Math.PI + i * 1.15;
+                pts.push([Math.cos(a) * 0.0225, Math.sin(a) * 0.0225, -0.632 - i * 0.0068]);
             }
-            fixed(b.tube(pts, 0.0034, 0.0026, k ? m.rootDark : m.root, body, { seg: 100, radial: 6, wobble: 0.0008, freq: 120 }));
-        }
-        for (const [a0, len, r0] of [[0.6, 0.26, 0.0034], [2.5, 0.18, 0.0028], [4.2, 0.22, 0.003], [5.4, 0.1, 0.0022]]) {
-            const pts = [];
-            for (let i = 0; i <= 8; i++) {
-                const t = i / 8;
-                const a = a0 + Math.sin(t * 5 + a0) * 0.35;
-                pts.push([Math.cos(a) * (R + 0.0012), Math.sin(a) * (R + 0.0012), -0.63 + t * len]);
+            for (let i = 1; i <= 3; i++) {
+                pts.unshift([Math.cos(k * Math.PI - i * 0.35) * (R + 0.002), Math.sin(k * Math.PI - i * 0.35) * (R + 0.002), -0.632 + i * (0.05 + k * 0.02)]);
             }
-            fixed(b.tube(pts, r0, 0.0006, m.root, body, { seg: 36, radial: 5, wobble: 0.0006, freq: 140, seed: a0 }));
+            b.root(pts, 0.0018, 0.0042, body, { band: 'root', seg: 46, radial: 5 });
         }
+        const guard = b.part(b.toadcap(0.04, 0.018, body, [0, 0, -0.735], [-Math.PI / 2, 0, 0], { seg: 18, flat: 0.55 }));
+        b.toadcap(0.024, 0.012, body, [0.003, 0.002, -0.752], [-Math.PI / 2 + 0.15, 0, 0.1], { seg: 12, flat: 0.55, gills: false, from: 0.3, u: 0.6 });
 
-        // Mushrooms: a cluster between the wraps, one up the shaft, shelf fungi and gill rings.
-        const ring = (z, a, list) => list.map(([da, dz, size, tilt]) => {
-            const aa = a + da;
-            const g = b.mini(body, [Math.cos(aa) * R * 0.9, Math.sin(aa) * R * 0.9, z + dz], size, size > 0.015 ? m.cap : m.capDeep, m.stem, [0, 0, aa - Math.PI / 2 + tilt]);
-            return b.part(g);
-        });
-        const shrooms = [
-            ...ring(-0.47, 2.2, [[0, 0, 0.026, 0], [0.5, -0.025, 0.018, 0.25], [-0.45, 0.02, 0.014, -0.3], [0.2, 0.035, 0.01, 0.1]]),
-            ...ring(-0.08, 2.0, [[0, 0, 0.019, 0], [0.55, 0.022, 0.013, 0.3], [-0.4, -0.02, 0.01, -0.2]]),
-            ...ring(-0.66, 0.9, [[0, 0, 0.012, 0.2], [0.6, 0.015, 0.009, 0.4]])
-        ];
-        for (const [z, r, a] of [[-0.6, 0.02, Math.PI], [-0.632, 0.015, Math.PI + 0.3], [-0.575, 0.012, Math.PI - 0.4], [-0.22, 0.012, 0.3]]) {
-            const g = b.group(body, [Math.cos(a) * (R + 0.002), Math.sin(a) * (R + 0.002), z], [0, 0, a - Math.PI]);
-            b.sphere(r, m.cap, g, [-r * 0.85, 0, 0], [1, 0.28, 0.85], { ws: 14, hs: 6, tl: Math.PI / 2, wobble: 0.0006, freq: 200 });
-            b.mesh(new THREE.CircleGeometry(r, b.n(14, 5)), m.gill, g, [-r * 0.85, -0.0004, 0], [Math.PI / 2, 0, 0], [1, 0.85, 1]);
+        // ---- the blade: two chipped faces, sharp down both sides
+        const blade = b.part(b.group(body, [0, 0, this.BLADE_Z]));
+        const rows = [];
+        const n = low ? 7 : 13;
+        for (let i = 0; i <= n; i++) {
+            const d = 0.3 * i / n;
+            const r = Math.max(0.0004, this.bladeR(d));
+            // Flakes knocked out of the edges, never the same on both sides.
+            const chip = s => (i > 1 && i < n - 1 && (i + s) % 3 === 0 ? 0.88 : 1);
+            rows.push([d, -r * chip(0), r * chip(1), r * this.BLADE_FLAT + 0.001]);
         }
-        for (const z of [-0.385, -0.4]) {
-            b.ring(R + 0.0015, 0.0022, m.gill, body, [0, 0, z], null, { ts: 18, rs: 5 });
+        b.blade(rows, 'flint', blade, { double: true, metres: 0.32, rot: [-Math.PI / 2, 0, 0] });
+
+        // ---- feathers and beads tied on below the cap
+        const ties = [];
+        const hang = (name, w, p, yaw) => {
+            const g = b.part(b.group(body, p));
+            b.bit(name, w, g, null, [0, yaw, 0], { hang: true });
+            ties.push(g);
+        };
+        hang('feathers', 0.075, [0.012, -0.017, -0.655], 1.2);
+        if (!low) {
+            hang('feathers', 0.06, [-0.014, -0.016, -0.68], -1.0);
         }
+        hang('beads', 0.026, [-0.012, -0.016, -0.63], 0.5);
 
         // Lifesteal tendrils: three glowing spirals from just ahead of the front hand to the socket,
         // two carrying on along the blade's ridges, each with a halo, beads and hairs.
@@ -207,7 +160,7 @@ Weapons.register('spear', {
         const hairs = [];
         const z0 = -0.36;
         const z1 = -0.79;
-        const nodeGeo = new THREE.IcosahedronGeometry(1, b.lod === 'high' ? 1 : 0);
+        const nodeGeo = new THREE.OctahedronGeometry(1, 0);
         for (let k = 0; k < 3; k++) {
             const pts = [];
             const steps = 44;
@@ -215,27 +168,26 @@ Weapons.register('spear', {
                 const t = i / steps;
                 const z = K.lerp(z0, z1, t);
                 const a = k * 2.094 + t * Math.PI * 2 * 3.2;
-                const r = (z < -0.69 ? 0.0235 : R + 0.004) + Math.sin(t * 31 + k) * 0.0009;
+                const r = (z < -0.62 ? 0.0265 : R + 0.004) + Math.sin(t * 31 + k) * 0.0009;
                 pts.push([Math.cos(a) * r, Math.sin(a) * r, z]);
             }
             if (k < 2) {
                 const s = k ? -1 : 1;
                 for (let i = 1; i <= 8; i++) {
                     const d = (i / 8) * 0.25;
-                    const y = s * (this.bladeR(d) * this.BLADE_FLAT + 0.0022);
+                    const y = s * (this.bladeR(d) * this.BLADE_FLAT + 0.0032);
                     pts.push([Math.sin(i * 1.7 + k) * 0.002, y, this.BLADE_Z - d]);
                 }
             }
-            const opts = { seg: 170, radial: 6, wobble: 0.0008, freq: 160, seed: k * 7 };
-            const t = b.tube(pts, 0.0052, k < 2 ? 0.0018 : 0.0028, m.tendril, veins, opts);
-            const halo = b.tube(pts, 0.011, k < 2 ? 0.004 : 0.006, m.halo, veins, Object.assign({}, opts, { radial: 6 }));
+            const t = b.tube(pts, 0.0052, k < 2 ? 0.0018 : 0.0028, m.tendril, veins, { seg: 96, radial: 5, seed: k * 7 });
+            const halo = b.tube(pts, 0.011, k < 2 ? 0.004 : 0.006, m.halo, veins, { seg: 76, radial: 4 });
             t.userData.halo = halo;
             t.visible = halo.visible = false;
             tendrils.push(t);
 
             const curve = t.userData.tube.curve;
             const rn = K.rng(31 + k);
-            const count = k < 2 ? 14 : 10;
+            const count = low ? 5 : 9;
             for (let i = 0; i < count; i++) {
                 const u = (i + 0.3 + rn() * 0.4) / count;
                 const n = b.mesh(nodeGeo, m.tendril, veins);
@@ -243,19 +195,19 @@ Weapons.register('spear', {
                 n.userData.node = { k, u, s: 0.005 + rn() * 0.004 };
                 n.visible = false;
                 nodes.push(n);
-                if (rn() < 0.9) {
+                if (!low && i % 3 === 0) {
                     const p = curve.getPointAt(u);
                     const out = new THREE.Vector3(p.x, p.y, 0).normalize();
                     if (out.lengthSq() < 0.5) {
                         out.set(0, 1, 0);
                     }
-                    const len = 0.016 + rn() * 0.022;
+                    const len = 0.02 + rn() * 0.022;
                     const side = new THREE.Vector3(-out.y, out.x, 0).multiplyScalar((rn() - 0.5) * len);
                     const h = b.tube([
                         p.toArray(),
                         p.clone().addScaledVector(out, len * 0.5).add(side).add(new THREE.Vector3(0, 0, (rn() - 0.5) * 0.012)).toArray(),
                         p.clone().addScaledVector(out, len).addScaledVector(side, 1.6).toArray()
-                    ], 0.0017, 0.0004, m.hair, veins, { seg: 10, radial: 4 });
+                    ], 0.0017, 0.0004, m.tendril, veins, { seg: 6, radial: 3 });
                     h.visible = false;
                     h.userData.hair = { k, u };
                     hairs.push(h);
@@ -273,7 +225,8 @@ Weapons.register('spear', {
         b.grip('reach', model, [0, 0, -0.53], { fingers: [1, 0.3, 0], back: [0.3, -1, 0], around: R + 0.002, curl: 0.8 });
         // Open hand on the root binding below the socket, for the inspect.
         b.grip('stroke', model, [0, 0, -0.6], { fingers: [1, 0.3, 0], back: [0.3, -1, 0], around: R + 0.006, curl: 0.3 });
-        return { model, body, veins, web, hook, tines, blade, guard, tip, muzzle, rear, front, shrooms, tendrils, nodes, hairs, m };
+        b.bake(body, low ? 0.6 : 1);
+        return { model, body, veins, web, hook, tines, blade, guard, tip, muzzle, rear, front, ties, tendrils, nodes, hairs, m };
     },
 
     // Grapnel head around the blade's base: six bone claws that reach out and curl back (each with
@@ -294,9 +247,9 @@ Weapons.register('spear', {
             const s = (i % 2 ? 1 : -1) * 0.007;
             const L = p => p.map(v => v * 1.25);
             const pts = [[0, 0, 0.012], [0.03, s * 0.3, -0.022], [0.07, s, -0.034], [0.11, s * 0.8, -0.016], [0.135, s * 0.3, 0.025], [0.14, 0, 0.06], [0.132, 0, 0.082]].map(L);
-            fixed(b.tube(pts, 0.0095, 0.0008, m.claw, claw, { seg: 22, radial: 6 }));
-            fixed(b.tube(pts.slice(0, 3), 0.0125, 0.0075, m.rootDark, claw, { seg: 8, radial: 6 }));
-            fixed(b.tube([[0.07, s, -0.034], [0.085, s, -0.058], [0.093, s, -0.076]].map(L), 0.0055, 0.0005, m.claw, claw, { seg: 6, radial: 5 }));
+            fixed(b.tube(pts, 0.0095, 0.0008, m.claw, claw, { seg: 11, radial: 5 }));
+            b.root(pts.slice(0, 3), 0.0125, 0.0075, claw, { band: 'root', seg: 4, radial: 5 });
+            fixed(b.tube([[0.07, s, -0.034], [0.085, s, -0.058], [0.093, s, -0.076]].map(L), 0.0055, 0.0005, m.claw, claw, { seg: 3, radial: 4 }));
             tines.push(claw);
         }
         for (let i = 0; i < n; i++) {
@@ -304,10 +257,10 @@ Weapons.register('spear', {
             const hinge = b.group(hook, [Math.cos(a) * 0.012, Math.sin(a) * 0.012, -0.01], [0, 0, a]);
             const thorn = b.part(b.group(hinge));
             thorn.userData.tine = { fold: -1.0, open: 0, grab: 0.12 };
-            fixed(b.tube([[0, 0, 0], [0.036, 0, -0.036], [0.068, 0, -0.08]], 0.0068, 0.0005, m.claw, thorn, { seg: 8, radial: 5 }));
+            fixed(b.tube([[0, 0, 0], [0.036, 0, -0.036], [0.068, 0, -0.08]], 0.0068, 0.0005, m.claw, thorn, { seg: 4, radial: 4 }));
             tines.push(thorn);
         }
-        b.ring(0.017, 0.006, m.rootDark, hook, [0, 0, 0.004], null, { ts: 14, rs: 5 });
+        b.paint(b.ring(0.017, 0.006, b.skin(), hook, [0, 0, 0.004], null, { ts: 12, rs: 5 }), 'root', { u: [0, 0.6] });
         return { hook, tines };
     },
 
@@ -332,16 +285,17 @@ Weapons.register('spear', {
         const rnd = K.rng(77);
         const lod = b.lod === 'high' ? 1 : b.lod === 'medium' ? 0.6 : 0.3;
         const strands = [];
-        for (let k = 0; k < 8; k++) {
+        const many = lod < 0.5 ? 3 : 5;
+        for (let k = 0; k < many; k++) {
             const pts = [];
-            const a0 = (k / 8) * Math.PI * 2 + rnd() * 0.4;
+            const a0 = (k / many) * Math.PI * 2 + rnd() * 0.4;
             for (let i = 0; i <= 21; i++) {
                 const z = zA - (i / 21) * span;
                 const a = a0 + Math.sin(z * 7 + k) * 0.45 + z * 1.6;
                 const r = this.handleR(z) + 0.0006 + rnd() * 0.0008;
                 pts.push([Math.cos(a) * r, Math.sin(a) * r, z]);
             }
-            const t = b.tube(pts, 0.0019, 0.0011, mat, web, { seg: 90, radial: 4, wobble: 0.0006, freq: 180, seed: k });
+            const t = b.tube(pts, 0.0024, 0.0013, mat, web, { seg: 44, radial: 3 });
             t.visible = false;
             t.userData.web = { d0: rnd() * 0.12 };
             strands.push(t);
@@ -352,14 +306,14 @@ Weapons.register('spear', {
             mesh.visible = false;
             bits.push(mesh);
         };
-        for (let i = 0; i < Math.round(22 * lod); i++) {
+        for (let i = 0; i < Math.round(12 * lod); i++) {
             const z = zA - rnd() * span;
-            const geo = new THREE.TorusGeometry(this.handleR(z) + 0.0008, 0.0011, b.n(4, 3), b.n(12, 4), 0.8 + rnd() * 1.6);
+            const geo = new THREE.TorusGeometry(this.handleR(z) + 0.0012, 0.0014, 3, b.n(8, 4), 0.8 + rnd() * 1.6);
             bit(b.mesh(geo, mat, web, [0, 0, z], [0, 0, rnd() * Math.PI * 2]), z, 1);
         }
         const cone = new THREE.ConeGeometry(0.0009, 1, b.n(4, 3));
         cone.translate(0, 0.5, 0);
-        for (let i = 0; i < Math.round(50 * lod); i++) {
+        for (let i = 0; i < Math.round(18 * lod); i++) {
             const z = zA - rnd() * span;
             const a = rnd() * Math.PI * 2;
             const r = this.handleR(z);
@@ -367,8 +321,8 @@ Weapons.register('spear', {
             const h = b.mesh(cone, mat, web, [Math.cos(a) * r, Math.sin(a) * r, z], [rnd() * 0.6 - 0.3, 0, a - Math.PI / 2]);
             bit(h, z, len);
         }
-        const bead = new THREE.IcosahedronGeometry(1, 0);
-        for (let i = 0; i < Math.round(24 * lod); i++) {
+        const bead = new THREE.OctahedronGeometry(1, 0);
+        for (let i = 0; i < Math.round(14 * lod); i++) {
             const z = zA - rnd() * span;
             const a = rnd() * Math.PI * 2;
             const r = this.handleR(z) + 0.001;
@@ -396,7 +350,7 @@ Weapons.register('spear', {
 
     // Inspect: raise the spear in front, run the free hand up the shaft (the mycelium sheath grows
     // after it and the wood glows), turn the blade to the light (a glint runs up the edge), then
-    // spin it in the hands, flinging spores off the mushrooms, and lower it.
+    // spin it in the hands, flinging spores off it, and lower it.
     inspectRoll(it) {
         const K = WeaponKit;
         return 1.3 * K.e('inOutCubic', it, 1.9, 2.3) + (Math.PI * 2 - 1.3) * K.e('inOutCubic', it, 2.6, 3.1);
@@ -941,6 +895,11 @@ Weapons.register('spear', {
 
     // ------------------------------------------------------------------ trail
 
+    // Loading screen: see js/loading.js.
+    warm(w) {
+        this.trail(w);
+    },
+
     // Ribbon behind the thrown spear: a glowing band along the flight path (it follows the arc)
     // with two strands twisting around it and drifting apart as they fade. One mesh of three
     // camera-facing strips, additive, faded through vertex colours, so it is one draw call. Built
@@ -1248,7 +1207,7 @@ Weapons.register('spear', {
         const regrowing = w.state === 'regrow' ? 0.5 * (1 - K.seg(w.actT, 0.6, T.regrow)) : 0;
         const pulse = 0.3 * Math.sin(w.time * 5);
         P.m.tendril.emissiveIntensity = 0.8 + pulse + flash + regrowing;
-        P.m.hair.emissiveIntensity = 0.45 + pulse * 0.5 + flash * 0.4 + regrowing * 0.5;
+
         P.m.halo.opacity = 0.3 + 0.08 * Math.sin(w.time * 5) + flash * 0.15 + regrowing * 0.15;
         P.m.wood.emissiveIntensity = 0;
 
@@ -1276,7 +1235,7 @@ Weapons.register('spear', {
         const full = w.state === 'charge' && w.data.charge >= 1;
         P.m.web.emissiveIntensity = 0.45 + wg * 0.6 + (full ? 0.35 + 0.35 * Math.sin(w.time * 16) : 0);
 
-        P.shrooms.forEach((s, i) => {
+        P.ties.forEach((s, i) => {
             s.rotation.z += d.jiggle.x * (i % 2 ? -0.05 : 0.06);
             s.rotation.x += d.jiggle.x * 0.03 + Math.sin(w.time * 1.4 + i) * 0.015;
         });
@@ -1335,7 +1294,7 @@ Weapons.register('spear', {
             this.addPose(M, o);
         }
         // Regrowing: tendrils shoot out of the hand, the shaft fills in along them, then the
-        // guard, mushrooms and blade pop out.
+        // guard and blade pop out.
         if (w.state === 'regrow') {
             const t = w.actT;
             const show = K.e('inOutCubic', t, 0, 0.35) * (1 - K.e('inOutCubic', t, T.regrow - 0.4, T.regrow));
@@ -1349,7 +1308,7 @@ Weapons.register('spear', {
             P.body.scale.set(K.lerp(0.35, 1, fill), K.lerp(0.35, 1, fill), Math.max(0.01, fill));
             P.blade.scale.setScalar(Math.max(0.001, K.ease.outBack(K.seg(t, 1.0, 1.3))));
             P.guard.scale.multiplyScalar(Math.max(0.001, K.ease.outBack(K.seg(t, 0.9, 1.2))));
-            P.shrooms.forEach((s, i) => {
+            P.ties.forEach((s, i) => {
                 s.scale.multiplyScalar(Math.max(0.001, K.ease.outBack(K.seg(t, 0.95 + i * 0.04, 1.2 + i * 0.04))));
             });
             P.m.wood.emissiveIntensity = t > 0.4 ? 0.9 * (1 - K.seg(t, 0.9, T.regrow)) : 0;
@@ -1554,11 +1513,11 @@ Weapons.register('spear', {
                     fx.emit({ pos: p, vel: K.sphereDir().multiplyScalar(0.02), life: 0.18, size: 0.006, sizeEnd: 0, color: 0xffffff, drag: 4 });
                 }
             }
-            // The spin flings spores off the mushrooms.
+            // The spin flings spores off the feathers.
             if (it > 2.75 && it < 3.05) {
                 const n = fx.rate('fling', 60, dt);
                 for (let i = 0; i < n; i++) {
-                    const sh = P.shrooms[(Math.random() * P.shrooms.length) | 0];
+                    const sh = P.ties[(Math.random() * P.ties.length) | 0];
                     const p = w.localPos(sh, [0, 0.01, 0]);
                     const out = p.clone().sub(w.localPos(P.model, [0, 0, -0.4])).setZ(0);
                     if (out.lengthSq() < 1e-8) {

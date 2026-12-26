@@ -1,4 +1,4 @@
-// Turrets placed with the wrench's RMB (rough models). Numbers in CONFIG.turret: shared ones, then one
+// Turrets placed with the wrench's RMB. Numbers in CONFIG.turret: shared ones, then one
 // block per kind (`kinds`, read as `t.cfg`). Three kinds, chosen on a wheel (hold RMB, `openWheel`):
 //   gun    shoots.
 //   slime  weak shots that slow what they hit (`Enemies.slow`).
@@ -140,7 +140,7 @@ const Turrets = {
     // Shared geometry and materials, never disposed (so their shaders stay compiled). Lit materials
     // are remade if the Lighting setting changes.
     kit() {
-        const lv = DETAIL.lighting;
+        const lv = DETAIL.lighting + DETAIL.enemies;
         if (this._kit && this._kit.lv === lv) {
             return this._kit;
         }
@@ -150,33 +150,19 @@ const Turrets = {
         if (!geo) {
             const bar = new THREE.BoxGeometry(0.48, 0.04, 0.012);
             bar.translate(0.24, 0, 0);
-            const barrel = new THREE.CylinderGeometry(0.03, 0.035, 0.34, 8);
-            barrel.rotateX(Math.PI / 2);
-            barrel.translate(0, 0, -0.3);
-            const base = new THREE.CylinderGeometry(0.24, 0.3, 0.12, 10);
-            base.translate(0, 0.06, 0);
-            const post = new THREE.CylinderGeometry(0.045, 0.06, C.eye - 0.12, 8);
-            post.translate(0, 0.06 + (C.eye - 0.12) / 2, 0);
             const ring = [];
             for (let i = 0; i < 64; i++) {
                 const a = i / 64 * Math.PI * 2;
                 ring.push(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)));
             }
             geo = {
-                base, post, barrel, bar,
-                head: new THREE.BoxGeometry(0.24, 0.17, 0.3),
+                bar,
                 eye: new THREE.BoxGeometry(0.11, 0.035, 0.01),
                 barBack: new THREE.BoxGeometry(0.5, 0.06, 0.01),
                 tracer: new THREE.BoxGeometry(0.02, 0.02, 1),
                 tracerGlow: new THREE.BoxGeometry(0.09, 0.09, 1),
                 ring: new THREE.BufferGeometry().setFromPoints(ring),
-                // Slime: a fat tank with a cap and a stubby nozzle. Healing: a jar on a stand with a lid.
-                tank: new THREE.SphereGeometry(0.19, 12, 9),
-                cap: new THREE.CylinderGeometry(0.07, 0.09, 0.07, 8),
-                nozzle: this.along(new THREE.CylinderGeometry(0.05, 0.085, 0.24, 8), -0.26),
-                stand: new THREE.CylinderGeometry(0.16, 0.1, 0.16, 8),
-                jar: new THREE.CylinderGeometry(0.15, 0.17, 0.42, 10),
-                lid: new THREE.CylinderGeometry(0.12, 0.17, 0.08, 10)
+                jar: new THREE.CylinderGeometry(0.145, 0.16, 0.42, 9)
             };
         }
         if (!unlit) {
@@ -200,65 +186,110 @@ const Turrets = {
                 aimLine: new THREE.LineBasicMaterial({ color: 0xff5a3c, transparent: true, opacity: 0.8, depthTest: false })
             };
         }
-        const lit = o => DETAIL.litMaterial(o);
-        this._kit = {
-            lv, geo, unlit,
-            mat: Object.assign({
-                body: lit({ color: 0x5c656e, roughness: 0.5, metalness: 0.5 }),
-                dark: lit({ color: 0x2c3136, roughness: 0.7 }),
-                rust: lit({ color: 0x8a5a38, roughness: 0.8, metalness: 0.2 }),
-                tank: lit({ color: 0x5fae3c, roughness: 0.35 })
-            }, unlit)
-        };
+        // Painted like the wrench (media/weapons/skin/wrench.png), one model per kind and detail level.
+        const b = new WeaponBuilder(DETAIL.enemies, null, 'wrench');
+        this._kit = { lv, geo, unlit, mat: unlit, b, made: {} };
         return this._kit;
     },
 
-    // Moves an upright cylinder so it lies along the barrel, its middle at `z`.
-    along(geo, z) {
-        geo.rotateX(-Math.PI / 2);
-        geo.translate(0, 0, z);
-        return geo;
+    // The painted parts of one kind: { base: stands on the floor, top: turns and tilts }, merged. Copied by `model`.
+    body(kind) {
+        const kit = this.kit();
+        if (kit.made[kind]) {
+            return kit.made[kind];
+        }
+        const b = kit.b;
+        const skin = b.skin();
+        const E = CONFIG.turret.eye;
+        const low = b.lod === 'potato';
+        const base = b.group();
+        const top = b.group();
+        const drum = (r0, r1, h, band, parent, pos, rot, o) => b.paint(b.mesh(new THREE.CylinderGeometry(r0, r1, h, b.n(14, 7)), skin, parent, pos, rot), band, o);
+        if (kind === 'slime') {
+            // A bucket on a stump, and a riveted tank with a wide nozzle.
+            b.loft([[0, 0, 0, 0.25, 0.25], [0, 0.03, 0, 0.27, 0.27], [0, 0.16, 0, 0.23, 0.23], [0, 0.19, 0, 0.17, 0.17], [0, 0.22, 0, 0.075, 0.075], [0, E - 0.1, 0, 0.07, 0.07]], 'rust', base, { rows: 8, radial: 12, u: 1.4 });
+            b.root([[0.2, 0.1, 0.08], [0.33, 0.18, 0.1], [0.3, 0.42, 0.12], [0.13, 0.52, 0.06]], 0.034, 0.028, base, { band: 'thread', seg: 11, radial: 6 });
+            b.loft([[0, 0.05, 0.27, 0.05, 0.05], [0, 0.055, 0.24, 0.14, 0.14], [0, 0.06, 0.14, 0.2, 0.2], [0, 0.06, -0.02, 0.2, 0.2], [0, 0.055, -0.115, 0.15, 0.15], [0, 0.05, -0.15, 0.08, 0.08]], 'plate', top, { rows: 9, radial: 14, u: 1, ends: true });
+            b.hoop(0.16, 0.05, 0.208, 'tape', top, { y: 0.06, radial: 14, u: 1.6 });
+            b.loft([[0, 0, -0.1, 0.09, 0.09], [0, 0, -0.22, 0.055, 0.055], [0, 0, -0.32, 0.055, 0.055], [0, 0, -0.4, 0.09, 0.09]], 'steel', top, { rows: 6, radial: 11, u: 0.8 });
+            b.paint(b.disc(0.085, skin, top, [0, 0, -0.395], [0, Math.PI, 0]), 'rust', { u: [0, 0.05], tint: 0x303828 });
+            drum(0.055, 0.07, 0.1, 'thread', top, [0, 0.29, 0.06], null, { u: [0, 0.6] });
+            drum(0.085, 0.085, 0.035, 'rust', top, [0, 0.35, 0.06], null, { u: [0, 0.8] });
+            for (const s of [-1, 1]) {
+                b.bit('drip', 0.15, top, [s * 0.214, 0.065, -0.005], [0, s * Math.PI / 2, 0], { mid: true });
+            }
+        } else if (kind === 'heal') {
+            // Four stubby feet, a jar in a cage, a cross on the lid.
+            for (let i = 0; i < 4; i++) {
+                const a = (i + 0.5) / 4 * Math.PI * 2;
+                const x = Math.cos(a);
+                const z = Math.sin(a);
+                b.root([[x * 0.06, 0.2, z * 0.06], [x * 0.18, 0.18, z * 0.18], [x * 0.24, 0.02, z * 0.24]], 0.045, 0.035, base, { band: 'steel', seg: 6, radial: 6 });
+                b.root([[x * 0.175, -0.13, z * 0.175], [x * 0.19, 0.1, z * 0.19], [x * 0.165, 0.33, z * 0.165]], 0.017, 0.017, top, { band: 'steel', seg: 4, radial: 5 });
+            }
+            b.loft([[0, 0.12, 0, 0.09, 0.09], [0, 0.2, 0, 0.1, 0.1], [0, 0.26, 0, 0.06, 0.06], [0, E - 0.24, 0, 0.06, 0.06]], 'thread', base, { rows: 5, radial: 10, u: 1 });
+            b.loft([[0, -0.29, 0, 0.09, 0.09], [0, -0.2, 0, 0.2, 0.2], [0, -0.125, 0, 0.205, 0.205], [0, -0.115, 0, 0.14, 0.14]], 'plate', top, { rows: 5, radial: 14, u: 0.5 });
+            b.loft([[0, 0.3, 0, 0.17, 0.17], [0, 0.315, 0, 0.195, 0.195], [0, 0.355, 0, 0.19, 0.19], [0, 0.39, 0, 0.09, 0.09], [0, 0.4, 0, 0.03, 0.03]], 'rust', top, { rows: 6, radial: 14, u: 0.6 });
+            b.cross('plaster', 0.22, top, [0, 0.38, 0], 0.4);
+        } else {
+            // Three bent legs, a plated box of a head, a long barrel, a drum of shells on its side.
+            for (let i = 0; i < 3; i++) {
+                const a = i / 3 * Math.PI * 2 + Math.PI / 2;
+                const x = Math.cos(a);
+                const z = Math.sin(a);
+                b.root([[x * 0.03, E - 0.16, z * 0.03], [x * 0.13, 0.42, z * 0.13], [x * 0.2, 0.2, z * 0.2], [x * 0.32, 0.02, z * 0.32]], 0.038, 0.026, base, { band: 'rust', from: i * 0.3, seg: 7, radial: 6 });
+                b.paint(b.box(0.11, 0.025, 0.09, skin, base, [x * 0.33, 0.0125, z * 0.33], [0, -a, 0]), 'steel', { u: [0, 0.3] });
+            }
+            b.loft([[0, 0.36, 0, 0.03, 0.03], [0, 0.42, 0, 0.055, 0.055], [0, E - 0.12, 0, 0.055, 0.055], [0, E - 0.08, 0, 0.085, 0.085]], 'thread', base, { rows: 5, radial: 10, u: 0.8 });
+            b.loft([[0, 0, 0.17, 0.095, 0.065, 5], [0, 0, 0.145, 0.125, 0.09, 5], [0, 0, -0.12, 0.125, 0.09, 5], [0, 0, -0.15, 0.1, 0.075, 5]], 'plate', top, { rows: 4, radial: 16, u: 0.5, fold: 2, ends: true, endTint: 0xb8b0a0 });
+            b.loft([[0, -0.02, -0.14, 0.05, 0.05], [0, -0.01, -0.2, 0.034, 0.034], [0, 0, -0.38, 0.03, 0.03], [0, 0, -0.41, 0.044, 0.044], [0, 0, -0.47, 0.044, 0.044]], 'steel', top, { rows: 8, radial: 10, u: 1 });
+            b.paint(b.disc(0.04, skin, top, [0, 0, -0.462], [0, Math.PI, 0]), 'rust', { u: [0, 0.05], tint: 0x2a2420 });
+            b.hoop(-0.25, 0.06, 0.04, 'tape', top, { radial: 10, u: 0.7 });
+            drum(0.095, 0.095, 0.09, 'rust', top, [0.165, -0.01, 0.02], [0, 0, Math.PI / 2], { u: [0, 1.2] });
+            b.bit('dial', 0.13, top, [0.2115, -0.01, 0.02], [0, Math.PI / 2, 0], { mid: true });
+            b.bit('gun', 0.19, top, [-0.1345, 0.005, 0.02], [0, -Math.PI / 2, 0], { mid: true });
+            b.bit('warn', 0.13, top, [0, 0.0985, 0.05], [-Math.PI / 2, 0, 0], { mid: true });
+            b.bit('loose', 0.18, top, [0, 0.02, 0.173], null, { hang: true });
+            if (!low) {
+                b.root([[-0.06, 0.09, 0.1], [-0.1, 0.17, 0.02], [-0.05, 0.13, -0.12], [-0.02, 0.045, -0.2]], 0.014, 0.014, top, { band: 'wires', seg: 10, radial: 5 });
+            }
+        }
+        for (const g of [base, top]) {
+            b.bake(g, low ? 0.5 : 0.8);
+            b.compact([g], []);
+        }
+        return (kit.made[kind] = { base, top });
     },
 
     model(kind = 'gun') {
         const C = CONFIG.turret;
         const { geo: G, mat: M } = this.kit();
         const obj = new THREE.Group();
-        obj.add(new THREE.Mesh(G.base, M.dark), new THREE.Mesh(G.post, M.body));
+        const paint = this.body(kind);
+        obj.add(paint.base.clone());
         // `head` turns (yaw), `tiltG` inside it tilts (pitch): body, barrel, eye and muzzle.
         const head = new THREE.Group();
         head.position.y = C.eye;
         obj.add(head);
         const tiltG = new THREE.Group();
+        tiltG.add(paint.top.clone());
         head.add(tiltG);
         let eye;
         let glow;
-        const put = (geo, mat, x, y, z) => {
-            const m = new THREE.Mesh(geo, mat);
-            m.position.set(x, y, z);
-            tiltG.add(m);
-            return m;
-        };
         if (kind === 'slime') {
-            put(G.tank, M.tank, 0, 0.06, 0.04);
-            put(G.cap, M.rust, 0, 0.27, 0.04);
-            put(G.nozzle, M.dark, 0, 0, 0);
             eye = new THREE.Mesh(G.eye, M.slimeEye);
             glow = new THREE.Sprite(M.slimeGlow);
         } else if (kind === 'heal') {
-            put(G.stand, M.rust, 0, -0.2, 0);
-            put(G.lid, M.dark, 0, 0.35, 0);
             // `juice` sinks to the bottom of the jar as it is used up.
             eye = new THREE.Mesh(G.jar, M.jar);
             glow = new THREE.Sprite(M.healGlow);
         } else {
-            tiltG.add(new THREE.Mesh(G.head, M.body), new THREE.Mesh(G.barrel, M.dark));
             eye = new THREE.Mesh(G.eye, M.eye);
             glow = new THREE.Sprite(M.glow);
         }
         const jar = kind === 'heal';
-        eye.position.set(0, jar ? 0.1 : 0.04, jar ? 0 : kind === 'slime' ? -0.155 : -0.151);
-        glow.position.set(0, jar ? 0.1 : 0.04, jar ? 0 : -0.17);
+        eye.position.set(0, jar ? 0.1 : kind === 'slime' ? 0.155 : 0.04, jar ? 0 : kind === 'slime' ? -0.165 : -0.151);
+        glow.position.set(0, jar ? 0.1 : kind === 'slime' ? 0.155 : 0.04, jar ? 0 : -0.17);
         const flash = new THREE.Sprite(kind === 'slime' ? M.slimeGlow : M.flash);
         flash.position.set(0, 0, -C.barrel);
         flash.visible = false;

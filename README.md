@@ -78,14 +78,14 @@ You start a run with 2 of these, picked from 5 random ones. You get another half
   <tr>
     <td valign="top"><img src="media/readme/weapon-spear.jpg" alt="Rootbound Spear"><br><b>Rootbound Spear</b><br>Melee poke.<br><i>Alt:</i> charge and throw it. A new one grows back, and its first hits heal you</td>
     <td valign="top"><img src="media/readme/weapon-hammer.jpg" alt="Carapace Maul"><br><b>Carapace Maul</b><br>Living beetle hammer. You take 30% less damage while holding it.<br><i>Alt:</i> ground slam, stronger from the air</td>
-    <td valign="top"><img src="media/readme/weapon-wrench.jpg" alt="Wrench"><br><b>Wrench</b> (early version)<br>Melee. Marks an enemy for your turrets.<br><i>Alt:</i> tap to build a turret, up to 2 at once. Hold to pick gun, slime or healing</td>
-    <td valign="top"><img src="media/readme/weapon-sword.jpg" alt="Sword"><br><b>Twin Swords</b> (early version)<br>Fast, wide slashes with both hands that make enemies bleed, and you move a bit faster.<br><i>Alt:</i> an X slash that flies through enemies</td>
+    <td valign="top"><img src="media/readme/weapon-wrench.jpg" alt="Wrench"><br><b>Wrench</b><br>Melee. Marks an enemy for your turrets.<br><i>Alt:</i> tap to build a turret, up to 2 at once. Hold to pick gun, slime or healing</td>
+    <td valign="top"><img src="media/readme/weapon-sword.jpg" alt="Sword"><br><b>Twin Swords</b><br>Fast, wide slashes with both hands that make enemies bleed, and you move a bit faster.<br><i>Alt:</i> an X slash that flies through enemies</td>
   </tr>
   <tr>
-    <td valign="top"><img src="media/readme/weapon-wand.jpg" alt="Coilspark Wand"><br><b>Coilspark Wand</b> (early version)<br>Magic. Sparks that bend a little toward your target and jump to 2 more enemies.<br><i>Alt:</i> blink forward, through enemies</td>
-    <td valign="top"><img src="media/readme/weapon-staff.jpg" alt="Briarroot Staff"><br><b>Briarroot Staff</b> (early version)<br>Magic. Roots burst out of the ground in a wide arc in front of you and hold small enemies still.<br><i>Alt:</i> a curse ring that slows everything inside</td>
-    <td valign="top"><img src="media/readme/weapon-symbols.jpg" alt="Emberbrand Hands"><br><b>Emberbrand Hands</b> (early version)<br>Magic. Throw burning neon characters that stick to enemies, up to five on each. Tattoos spread over your hands as you cast.<br><i>Alt:</i> clap to blow them all up in blue fire</td>
-    <td valign="top"><img src="media/readme/weapon-doll.jpg" alt="Rotstitch Doll"><br><b>Rotstitch Doll</b> (early version)<br>Magic. Grow a big clay ghoul that fights for you, then stab needles (hold to keep going) into your doll to make its infection worse.<br><i>Alt:</i> crush the doll like a can, and the needles fly out of the ghoul</td>
+    <td valign="top"><img src="media/readme/weapon-wand.jpg" alt="Coilspark Wand"><br><b>Coilspark Wand</b><br>Magic. Sparks that bend a little toward your target and jump to 2 more enemies.<br><i>Alt:</i> blink forward, through enemies</td>
+    <td valign="top"><img src="media/readme/weapon-staff.jpg" alt="Briarroot Staff"><br><b>Briarroot Staff</b><br>Magic. Roots burst out of the ground in a wide arc in front of you and hold small enemies still.<br><i>Alt:</i> a curse ring that slows everything inside</td>
+    <td valign="top"><img src="media/readme/weapon-symbols.jpg" alt="Emberbrand Hands"><br><b>Emberbrand Hands</b><br>Magic. Throw burning neon characters that stick to enemies, up to five on each. Tattoos spread over your hands as you cast.<br><i>Alt:</i> clap to blow them all up in blue fire</td>
+    <td valign="top"><img src="media/readme/weapon-doll.jpg" alt="Rotstitch Doll"><br><b>Rotstitch Doll</b><br>Magic. Grow a big clay ghoul that fights for you, then stab needles (hold to keep going) into your doll to make its infection worse.<br><i>Alt:</i> crush the doll like a can, and the needles fly out of the ghoul</td>
   </tr>
 </table>
 
@@ -171,7 +171,6 @@ Everything except Esc can be rebound in Settings. Phones and tablets get basic t
 
 - [ ] New enemy variants, and new moves deeper in the run
 - [ ] Something worth finding in the treasure, rest, event and cellar rooms, which are mostly empty for now
-- [ ] Proper versions of the wrench and swords
 - [ ] Real room art, item art and sound effects
 - [ ] Two more chapters, each with its own boss
 

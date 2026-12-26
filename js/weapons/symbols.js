@@ -47,9 +47,34 @@ Weapons.register('symbols', Magic.def({
     wide: { p: [0.27, 0.03, -0.03], fingers: [0.1, 0.8, -0.6], back: [0.95, 0.1, 0.35], curl: 0 },
     meet: { p: [0.021, 0.045, -0.12], fingers: [0, 0.72, -0.7], back: [1, 0, 0.12], curl: -0.05 },
 
-    build(b, w) {
+    build(b) {
         const model = b.part(b.group());
         const palms = [-1, 1].map(s => b.group(model, [0.17 * s, 0, 0]));
+        // Worn on the wrists (`onHands`), in the hand's space: linen strips, a string of beads, paper charms.
+        // Pictures: media/weapons/skin/symbols.png.
+        const low = b.lod === 'potato';
+        const cuffs = [-1, 1].map(s => {
+            const g = b.group(model);
+            b.loft([[0, 0.0022, 0.036, 0.0272, 0.0195], [0, 0.0024, 0.0385, 0.0315, 0.0238], [0, 0.0025, 0.056, 0.0355, 0.0272], [0, 0.0025, 0.088, 0.0375, 0.0305], [0, 0.0025, 0.118, 0.041, 0.034], [0, 0.0025, 0.123, 0.037, 0.03]],
+                'linen', g, { rows: 9, radial: 16, u: 0.8, from: s * 0.2, ends: true, endTint: 0x4a4038 });
+            b.loft([[0, 0.0025, 0.046, 0.033, 0.0252], [0, 0.0025, 0.0475, 0.0372, 0.0294], [0, 0.0025, 0.0545, 0.0378, 0.03], [0, 0.0025, 0.056, 0.034, 0.0262]],
+                'cord', g, { rows: 3, radial: 16, u: 0.3 });
+            const n = low ? 8 : 13;
+            const bead = new THREE.SphereGeometry(0.0062, b.n(6, 4), b.n(4, 3));
+            for (let i = 0; i < n; i++) {
+                const a = i / n * Math.PI * 2;
+                b.paint(b.mesh(bead, b.skin(), g, [Math.cos(a) * 0.0405, 0.0025 + Math.sin(a) * 0.0325, 0.066], [0, 0, a]), 'bead', { u: [i * 0.13, i * 0.13 + 0.12] });
+            }
+            b.bit('charm1', 0.019, g, [s * 0.012, 0.0355, 0.066], [1.35, s * 0.12, 0], { hang: true });
+            b.bit('charm2', 0.017, g, [-s * 0.016, 0.034, 0.068], [1.2, -s * 0.2, 0], { hang: true });
+            b.bit('ends', 0.034, g, [s * 0.036, 0.006, 0.09], [0, s * Math.PI / 2, 0], { hang: true });
+            b.bake(g, low ? 0.4 : 0.7);
+            return g;
+        });
+        return { model, palms, cuffs, muzzle: palms[1] };
+    },
+
+    dress(w) {
         const flip = o => ({ p: [-o.p[0], o.p[1], o.p[2]], fingers: [-o.fingers[0], o.fingers[1], o.fingers[2]], back: [-o.back[0], o.back[1], o.back[2]], curl: o.curl });
         w.data.poses = { hold: [this.hands.left, this.hands.right] };
         for (const k of ['load', 'push', 'flick', 'swing', 'ready', 'wide', 'meet']) {
@@ -57,19 +82,24 @@ Weapons.register('symbols', Magic.def({
             w.data.poses[k] = [flip(o), { p: o.p, fingers: o.fingers, back: o.back, curl: o.curl }];
         }
         // The next character, forming in front of the hand that will throw it.
-        const glyphs = this.GLYPHS.map(n => {
-            const m = b.part(TwistKit.pic('weapons/fx/symbol-' + n, 'soft', 'face'));
-            model.add(m);
+        w.parts.glyphs = this.GLYPHS.map(n => {
+            const m = w.b.part(TwistKit.pic('weapons/fx/symbol-' + n, 'soft', 'face'));
+            w.parts.model.add(m);
             m.visible = false;
             return m;
         });
-        return { model, palms, glyphs, muzzle: palms[1] };
     },
 
     GLYPHS: [1, 2, 3, 4, 5],
 
     initExtra(w) {
         Object.assign(w.data, { thrown: [-9, -9], inked: [0, 0], shown: [0, 0], restT: 0, inks: [this.ink(), this.ink()], worn: [], met: false });
+        // The wraps join the hands, whose batch cannot merge painted meshes.
+        for (const g of w.parts.cuffs) {
+            g.traverse(o => {
+                o.userData.noBatch = true;
+            });
+        }
     },
 
     side(w) {
@@ -105,6 +135,10 @@ Weapons.register('symbols', Magic.def({
             }
         }
         w.data.worn.length = 0;
+        w.parts.cuffs.forEach((g, i) => {
+            g.visible = !!hands;
+            (hands ? hands.both[i].root : w.parts.model).add(g);
+        });
         if (hands) {
             hands.both.forEach((h, i) => {
                 for (const skin of h.meshes.shell) {

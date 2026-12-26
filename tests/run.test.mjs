@@ -70,6 +70,7 @@ export default async function (t) {
         P.hp = 15;
         Puppets.needle(me);
         Puppets.needle(me);
+        DevView.draw(Enemies, performance.now() / 1000);     // the dev overlay can label it
         const alive = P.hp === 1 && P.needles === 2 && Enemies.targets && Puppets.addTargets([]).length === 1;
         const e = Enemies.spawnLive('capling', P.pos.x, P.pos.y, P.pos.z);
         e.hp = e.maxHp = 1000;

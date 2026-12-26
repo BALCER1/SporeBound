@@ -1,7 +1,7 @@
 Weapons.register('shotgun', {
     name: 'Puffcap Blunderbuss',
     // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
-    segScale: { high: 0.7 },
+    segScale: { high: 0.85, medium: 1.15 },
     altName: 'Charge',
     about: { kind: 'Shotgun', main: 'A wide blast of spores, brutal up close', alt: 'hold to charge a bigger blast' },
     offset: [0.28, -0.19, -0.64],
@@ -24,134 +24,153 @@ Weapons.register('shotgun', {
     inspect: { time: 3.4 },
     hands: { left: 'pump', right: 'grip' },
 
-    build(b, w) {
-        const C = {
-            stem: 0xe9dcc0, gill: 0xc79f78, cap: 0xa66c44, puff: 0xefe7d0,
-            wood: 0x5c3b25, myc: 0xf6f2e8, glow: 0xb8ff4d, dark: 0x1b130c
-        };
+    // Two fluted gunmetal barrels with trumpet mouths, a puffball full of spore pods held in a brass cage between
+    // them, laced leather round the pump, twin cocking hammers and a walnut stock with a checkered grip. Pictures: media/weapons/skin/shotgun.png.
+    build(b) {
+        const GLOW = 0xb8ff4d;
+        const low = b.lod === 'potato';
+        const skin = b.skin();
         const m = {
-            stem: b.mat('stem', { color: C.stem }),
-            gill: b.mat('gill', { color: C.gill, side: THREE.DoubleSide }),
-            cap: b.mat('cap', { color: C.cap, roughness: 0.55 }),
-            puff: b.mat('puff', { color: C.puff, flatShading: true, roughness: 0.95, side: THREE.DoubleSide }),
-            wart: b.mat('wart', { color: 0xd8ccb0, flatShading: true }),
-            wood: b.mat('wood', { color: C.wood, flatShading: true, roughness: 0.95 }),
-            myc: b.mat('myc', { color: C.myc, roughness: 0.8 }),
-            dark: b.mat('dark', { color: C.dark, roughness: 1, side: THREE.DoubleSide }),
-            glow: b.glow('glow', C.glow, 1.2),
+            skin,
+            glow: b.glow('glow', GLOW, 1.2),
             inner: b.glow('inner', 0x6fae1e, 0.5),
-            bell: b.glow('bell', C.glow, 0.1, { color: C.gill }),
-            vent: b.mat('vent', { color: 0x3b2c1c, roughness: 1 })
+            bell: b.skin('bell', GLOW)
         };
         const model = b.group();
         const by = 0.045;
+        const ahead = [-Math.PI / 2, 0, 0];
+        // A round brass rivet head.
+        const stud = (parent, pos, r) => b.paint(b.mesh(new THREE.SphereGeometry(r, 6, 4), skin, parent, pos), 'brass', { u: [0, 0.1], tint: 0xffe9b8 });
 
+        // ---- barrels
         for (const x of [-0.031, 0.031]) {
-            b.tubeZ(0.024, 0.03, 0.5, m.stem, model, [x, by, -0.33], { wobble: 0.0025, seed: x * 100 });
-            b.tubeZ(0.043, 0.025, 0.07, m.gill, model, [x, by, -0.612], { open: true, seg: 18 });
-            b.disc(0.024, m.dark, model, [x, by, -0.6], [0, Math.PI, 0]);
-            b.ring(0.042, 0.006, m.cap, model, [x, by, -0.647]);
-            b.ring(0.027, 0.005, m.gill, model, [x, by, -0.12]);
-            b.ring(0.034, 0.0035, m.bell, model, [x, by, -0.636]);
-            for (let i = 0; i < 3; i++) {
-                b.ring(0.029 - i * 0.0006, 0.0028, m.gill, model, [x, by, -0.555 + i * 0.016]);
+            b.loft([[x, by, -0.075, 0.03, 0.03], [x, by, -0.24, 0.0275, 0.028], [x, by, -0.37, 0.0285, 0.028], [x, by, -0.5, 0.0255, 0.0255], [x, by, -0.603, 0.0265, 0.0265]],
+                'steel', model, { rows: 7, radial: 12, from: x * 9 });
+            b.paint(b.lathe([[0.0265, 0], [0.028, 0.018], [0.0335, 0.036], [0.046, 0.05]], skin, model, [x, by, -0.6], ahead, { seg: 16 }), 'frill', { u: [0, 0.6] });
+            b.paint(b.lathe([[0.046, 0.05], [0.03, 0.041], [0.021, 0.02], [0.0205, 0.005]], skin, model, [x, by, -0.6], ahead, { seg: 16 }), 'frill', { u: [0, 0.6], v: [1, 0] }).material = m.bell;
+            b.paint(b.disc(0.0215, skin, model, [x, by, -0.606], [0, Math.PI, 0]), 'brass', { tint: 0x332c28 });
+        }
+        // Brass straps round both.
+        for (const [z, len] of [[-0.128, 0.02], [-0.478, 0.016]]) {
+            b.hoop(z, len, 0.0625, 'brass', model, { h: 0.0325, y: by, square: 2.8, radial: 20, u: 0.1 });
+            if (!low) {
+                for (const x of [-0.034, 0.034]) {
+                    stud(model, [x, by + 0.032, z - len / 2], 0.0055);
+                }
             }
         }
-        b.mini(model, [0, by + 0.026, -0.6], 0.016, m.glow, m.stem);
-        const helix = [];
-        for (let i = 0; i <= 44; i++) {
-            const a = i * 0.62;
-            helix.push([Math.cos(a) * 0.064, by + Math.sin(a) * 0.04, -0.13 - i * 0.0062]);
-        }
-        b.tube(helix, 0.0026, 0.0018, m.myc, model, { seg: 140, radial: 5, wobble: 0.002, freq: 90 });
+        // A sighting rib in the valley between them, with a glowing bead.
+        b.loft([[0, by + 0.017, -0.13, 0.0065, 0.011, 3], [0, by + 0.0165, -0.585, 0.005, 0.0095, 3]], 'steel', model, { rows: 1, radial: 6, ends: true, u: 0.7, from: 0.06, tint: 0xb9c4cc });
+        b.mesh(new THREE.OctahedronGeometry(0.0065, low ? 0 : 1), m.glow, model, [0, by + 0.031, -0.57]);
 
+        // ---- pump: a leather sleeve with a walnut ring at either end
         const pump = b.part(b.group(model, [0, 0, -0.38]));
-        b.tubeZ(0.062, 0.068, 0.095, m.cap, pump, [0, by - 0.006, 0], { seg: 20, wobble: 0.002 });
-        b.ring(0.066, 0.008, m.gill, pump, [0, by - 0.006, -0.048]);
-        b.ring(0.07, 0.008, m.gill, pump, [0, by - 0.006, 0.048]);
-        for (let i = 0; i < 14; i++) {
-            const a = Math.PI + (i / 13 - 0.5) * 2.4;
-            b.box(0.006, 0.006, 0.08, m.gill, pump, [Math.sin(a) * 0.069, by - 0.006 + Math.cos(a) * 0.069, 0], [0, 0, -a]);
+        const py = by - 0.006;
+        b.loft([[0, py, 0.044, 0.062, 0.062], [0, py, 0.036, 0.067, 0.067], [0, py, 0, 0.0655, 0.0655], [0, py, -0.036, 0.067, 0.067], [0, py, -0.044, 0.062, 0.062]],
+            'hide', pump, { rows: 5, radial: 18, fold: 2, u: 0.24 });
+        for (const z of [0.053, -0.043]) {
+            b.hoop(z, 0.011, 0.0665, 'walnut', pump, { y: py, radial: 18, u: 0.1, tint: 0xd8b48c });
         }
 
-        b.tubeZ(0.034, 0.04, 0.2, m.stem, model, [0, 0.022, -0.01], { wobble: 0.002 });
+        // ---- receiver and the five charge lights in its side
+        b.loft([[0, 0.02, -0.105, 0.03, 0.026, 3], [0, 0.02, -0.085, 0.037, 0.034, 3.4], [0, 0.02, 0.05, 0.037, 0.036, 3.4], [0, 0.018, 0.085, 0.031, 0.031, 2.8]],
+            'walnut', model, { rows: 6, radial: 14, fold: 2, ends: true });
+        b.bit('plate', 0.14, model, [-0.0382, 0.02, -0.03], [0, -Math.PI / 2, 0], { mid: true });
+        b.bit('crest', 0.072, model, [0.0382, 0.02, -0.03], [0, Math.PI / 2, 0], { mid: true });
         const gauge = [];
-        b.rbox(0.006, 0.014, 0.13, 0.003, m.wood, model, [-0.036, 0.02, -0.03]);
         for (let i = 0; i < 5; i++) {
-            const mat = b.glow('gauge' + i, C.glow, 0.05, { color: 0x4a5a2a });
-            b.sphere(0.0045, mat, model, [-0.039, 0.02, -0.08 + i * 0.025], null, { ws: 8, hs: 6 });
-            gauge.push(mat);
+            gauge.push(b.part(b.mesh(new THREE.OctahedronGeometry(0.0065, low ? 0 : 1), m.glow, model, [-0.0405, 0.02, -0.08 + i * 0.025], null, [0.6, 1, 1])));
         }
 
+        // ---- the puffball: opens at the top, glows inside
         const R = 0.085;
         const cut = 0.86;
         const chamber = b.part(b.group(model, [0, 0.068, -0.02], null, [1, 0.86, 1.18]));
-        b.sphere(R, m.puff, chamber, null, null, { ws: 24, hs: 16, t0: cut, tl: Math.PI - cut, wobble: 0.003, freq: 70 });
+        const ball = { ws: 20, hs: 10, wobble: 0.003, freq: 70 };
+        const round = (mesh, v) => {
+            mesh.geometry.computeVertexNormals();
+            b.weld(mesh.geometry);
+            // The picture's rows run from the top of the ball down.
+            b.paint(mesh, 'puff', { u: [0, 1], v: [v[1], v[0]] });
+        };
+        round(b.sphere(R, skin, chamber, null, null, Object.assign({}, ball, { t0: cut, tl: Math.PI - cut })), [0.05, 1]);
         const cy = R * Math.cos(cut);
         const cr = R * Math.sin(cut);
         b.disc(cr * 0.98, m.inner, chamber, [0, cy - 0.006, 0], [-Math.PI / 2, 0, 0]);
         const pods = [];
         for (let i = 0; i < 6; i++) {
             const a = (i / 6) * Math.PI * 2 + 0.5;
-            const pod = b.sphere(0.014, m.glow, chamber, [Math.cos(a) * cr * 0.58, cy, Math.sin(a) * cr * 0.58], [1, 0.85, 1], { ws: 10, hs: 8 });
-            pods.push(b.part(pod));
+            pods.push(b.part(b.sphere(0.014, m.glow, chamber, [Math.cos(a) * cr * 0.58, cy, Math.sin(a) * cr * 0.58], [1, 0.85, 1], { ws: 8, hs: 5 })));
         }
         const lid = b.part(b.group(chamber, [0, cy, cr]));
-        b.sphere(R, m.puff, lid, [0, -cy, -cr], null, { ws: 24, hs: 10, tl: cut, wobble: 0.003, freq: 70 });
-        const lidSprout = b.part(b.mini(lid, [0, R - cy - 0.004, -cr], 0.03, m.cap, m.stem));
-        b.ring(R * 1.0, 0.0045, m.myc, chamber, [0, -0.012, 0], [Math.PI / 2, 0, 0], { ts: 40 });
-        b.cap(0.012, 0.008, m.cap, null, chamber, [R * 0.99, -0.012, 0], [0, 0, -Math.PI / 2], { seg: 12 });
+        round(b.sphere(R, skin, lid, [0, -cy, -cr], null, Object.assign({}, ball, { hs: 6, tl: cut })), [0.3, 0.9]);
+        b.paint(b.ring(R * 1.0, 0.0055, skin, chamber, [0, -0.012, 0], [Math.PI / 2, 0, 0], { ts: 24, rs: 5 }), 'brass', { u: [0, 1.2] });
+        // The brass cage: ribs over the lid that open with it, meeting under a knob, and on down the sides.
+        const rib = (parent, a, from, to, down) => {
+            const pts = [];
+            for (let i = 0; i <= 4; i++) {
+                const t = from + (to - from) * i / 4;
+                pts.push([Math.sin(t) * Math.cos(a) * R * 1.012, Math.cos(t) * R * 1.012 - (down ? cy : 0), Math.sin(t) * Math.sin(a) * R * 1.012 - (down ? cr : 0)]);
+            }
+            b.root(pts, 0.0042, 0.0036, parent, { band: 'brass', seg: low ? 3 : 7, radial: low ? 3 : 5, dense: 2 });
+        };
+        for (let i = 0; i < 4; i++) {
+            const a = (i + 0.5) * Math.PI / 2;
+            rib(lid, a, 0.04, cut - 0.02, true);
+            rib(chamber, a, cut + 0.04, 1.7);
+            if (!low) {
+                stud(chamber, [Math.cos(a) * R * 1.03, -0.012, Math.sin(a) * R * 1.03], 0.0075);
+            }
+        }
+        b.paint(b.lathe([[0.017, 0], [0.018, 0.004], [0.009, 0.008], [0.011, 0.014], [0.0004, 0.021]], skin, lid, [0, R - cy - 0.001, -cr], null, { seg: 9 }), 'brass', { u: [0, 0.3] });
         const vents = [];
         for (const [th, ph] of [[1.75, 0.35], [2.05, -0.15], [1.55, -0.55], [2.2, 0.6]]) {
             const n = new THREE.Vector3(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
             const g = b.group(chamber);
             g.position.copy(n).multiplyScalar(R * 0.985);
             g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
-            b.mesh(new THREE.CircleGeometry(0.0055, b.n(10, 4)), m.vent, g, [0, 0.0005, 0], [-Math.PI / 2, 0, 0]);
-            b.ring(0.0058, 0.0016, m.wart, g, null, [Math.PI / 2, 0, 0], { ts: 12, rs: 5 });
+            if (!low) {
+                b.paint(b.mesh(new THREE.ConeGeometry(0.009, 0.008, 6, 1, true), skin, g, [0, 0.002, 0]), 'puff', { u: [0, 0.05], v: [0.4, 0.5], tint: 0x8a7850 });
+            }
             vents.push(g);
         }
-        const rnd = WeaponKit.rng(7);
-        const wartGeo = new THREE.ConeGeometry(0.004, 0.007, b.n(5));
-        for (let i = 0; i < 26; i++) {
-            const th = WeaponKit.lerp(cut + 0.15, Math.PI - 0.3, rnd());
-            const ph = rnd() * Math.PI * 2;
-            const n = new THREE.Vector3(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
-            const wart = b.mesh(wartGeo, m.wart, chamber);
-            wart.position.copy(n).multiplyScalar(R * 0.99);
-            wart.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
-        }
 
-        b.tube([[0, 0.01, 0.04], [0, -0.05, 0.06], [0, -0.115, 0.09]], 0.022, 0.019, m.wood, model, { wobble: 0.003, ends: true });
-        b.ring(0.024, 0.0035, m.stem, model, [0, -0.012, 0.0], [0, Math.PI / 2, 0], { arc: Math.PI });
-        b.box(0.005, 0.022, 0.008, m.gill, model, [0, -0.01, 0.005], [0.3, 0, 0]);
-        b.tube([[0, 0.02, 0.08], [0, 0.005, 0.17], [0, -0.025, 0.26], [0, -0.07, 0.34]], 0.034, 0.046, m.wood, model, { wobble: 0.005, freq: 30, ends: true });
-        b.tube([[0.01, 0.0, 0.2], [0.04, -0.03, 0.24], [0.05, -0.07, 0.27]], 0.009, 0.003, m.wood, model, { wobble: 0.002, seg: 12 });
-        b.tube([[-0.01, -0.02, 0.25], [-0.04, -0.06, 0.28], [-0.045, -0.1, 0.3]], 0.008, 0.002, m.wood, model, { wobble: 0.002, seg: 12 });
-        b.tube([[0.03, 0.02, 0.1], [0.036, 0.005, 0.18], [0.03, -0.02, 0.25]], 0.003, 0.002, m.myc, model, { seg: 16, radial: 5 });
-        b.cap(0.05, 0.014, m.cap, m.gill, model, [0, -0.074, 0.352], [Math.PI / 2 - 0.45, 0, 0], { flat: 0.5, fins: 16 });
-        b.rbox(0.008, 0.03, 0.09, 0.004, m.wood, model, [0.038, -0.01, 0.2], [0.32, 0, 0]);
+        // ---- grip, guard, trigger and stock
+        b.loft([[0, 0.0, 0.043, 0.02, 0.023, 2.6], [0, -0.055, 0.062, 0.0195, 0.0215, 2.4], [0, -0.108, 0.086, 0.021, 0.024, 2.4], [0, -0.124, 0.093, 0.014, 0.016, 2.2]],
+            'checker', model, { rows: 6, radial: 10, ends: true, endTint: 0x8a6a50 });
+        b.paint(b.ring(0.024, 0.0035, skin, model, [0, -0.012, 0.0], [0, Math.PI / 2, 0], { arc: Math.PI, rs: 5, ts: 16 }).rotateX(Math.PI), 'brass', { u: [0, 0.4] });
+        b.paint(b.box(0.005, 0.022, 0.008, skin, model, [0, -0.02, 0.005], [0.3, 0, 0]), 'brass', { u: [0, 0.1] });
+        b.loft([[0, 0.02, 0.075, 0.03, 0.031, 2.8], [0, 0.004, 0.17, 0.0285, 0.03, 2.6], [0, -0.028, 0.262, 0.033, 0.042, 2.6], [0, -0.06, 0.335, 0.034, 0.052, 2.8]],
+            'walnut', model, { rows: 9, radial: 14, fold: 2 });
+        b.loft([[0, -0.0585, 0.33, 0.0345, 0.053, 2.8], [0, -0.06, 0.336, 0.038, 0.057, 3], [0, -0.066, 0.354, 0.038, 0.057, 3], [0, -0.068, 0.36, 0.03, 0.05, 2.8]],
+            'brass', model, { rows: 3, radial: 14, u: 0.12, ends: true });
+        b.bit('inlay', 0.078, model, [-0.0335, -0.021, 0.243], [0, -Math.PI / 2 - 0.03, -0.31], { mid: true });
+        // ---- twin hammers, one behind each barrel, curling forward to a beak
+        for (const s of [-1, 1]) {
+            b.root([[s * 0.019, 0.04, 0.082], [s * 0.024, 0.062, 0.1], [s * 0.025, 0.083, 0.099], [s * 0.024, 0.094, 0.082]], 0.0075, 0.0042, model, { band: 'brass', seg: low ? 4 : 8, radial: low ? 4 : 6, dense: 2 });
+            b.root([[s * 0.025, 0.083, 0.099], [s * 0.026, 0.091, 0.111], [s * 0.028, 0.091, 0.121]], 0.0048, 0.0014, model, { band: 'brass', seg: low ? 2 : 4, radial: low ? 3 : 5, dense: 2 });
+            if (!low) {
+                stud(model, [s * 0.029, 0.041, 0.083], 0.0075);
+            }
+        }
+        b.loft([[0, 0.0135, 0.115, 0.0305, 0.032, 2.7], [0, 0.0125, 0.12, 0.033, 0.0345, 2.7], [0, 0.0035, 0.16, 0.032, 0.0335, 2.7], [0, 0.002, 0.165, 0.0295, 0.031, 2.7]],
+            'hide', model, { rows: 3, radial: 14, fold: 2, u: 0.16, from: 0.3 });
+        // Three spare pods held on the right side.
         for (let i = 0; i < 3; i++) {
-            const z = 0.17 + i * 0.03;
-            const y = 0.0 - (z - 0.17) * 0.33;
-            b.sphere(0.011, m.glow, model, [0.047, y, z], [0.8, 1, 1], { ws: 10, hs: 8 });
-            b.ring(0.011, 0.0022, m.myc, model, [0.047, y, z], [0, Math.PI / 2, 0], { ts: 14, rs: 4 });
+            const z = 0.198 + i * 0.03;
+            const y = -0.006 - (z - 0.198) * 0.36;
+            b.sphere(0.011, m.glow, model, [0.0345 + i * 0.0016, y, z], [0.8, 1, 1], { ws: 8, hs: 5 });
+            if (!low) {
+                b.paint(b.ring(0.0115, 0.0026, skin, model, [0.0335 + i * 0.0016, y, z], [0, Math.PI / 2, 0], { ts: 10, rs: 4 }), 'brass', { u: [0, 0.2] });
+            }
         }
-        b.ring(0.008, 0.002, m.stem, model, [0, -0.052, 0.22], [0, Math.PI / 2, 0], { ts: 14, rs: 4 });
-        const charm = b.part(b.group(model, [0, -0.06, 0.22]));
-        b.tube([[0, 0, 0], [0.002, -0.022, 0], [0, -0.042, 0]], 0.0013, 0.0013, m.myc, charm, { seg: 8, radial: 4 });
-        b.sphere(0.011, m.puff, charm, [0, -0.052, 0], [1, 0.9, 1], { ws: 12, hs: 8, wobble: 0.001, freq: 200 });
-        b.mini(charm, [0, -0.044, 0], 0.012, m.cap, m.stem);
-
-        const sprouts = [
-            b.mini(model, [0, by + 0.028, -0.22], 0.026, m.cap, m.stem, [0, 0, 0.2]),
-            b.mini(model, [0.012, by + 0.026, -0.27], 0.018, m.cap, m.stem, [0, 0, -0.3]),
-            b.mini(model, [-0.03, 0.005, 0.2], 0.022, m.cap, m.stem, [0, 0, 0.9])
-        ].map(s => b.part(s));
+        const charm = b.part(b.group(model, [0, -0.045, 0.2]));
+        b.bit('skull', 0.045, charm, null, [0, 0.9, 0], { hang: true });
 
         const muzzle = b.group(model, [0, by, -0.66]);
-        const flash = b.flash(muzzle, [0, 0, -0.02], C.glow, 0.09, 4);
+        const flash = b.flash(muzzle, [0, 0, -0.02], GLOW, 0.09, 4);
         b.part(model);
+        b.bake(model, low ? 0.6 : 1);
 
         const bells = [-0.031, 0.031].map(x => b.group(model, [x, by, -0.64]));
 
@@ -164,7 +183,7 @@ Weapons.register('shotgun', {
             [0.045, -0.031, -0.029],
             [0.012, -0.03, -0.03], [-0.006, -0.03, -0.034], [0.012, -0.03, -0.012], [-0.008, -0.031, -0.016], [0.002, -0.032, 0.002]
         ].map(p => new THREE.Vector3(...p).applyQuaternion(flick.quaternion).add(flick.position));
-        return { model, chamber, lid, lidSprout, pump, pods, sprouts, muzzle, flashes: [flash], gauge, vents, charm, bells, podSlots, rigExtras: [flick], m };
+        return { model, chamber, lid, pump, pods, muzzle, flashes: [flash], gauge, vents, charm, bells, podSlots, rigExtras: [flick], m };
     },
 
     init(w) {
@@ -264,9 +283,9 @@ Weapons.register('shotgun', {
         const ce = K.ease.outQuad(c);
         const lastC = w.fireT < 0.5 && w.lastMode === 'charged' ? w.data.lastCharge * (1 - K.seg(w.fireT, 0, 0.5)) : 0;
         P.m.bell.emissiveIntensity = 0.08 + ce * 2.2 + lastC * 2 + (c >= 1 ? Math.sin(w.time * 30) * 0.4 : 0);
-        P.gauge.forEach((mat, i) => {
+        P.gauge.forEach((o, i) => {
             const lit = K.seg(c, i / 5, (i + 1) / 5);
-            mat.emissiveIntensity = 0.05 + lit * 1.8 + (c >= 1 ? Math.sin(w.time * 18 + i) * 0.4 : 0);
+            o.scale.multiplyScalar(0.45 + lit * 0.75 + (c >= 1 ? Math.sin(w.time * 18 + i) * 0.2 : 0));
         });
         if (charging) {
             const tremble = c * c * 0.012;
@@ -277,9 +296,6 @@ Weapons.register('shotgun', {
             P.model.rotation.x += ce * 0.05;
             P.model.rotation.z += Math.sin(w.time * 41) * tremble * 0.8;
             P.model.position.x += Math.sin(w.time * 53) * tremble * 0.2;
-            P.sprouts.forEach((s, i) => {
-                s.rotation.z += Math.sin(w.time * 35 + i) * 0.15 * c;
-            });
         }
 
         const it = w.inspectT;
@@ -294,17 +310,11 @@ Weapons.register('shotgun', {
             P.model.position.z += env * 0.12;
             P.chamber.scale.multiplyScalar(1 + Math.sin(it * 5) * 0.025 * env);
             P.lid.rotation.x += K.hump(it, 0.85, 1.4) * 0.7;
-            P.lidSprout.rotation.x -= K.hump(it, 0.85, 1.4) * 0.3;
             P.pump.position.z += K.hump(it, 2.35, 2.75) * 0.045;
             if (w.atAct(1.12)) {
                 w.data.jiggle.kick(6);
             }
         }
-
-        P.sprouts.forEach((s, i) => {
-            s.rotation.z += w.data.jiggle.x * (i % 2 ? -0.06 : 0.05);
-            s.rotation.x += w.data.jiggle.x * 0.04;
-        });
 
         if (f < 0.7) {
             const sq = K.hump(f, 0, 0.14) * 0.2;
@@ -333,7 +343,6 @@ Weapons.register('shotgun', {
 
             const open = K.e('outBack', r, 0.12, 0.38) * (1 - K.e('inCubic', r, 1.48, 1.6));
             P.lid.rotation.x += open * 1.95;
-            P.lidSprout.rotation.x -= open * 0.4;
             const slam = K.hump(r, 1.6, 1.78);
             P.chamber.scale.y *= 1 - slam * 0.12;
             P.chamber.scale.x *= 1 + slam * 0.06;

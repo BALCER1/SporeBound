@@ -1,7 +1,7 @@
 Weapons.register('sniper', {
     name: 'Amanita Longshot',
     // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
-    segScale: { high: 0.7 },
+    segScale: { high: 0.85, medium: 1.15, potato: 1.15 },
     altName: 'Scope',
     about: { kind: 'Sniper', main: 'One slow, heavy shot across the room', alt: 'look through the scope' },
     offset: [0.27, -0.18, -0.6],
@@ -20,120 +20,111 @@ Weapons.register('sniper', {
     inspect: { time: 3.4 },
     hands: { left: 'forend', right: 'grip' },
 
+    // A shaggy ivory barrel ringed with runes, plum lacquer, a pewter scope and a fly agaric
+    // that feeds it all. Pictures: media/weapons/skin/sniper.png.
+    // A shaggy ivory barrel ringed with runes, plum lacquer, a pewter scope and a fly agaric
+    // that feeds it all. Pictures: media/weapons/skin/sniper.png.
     build(b) {
-        const C = {
-            stem: 0xf2e9d8, cap: 0xc92f28, spot: 0xfaf4e8, gill: 0xf0e2c8, wood: 0x6b4a33,
-            glow: 0xc77dff, dark: 0x140c18, myc: 0xf6f2e8
-        };
+        const GLOW = 0xc77dff;
+        const low = b.lod === 'potato';
+        const skin = b.skin();
         const m = {
-            stem: b.mat('stem', { color: C.stem }),
-            cap: b.mat('cap', { color: C.cap, roughness: 0.42 }),
-            spot: b.glow('spot', C.glow, 0.4, { color: 0xb9afa6, roughness: 0.7 }),
-            gill: b.mat('gill', { color: C.gill, side: THREE.DoubleSide }),
-            wood: b.mat('wood', { color: C.wood, flatShading: true, roughness: 0.95 }),
-            dark: b.mat('dark', { color: C.dark, roughness: 1, side: THREE.DoubleSide }),
-            lens: b.glow('lens', C.glow, 1.4),
+            skin,
+            spot: b.glow('spot', GLOW, 0.4, { color: 0xe6dccf, roughness: 0.7 }),
+            lens: b.glow('lens', GLOW, 1.4),
             lensRear: b.glow('lensRear', 0x3a1850, 0.25, { color: 0x2a1238, roughness: 0.1 }),
-            myc: b.mat('myc', { color: C.myc }),
-            spotWhite: b.mat('spotWhite', { color: C.spot })
+            rune: b.skin('rune', GLOW),
+            ring: b.glow('ring', GLOW, 1.2)
         };
         const model = b.group();
+        const y0 = 0.008;
+        const ahead = [-Math.PI / 2, 0, 0];
 
-        b.tubeZ(0.012, 0.016, 0.8, m.stem, model, [0, 0.008, -0.54], { wobble: 0.001 });
+        // ---- barrel, its seven rune rings, and the torn cup it grew out of at the muzzle
+        b.loft([[0, y0, -0.16, 0.0185, 0.0185], [0, y0, -0.4, 0.0155, 0.0155], [0, y0, -0.7, 0.0138, 0.0138], [0, y0, -0.93, 0.0125, 0.0125]],
+            'stem', model, { rows: 9, radial: 11 });
         const coils = [];
         for (let i = 0; i < 7; i++) {
-            const mat = b.glow('coil' + i, C.glow, 0.2, { color: C.gill });
-            const z = -0.22 - i * 0.095;
-            const g = b.group(model, [0, 0.008, z]);
-            b.ring(0.02 - i * 0.0006, 0.0045, mat, g);
-            b.lathe([[0.012, 0], [0.024 - i * 0.0006, 0.004], [0.026 - i * 0.0006, 0.007]], mat, g, null, [Math.PI / 2, 0, 0], { seg: 20 });
-            coils.push({ g: b.part(g), mat });
+            const g = b.group(model, [0, y0, -0.22 - i * 0.095]);
+            const r = 0.0235 - i * 0.0008;
+            b.hoop(0.008, 0.016, r, 'rune', g, { radial: 11, u: 0.28, from: i * 0.2 }).material = m.rune;
+            // Hidden inside the ring until the shot or a reload lights it up.
+            const lit = b.part(b.ring(r * 0.9, 0.0032, m.ring, g, null, null, { ts: 14, rs: 4 }));
+            coils.push({ g: b.part(g), lit });
         }
-        const volva = b.lathe([[0.015, 0], [0.024, 0.01], [0.026, 0.03], [0.022, 0.05], [0.025, 0.056]], m.gill, model, [0, 0.008, -0.92], [-Math.PI / 2, 0, 0], { seg: 20 });
-        b.displace(volva.geometry, v => (v.y > 0.045 ? 0.004 * Math.sin(Math.atan2(v.z, v.x) * 9) : 0));
-        b.disc(0.013, m.dark, model, [0, 0.008, -0.968], [0, Math.PI, 0]);
+        b.paint(b.lathe([[0.013, 0], [0.018, 0.012], [0.02, 0.03], [0.026, 0.047], [0.0335, 0.056]], skin, model, [0, y0, -0.915], ahead, { seg: 14 }), 'gill', { u: [0, 0.5] });
+        b.paint(b.lathe([[0.0335, 0.056], [0.021, 0.045], [0.012, 0.02]], skin, model, [0, y0, -0.915], ahead, { seg: 14 }), 'gill', { u: [0, 0.5], v: [1, 0], tint: 0xb9a0c8 });
+        b.paint(b.disc(0.0145, skin, model, [0, y0, -0.94], [0, Math.PI, 0]), 'plum', { tint: 0x554050 });
+
+        // ---- forend and receiver: plum lacquer; silk where the hand goes
+        b.loft([[0, 0.003, -0.155, 0.026, 0.026, 2.5], [0, 0.003, -0.3, 0.0235, 0.0235, 2.4], [0, 0.005, -0.42, 0.0195, 0.019, 2.2], [0, 0.006, -0.455, 0.013, 0.013, 2]],
+            'plum', model, { rows: 7, radial: 12 });
+        b.loft([[0, 0.003, -0.232, 0.0245, 0.0245, 2.4], [0, 0.003, -0.24, 0.0262, 0.0262, 2.4], [0, 0.003, -0.302, 0.0255, 0.0255, 2.4], [0, 0.003, -0.31, 0.0235, 0.0235, 2.4]],
+            'silk', model, { rows: 3, radial: 12, u: 0.3 });
+        b.hoop(-0.405, 0.014, 0.0215, 'pewter', model, { y: 0.005 });
+        b.loft([[0, 0, -0.18, 0.026, 0.026, 2.6], [0, 0, -0.155, 0.034, 0.036, 3], [0, 0, 0.09, 0.035, 0.037, 3], [0, 0, 0.14, 0.029, 0.03, 2.8]],
+            'plum', model, { rows: 6, radial: 14, ends: true });
         for (const s of [-1, 1]) {
-            b.tube([[s * 0.008, -0.01, -0.5], [s * 0.016, -0.02, -0.62], [s * 0.014, -0.022, -0.76]], 0.004, 0.0025, m.wood, model, { seg: 12, radial: 6, ends: true });
+            b.paint(b.rbox(0.004, 0.032, 0.19, 0.004, skin, model, [s * 0.0345, 0, -0.03]), 'pewter', { planar: [2, 1, 0.3] });
         }
-        b.ring(0.018, 0.004, m.wood, model, [0, -0.002, -0.5], [0, 0, 0], { scale: [1.2, 1, 1] });
 
-        b.tubeZ(0.035, 0.04, 0.32, m.stem, model, [0, 0, -0.02], { wobble: 0.0015 });
-        const skirt = b.lathe([[0.039, 0], [0.047, 0.012], [0.058, 0.026], [0.064, 0.034]], m.gill, model, [0, 0, 0.06], [Math.PI / 2, 0, 0], { seg: 30 });
-        b.displace(skirt.geometry, v => (v.y > 0.02 ? 0.003 * Math.sin(Math.atan2(v.z, v.x) * 11) : 0));
-
+        // ---- the fly agaric: warts light up with the rounds left, a lace skirt round its stem
         const reactor = b.part(b.group(model, [0, 0.03, -0.03]));
-        b.mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.04, b.n(14)), m.stem, reactor, [0, 0.012, 0]);
-        b.ring(0.022, 0.004, m.gill, reactor, [0, 0.022, 0], [Math.PI / 2, 0, 0]);
-        const cap = b.part(b.cap(0.088, 0.052, m.cap, m.gill, reactor, [0, 0.03, 0], null, { flat: 0.7, fins: 24, stemR: 0.02 }));
-        const spots = b.spots(cap, 22, m.spot, 0.011, 3).map(s => b.part(s));
+        b.paint(b.mesh(new THREE.CylinderGeometry(0.017, 0.026, 0.044, b.n(10, 5), 1, true), skin, reactor, [0, 0.012, 0]), 'stem', { u: [0, 0.3] });
+        b.bit('lace', 0.19, reactor, [0, 0.014, 0], null, { bend: 0.0303, h: 0.028 });
+        const cap = b.part(b.toadcap(0.088, 0.052, reactor, [0, 0.03, 0], null, { seg: 22, flat: 0.7 }));
+        cap.userData.capInfo = { r: 0.088, h: 0.052, flat: 0.7 };
+        const spots = b.spots(cap, low ? 7 : 12, m.spot, 0.0125, 3).map(s => b.part(s));
 
+        // ---- scope
         const sy = 0.122;
-        b.tubeZ(0.019, 0.021, 0.22, m.stem, model, [0, sy, -0.03], { wobble: 0.001 });
-        b.tubeZ(0.027, 0.019, 0.035, m.stem, model, [0, sy, -0.155], { open: true });
-        b.disc(0.024, m.lens, model, [0, sy, -0.16], [0, Math.PI, 0]);
-        b.ring(0.024, 0.004, m.gill, model, [0, sy, -0.172]);
-        b.tubeZ(0.02, 0.024, 0.03, m.stem, model, [0, sy, 0.095], { open: true });
-        b.tubeZ(0.0215, 0.0215, 0.014, m.dark, model, [0, sy, 0.105], { open: true, seg: 22, hseg: 1 });
+        const tube = b.lathe([[0.0225, -0.12], [0.026, -0.113], [0.026, -0.096], [0.0195, -0.08], [0.0195, 0.12], [0.027, 0.142], [0.0285, 0.15], [0.0285, 0.172], [0.0245, 0.175]],
+            skin, model, [0, sy, 0], ahead, { seg: 14 });
+        b.paint(tube, 'pewter', { u: [0, 0.3], fold: 4 });
+        b.disc(0.0245, m.lens, model, [0, sy, -0.166], [0, Math.PI, 0]);
         b.disc(0.0215, m.lensRear, model, [0, sy, 0.0985]);
-        b.ring(0.024, 0.004, m.gill, model, [0, sy, 0.11]);
+        b.paint(b.lathe([[0.0205, -0.099], [0.0225, -0.12]], skin, model, [0, sy, 0], ahead, { seg: 14 }), 'pewter', { u: [0.3, 0], tint: 0x6a6070 });
+        b.paint(b.lathe([[0.0235, -0.114], [0.028, -0.121], [0.0305, -0.13]], skin, model, [0, sy, 0], ahead, { seg: 14 }), 'gill', { u: [0, 0.4], v: [1, 0] });
+        b.hoop(-0.055, 0.02, 0.0215, 'silk', model, { y: sy, u: 0.16 });
         for (const z of [-0.1, 0.05]) {
-            b.mesh(new THREE.CylinderGeometry(0.006, 0.009, 0.04, b.n(8)), m.stem, model, [0, sy - 0.03, z]);
+            b.loft([[0, 0.03, z, 0.012, 0.011, 2.6], [0, sy - 0.028, z, 0.0075, 0.009, 2.4], [0, sy - 0.016, z, 0.014, 0.01, 2.6]], 'pewter', model, { rows: 2, radial: 6, u: 0.2 });
         }
-        b.part(b.mini(model, [-0.016, sy + 0.012, 0.035], 0.016, m.cap, m.stem, [0, 0, 0.5]));
         const turrets = [];
         for (const [pos, rot] of [[[0, sy + 0.021, -0.03], [0, 0, 0]], [[0.021, sy, -0.03], [0, 0, -Math.PI / 2]]]) {
             const g = b.group(model, pos, rot);
-            b.mesh(new THREE.CylinderGeometry(0.009, 0.01, 0.012, b.n(14)), m.stem, g, [0, 0.004, 0]);
-            for (let i = 0; i < 10; i++) {
-                const a = (i / 10) * Math.PI * 2;
-                b.box(0.0015, 0.009, 0.002, m.gill, g, [Math.cos(a) * 0.0098, 0.004, Math.sin(a) * 0.0098], [0, -a, 0]);
-            }
+            b.paint(b.mesh(new THREE.CylinderGeometry(0.0095, 0.011, 0.013, b.n(9, 5)), skin, g, [0, 0.004, 0]), 'pewter', { u: [0, 0.15] });
             const dial = b.part(b.group(g, [0, 0.01, 0]));
-            b.cap(0.0105, 0.006, m.cap, null, dial, null, null, { seg: 14 });
-            b.box(0.0016, 0.002, 0.008, m.spotWhite, dial, [0, 0.006, -0.004]);
+            b.toadcap(0.0115, 0.007, dial, null, null, { seg: 9, gills: false, u: 0.4 });
             turrets.push(dial);
         }
-        b.lathe([[0.024, 0], [0.027, 0.008], [0.029, 0.016]], m.gill, model, [0, sy, 0.112], [Math.PI / 2, 0, 0], { seg: 22 });
         const cover = b.part(b.group(model, [0, sy + 0.029, -0.174]));
-        const lid = b.cap(0.029, 0.009, m.cap, m.gill, cover, [0, -0.029, -0.004], [-Math.PI / 2, 0, 0], { seg: 18, fins: 0, flat: 0.5 });
-        b.spots(lid, 5, m.spot, 0.004, 13, 0.25, 1.2);
-        b.ring(0.004, 0.0015, m.stem, cover, [0, 0, 0], [0, Math.PI / 2, 0], { ts: 10, rs: 4 });
+        b.toadcap(0.0305, 0.01, cover, [0, -0.029, -0.004], [-Math.PI / 2, 0, 0], { seg: 14, flat: 0.5, from: 0.4 });
 
+        // ---- bolt
         const bolt = b.part(b.group(model, [0.036, 0.006, 0.08]));
-        b.mesh(new THREE.CylinderGeometry(0.0045, 0.005, 0.045, b.n(8)), m.stem, bolt, [0.022, 0, 0], [0, 0, Math.PI / 2]);
-        const knob = b.cap(0.014, 0.012, m.cap, m.gill, bolt, [0.044, 0, 0], [0, 0, -Math.PI / 2], { fins: 0, seg: 14 });
-        b.spots(knob, 4, m.spot, 0.003, 9);
+        b.paint(b.mesh(new THREE.CylinderGeometry(0.0048, 0.0055, 0.045, b.n(7, 5)), skin, bolt, [0.022, 0, 0], [0, 0, Math.PI / 2]), 'pewter', { u: [0, 0.1] });
+        b.toadcap(0.0145, 0.0125, bolt, [0.044, 0, 0], [0, 0, -Math.PI / 2], { seg: 12, u: 0.5 });
 
-        for (let i = 0; i < 10; i++) {
-            const a = (i / 10) * Math.PI * 2;
-            b.box(0.002, 0.012, 0.03, m.gill, model, [Math.cos(a) * 0.022, 0.008 + Math.sin(a) * 0.022, -0.185], [0, 0, a + Math.PI / 2]);
-        }
-        b.ring(0.024, 0.003, m.cap, model, [0, 0.008, -0.17]);
+        // ---- grip, guard, trigger
+        b.loft([[0, -0.015, 0.068, 0.0175, 0.0195, 2.4], [0, -0.07, 0.091, 0.0165, 0.018, 2.3], [0, -0.122, 0.112, 0.018, 0.0195, 2.3]],
+            'silk', model, { rows: 5, radial: 10, u: 0.55 });
+        b.toadcap(0.024, 0.013, model, [0, -0.121, 0.112], [Math.PI - 0.4, 0, 0], { seg: 12, u: 0.6, gills: false });
+        b.paint(b.ring(0.022, 0.0032, skin, model, [0, -0.03, 0.03], [0, Math.PI / 2, 0], { arc: Math.PI, rs: 5, ts: 16 }).rotateX(Math.PI), 'pewter', { u: [0, 0.3] });
+        b.paint(b.box(0.004, 0.02, 0.007, skin, model, [0, -0.038, 0.035], [0.3, 0, 0]), 'pewter', { u: [0, 0.1] });
 
-        b.tube([[0, -0.02, 0.07], [0, -0.07, 0.09], [0, -0.13, 0.115]], 0.019, 0.017, m.wood, model, { wobble: 0.002, ends: true });
-        b.ring(0.022, 0.0032, m.stem, model, [0, -0.03, 0.03], [0, Math.PI / 2, 0], { arc: Math.PI });
-        b.box(0.004, 0.02, 0.007, m.gill, model, [0, -0.03, 0.035], [0.3, 0, 0]);
-        b.tube([[0, 0.0, 0.13], [0, -0.012, 0.24], [0, -0.035, 0.37]], 0.031, 0.04, m.stem, model, { wobble: 0.002, ends: true });
-        b.tube([[0, 0.018, 0.17], [0, 0.024, 0.25], [0, 0.004, 0.33]], 0.013, 0.016, m.stem, model, { wobble: 0.002, ends: true });
-        const butt = b.cap(0.052, 0.018, m.cap, m.gill, model, [0, -0.035, 0.375], [Math.PI / 2, 0, 0], { fins: 16, flat: 0.5 });
-        b.spots(butt, 7, m.spot, 0.006, 5, 0.3, 1.3);
-        b.tube([[0.03, 0.0, 0.13], [0.035, -0.02, 0.22], [0.03, -0.05, 0.32]], 0.0028, 0.002, m.myc, model, { seg: 20, radial: 5 });
-        const wrap = [];
-        for (let i = 0; i <= 40; i++) {
-            const t = i / 40;
-            const a = t * Math.PI * 2 * 6;
-            const y = -0.025 - t * 0.09;
-            const z = 0.072 + t * 0.04;
-            wrap.push([Math.cos(a) * 0.0205, y, z + Math.sin(a) * 0.0205]);
-        }
-        b.tube(wrap, 0.0022, 0.0022, m.myc, model, { seg: 160, radial: 4 });
-        const pad = b.cap(0.028, 0.008, m.cap, null, model, [0.0, 0.036, 0.25], [0, 0, 0], { seg: 18, flat: 0.4, scale: [1, 1, 2.2] });
-        b.spots(pad, 6, m.spot, 0.004, 21, 0.4, 1.3);
-        b.ring(0.006, 0.0018, m.stem, model, [0, -0.06, 0.3], [0, Math.PI / 2, 0], { ts: 12, rs: 4 });
+        // ---- stock: lacquer, a silk cheek rest, a slice of cap at the shoulder
+        b.loft([[0, 0, 0.125, 0.0275, 0.029, 2.8], [0, -0.006, 0.19, 0.024, 0.0265, 2.6], [0, -0.018, 0.28, 0.026, 0.033, 2.6], [0, -0.035, 0.372, 0.0285, 0.045, 2.8]],
+            'plum', model, { rows: 8, radial: 14 });
+        b.loft([[0, 0.012, 0.185, 0.02, 0.012, 2.4], [0, 0.018, 0.205, 0.0235, 0.018, 2.6], [0, 0.012, 0.295, 0.0245, 0.0185, 2.6], [0, 0.002, 0.318, 0.02, 0.012, 2.4]],
+            'silk', model, { rows: 4, radial: 10, u: 0.5, ends: true });
+        b.hoop(0.158, 0.014, 0.0285, 'pewter', model, { h: 0.031, square: 2.7, y: -0.002 });
+        b.toadcap(0.052, 0.018, model, [0, -0.035, 0.375], [Math.PI / 2, 0, 0], { seg: 18, flat: 0.5, from: 0.2 });
+        b.bit('ribbon', 0.045, model, [0.03, -0.012, 0.152], [0, Math.PI / 2 - 0.15, 0], { hang: true });
 
-        const muzzle = b.group(model, [0, 0.008, -0.975]);
-        const flash = b.flash(muzzle, null, C.glow, 0.1, 5);
+        const muzzle = b.group(model, [0, y0, -0.975]);
+        const flash = b.flash(muzzle, null, GLOW, 0.1, 5);
         b.part(model);
+        b.bake(model, low ? 0.6 : 1);
 
         const lens = b.group(model, [0, sy, -0.165]);
 
@@ -205,8 +196,12 @@ Weapons.register('sniper', {
                 e += on * 1.6 * (1 - K.seg(r, 2.4, 2.9) * 0.6);
                 c.g.scale.multiplyScalar(1 + K.hump(r, 1.35 + (6 - i) * 0.11, 1.6 + (6 - i) * 0.11) * 0.35);
             }
-            c.mat.emissiveIntensity = e;
+            // How bright: how far the light swells out of the ring.
+            const swell = Math.min(0.55, Math.max(0, e - 0.4) * 0.22);
+            c.lit.visible = swell > 0.08;
+            c.lit.scale.multiplyScalar(0.92 + swell);
         });
+        P.m.rune.emissiveIntensity = 0.25 + charge * 0.45 + 1.2 * Math.max(0, 1 - f / 0.35) + (r >= 0 ? K.seg(r, 1.35, 2.1) : 0);
 
         const aim = K.ease.inOutSine(w.data.aim);
         if (aim > 0) {

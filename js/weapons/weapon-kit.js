@@ -94,12 +94,15 @@ class Spring {
 class WeaponBuilder {
     // `segScale` is the weapon def's own curve detail per level (`{ high: 0.7 }`), on top of
     // `DETAIL.scale`, for guns that would otherwise be much heavier than the rest at that level.
-    constructor(lod, segScale) {
+    // `sheet`: whose pictures a painted model uses (`WeaponSkin.sheets`).
+    constructor(lod, segScale, sheet) {
+        this.sheet = WeaponSkin.sheets[sheet];
         this.mats = {};
         this.parts = [];
         this.grips = {};
         this.lod = lod || DETAIL.guns;
         this.segK = (segScale && segScale[this.lod]) || 1;
+        this.painted = false;       // has pictures on it (see WeaponSkin)
     }
 
     n(count, min = 3) {
@@ -229,7 +232,7 @@ class WeaponBuilder {
         return this.mesh(new THREE.CircleGeometry(r, this.n(20, 5)), mat, parent, pos, rot);
     }
     lathe(points, mat, parent, pos, rot, opts = {}) {
-        const geo = new THREE.LatheGeometry(points.map(p => new THREE.Vector2(p[0], p[1])), this.n(opts.seg || 24, 4));
+        const geo = new THREE.LatheGeometry(points.map(p => new THREE.Vector2(p[0], p[1])), this.n(opts.seg || 24, Math.min(6, opts.seg || 6)));
         return this.mesh(geo, mat, parent, pos, rot, opts.scale);
     }
     box(w, h, d, mat, parent, pos, rot) {
@@ -300,7 +303,7 @@ class WeaponBuilder {
         const seg = opts.seg || 26;
         const flat = opts.flat === undefined ? 0.8 : opts.flat;
         const pts = [[r * 0.92, -h * 0.14]];
-        const rows = this.n(12);
+        const rows = this.n(opts.rows || 12);
         for (let i = 0; i <= rows; i++) {
             const a = (i / rows) * Math.PI / 2;
             pts.push([r * Math.pow(Math.cos(a), flat), h * Math.sin(a)]);
@@ -384,63 +387,518 @@ class WeaponBuilder {
         };
         scan(refs);
         const plainDraw = THREE.Object3D.prototype.onBeforeRender;
+        // A group nothing moves or looks for: what is in it can be merged with what is around it.
+        const loose = o => !o.isMesh && !keep.has(o) && !o.name && o.visible && o.parent && !roots.includes(o) &&
+            Object.keys(o.userData).every(k => k === 'capInfo');
         const groups = new Map();
+        const found = [];
+        const empty = [];
         for (const root of roots) {
+            root.updateMatrixWorld(true);
             root.traverse(o => {
                 const g = o.geometry;
                 const m = o.material;
+                if (loose(o)) {
+                    empty.push(o);
+                }
                 if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || keep.has(o) || !o.parent || o.children.length ||
                     o.name || !o.visible || o.renderOrder || Object.keys(o.userData).length || o.onBeforeRender !== plainDraw ||
-                    !m || Array.isArray(m) || m.transparent || m.vertexColors || m.map ||
+                    !m || Array.isArray(m) || m.transparent || ((m.vertexColors || m.map) && !m.userData.skin) ||
                     !g.attributes.position || !g.attributes.normal || g.morphAttributes.position ||
                     g.drawRange.start !== 0 || g.drawRange.count !== Infinity) {
                     return;
                 }
-                let byMat = groups.get(o.parent);
-                if (!byMat) {
-                    groups.set(o.parent, byMat = new Map());
-                }
-                let list = byMat.get(m);
-                if (!list) {
-                    byMat.set(m, list = []);
-                }
-                list.push(o);
+                found.push(o);
             });
+        }
+        for (const o of found) {
+            const to = o.matrix.clone();
+            let at = o.parent;
+            while (loose(at)) {
+                to.premultiply(at.matrix);
+                at = at.parent;
+            }
+            let byMat = groups.get(at);
+            if (!byMat) {
+                groups.set(at, byMat = new Map());
+            }
+            let list = byMat.get(o.material);
+            if (!list) {
+                byMat.set(o.material, list = []);
+            }
+            list.push({ o, to });
         }
         let removed = 0;
         for (const [parent, byMat] of groups) {
             for (const [mat, list] of byMat) {
-                if (list.length < 2) {
+                if (list.length < 2 && list[0].o.parent === parent) {
                     continue;
                 }
-                const pos = [];
-                const nor = [];
-                for (const o of list) {
-                    o.updateMatrix();
-                    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-                    g.applyMatrix4(o.matrix);
-                    const P = g.attributes.position.array;
-                    const N = g.attributes.normal.array;
+                const skin = !!mat.userData.skin;
+                const names = skin ? [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] : [['position', 3], ['normal', 3]];
+                const n = list.reduce((s, { o }) => s + o.geometry.attributes.position.count, 0);
+                const data = names.map(([, size]) => new Float32Array(n * size));
+                const idx = [];
+                const v = new THREE.Vector3();
+                const nm = new THREE.Matrix3();
+                let start = 0;
+                for (const { o, to } of list) {
+                    const g = o.geometry;
+                    const P = g.attributes.position;
+                    const N = g.attributes.normal;
+                    nm.getNormalMatrix(to);
+                    for (let i = 0; i < P.count; i++) {
+                        v.fromBufferAttribute(P, i).applyMatrix4(to).toArray(data[0], (start + i) * 3);
+                        v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(data[1], (start + i) * 3);
+                    }
+                    if (skin) {
+                        data[2].set(g.attributes.uv.array, start * 2);
+                        data[3].set(g.attributes.color.array, start * 3);
+                    }
                     // A mirrored transform flips the triangles' winding; keep them facing out.
-                    const flip = o.matrix.determinant() < 0;
-                    for (let t = 0; t < P.length; t += 9) {
-                        const order = flip ? [0, 2, 1] : [0, 1, 2];
-                        for (const k of order) {
-                            pos.push(P[t + k * 3], P[t + k * 3 + 1], P[t + k * 3 + 2]);
-                            nor.push(N[t + k * 3], N[t + k * 3 + 1], N[t + k * 3 + 2]);
+                    const flip = to.determinant() < 0;
+                    const I = g.index;
+                    for (let t = 0, m = I ? I.count : P.count; t < m; t += 3) {
+                        for (const k of flip ? [0, 2, 1] : [0, 1, 2]) {
+                            idx.push(start + (I ? I.getX(t + k) : t + k));
                         }
                     }
-                    g.dispose();
-                    parent.remove(o);
+                    start += P.count;
+                    o.parent.remove(o);
                 }
                 const geo = new THREE.BufferGeometry();
-                geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-                geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+                names.forEach(([name, size], i) => geo.setAttribute(name, new THREE.BufferAttribute(data[i], size)));
+                geo.setIndex(idx);
                 parent.add(new THREE.Mesh(geo, mat));
                 removed += list.length - 1;
             }
         }
+        for (const g of empty.reverse()) {
+            if (!g.children.length && g.parent) {
+                g.parent.remove(g);
+            }
+        }
         return removed;
+    }
+
+    // ---- painted weapons (pictures and their bands: WeaponSkin, js/weapons/weapon-skin.js)
+
+    // The one material of a painted gun. `glow`: a second one with its own key that can light up. On high
+    // detail the picture also works as a height map, so the ink lines sink in and catch the light.
+    skin(key = 'skin', glow = null) {
+        this.painted = true;
+        if (!this.mats[key]) {
+            const map = WeaponSkin.map(this.sheet.file);
+            const o = { map, vertexColors: true, roughness: 0.8 };
+            // On low the cut-outs are part of this material too: one draw call less (see `bit`).
+            if (this.lod === 'potato' && !this.sheet.bits && key === 'skin') {
+                o.alphaTest = 0.5;
+            }
+            if (glow !== null) {
+                Object.assign(o, { emissive: glow, emissiveMap: map, emissiveIntensity: 0.2 });
+            } else if (this.lod === 'high' && DETAIL.lighting === 'high') {
+                Object.assign(o, { bumpMap: map, bumpScale: 0.0018 });
+            }
+            this.mat(key, o).userData.skin = true;
+        }
+        return this.mats[key];
+    }
+
+    // Lays a band of the surfaces picture on a mesh, using the texture coordinates its shape already has.
+    // `u`, `v`: [from, to] along and across the band; `swap`: the shape's own two directions the other way round;
+    // `fold`: go back and forth across the band that many times (needs an edge at each turn); `tint`: a colour
+    // over it; `planar`: [axis along, axis across, metres of the picture's width], for boxes and plates.
+    paint(mesh, band, o = {}) {
+        this.painted = true;
+        const g = mesh.geometry = mesh.geometry.clone();
+        const P = g.attributes.position;
+        const T = g.attributes.uv;
+        const u = o.u || [0, 1];
+        const v = o.v || [0, 1];
+        const fold = o.fold || 1;
+        const tint = new THREE.Color(o.tint === undefined ? 0xffffff : o.tint);
+        const uv = new Float32Array(P.count * 2);
+        const col = new Float32Array(P.count * 3);
+        let lo = 0;
+        let size = 1;
+        if (o.planar) {
+            g.computeBoundingBox();
+            lo = g.boundingBox.min.getComponent(o.planar[1]);
+            size = g.boundingBox.max.getComponent(o.planar[1]) - lo || 1;
+        }
+        const get = [P.getX, P.getY, P.getZ];
+        for (let i = 0; i < P.count; i++) {
+            let a;
+            let b;
+            if (o.planar) {
+                a = get[o.planar[0]].call(P, i) / o.planar[2];
+                b = (get[o.planar[1]].call(P, i) - lo) / size;
+            } else {
+                a = o.swap ? T.getY(i) : T.getX(i);
+                b = o.swap ? T.getX(i) : T.getY(i);
+            }
+            if (fold > 1) {
+                const f = b * fold % 2;
+                b = b >= 1 ? fold % 2 : f > 1 ? 2 - f : f;
+            }
+            uv[i * 2] = u[0] + (u[1] - u[0]) * a;
+            uv[i * 2 + 1] = WeaponSkin.v(this.sheet, band, v[0] + (v[1] - v[0]) * b);
+            tint.toArray(col, i * 3);
+        }
+        g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        return mesh;
+    }
+
+    // Smooths the seam where a shape closes on itself: vertices in one place share a normal, unless they
+    // face quite different ways (a real edge).
+    weld(geo) {
+        const P = geo.attributes.position;
+        const N = geo.attributes.normal;
+        const at = new Map();
+        for (let i = 0; i < P.count; i++) {
+            const k = (Math.round(P.getX(i) * 6e4) + 65536) * 17179869184 + (Math.round(P.getY(i) * 6e4) + 65536) * 131072 + Math.round(P.getZ(i) * 6e4) + 65536;
+            const list = at.get(k);
+            if (list) {
+                list.push(i);
+            } else {
+                at.set(k, [i]);
+            }
+        }
+        const src = N.array.slice();
+        const dot = (a, b) => src[a * 3] * src[b * 3] + src[a * 3 + 1] * src[b * 3 + 1] + src[a * 3 + 2] * src[b * 3 + 2];
+        for (const list of at.values()) {
+            for (const i of list) {
+                let x = 0;
+                let y = 0;
+                let z = 0;
+                for (const j of list) {
+                    if (dot(i, j) > 0.4) {
+                        x += src[j * 3];
+                        y += src[j * 3 + 1];
+                        z += src[j * 3 + 2];
+                    }
+                }
+                const l = Math.hypot(x, y, z) || 1;
+                N.setXYZ(i, x / l, y / l, z / l);
+            }
+        }
+        return geo;
+    }
+
+    // A carved shape drawn through cross-sections: [x, y, z, half width, half height, squareness] (2 = round,
+    // 4 = a rounded box). The line may bend up, down and forward; widths stay along x. The band runs along it, at
+    // the picture's own proportions unless `u` says how many times it repeats.
+    // `rows`, `radial`: how fine; `ends`: close the ends; plus `paint`'s `fold` and `tint`.
+    loft(secs, band, parent, o = {}) {
+        const fold = o.fold || 1;
+        const line = new THREE.CatmullRomCurve3(secs.map(s => new THREE.Vector3(s[0], s[1], s[2])));
+        const dims = new THREE.CatmullRomCurve3(secs.map(s => new THREE.Vector3(s[3], s[4], s[5] || 2)), false, 'catmullrom', 0.5);
+        const rows = Math.max(secs.length - 1, this.n(o.rows || secs.length * 4, 1));
+        const rad = Math.ceil(this.n(o.radial || 14, 6) / (fold * 2)) * fold * 2;
+        const pos = [];
+        const uv = [];
+        const idx = [];
+        const p = new THREE.Vector3();
+        const d = new THREE.Vector3();
+        const t = new THREE.Vector3();
+        const s = new THREE.Vector3();
+        const up = new THREE.Vector3();
+        const far = [0];            // metres along the line at each row, so the picture is not stretched
+        for (let i = 1; i <= rows; i++) {
+            far.push(far[i - 1] + line.getPoint(i / rows).distanceTo(line.getPoint((i - 1) / rows)));
+        }
+        for (let i = 0; i <= rows; i++) {
+            const k = i / rows;
+            line.getPoint(k, p);
+            dims.getPoint(k, d);
+            line.getTangent(k, t);
+            s.set(1, 0, 0).addScaledVector(t, -t.x).normalize();
+            up.crossVectors(s, t);
+            for (let j = 0; j <= rad; j++) {
+                const a = j / rad * Math.PI * 2;
+                const c = Math.cos(a);
+                const n = Math.sin(a);
+                const r = Math.pow(Math.pow(Math.abs(c), d.z) + Math.pow(Math.abs(n), d.z), -1 / d.z);
+                const x = c * r * d.x;
+                const y = n * r * d.y;
+                pos.push(p.x + s.x * x + up.x * y, p.y + s.y * x + up.y * y, p.z + s.z * x + up.z * y);
+                uv.push(far[i] / (far[rows] || 1), j / rad);
+                if (i < rows && j < rad) {
+                    const q = i * (rad + 1) + j;
+                    idx.push(q, q + rad + 1, q + 1, q + 1, q + rad + 1, q + rad + 2);
+                }
+            }
+        }
+        const geo = new THREE.BufferGeometry();
+        const finish = g => {
+            g.computeVertexNormals();
+            return this.weld(g);
+        };
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx);
+        if (o.wobble) {
+            this.wobble(geo, o.wobble, o.freq || 40, o.seed || 0);
+        }
+        finish(geo);
+        const mid = dims.getPoint(0.5);
+        const round = 2 * Math.PI * Math.sqrt((mid.x * mid.x + mid.y * mid.y) / 2);
+        const own = this.sheet.bands[band][1] / 512;
+        const reps = o.u === undefined ? far[rows] * fold * own / round : o.u;
+        const from = o.from || 0;
+        const m = this.paint(this.mesh(geo, this.skin(), parent), band, { u: [from, from + reps], fold, tint: o.tint });
+        if (o.ends) {
+            for (const end of [0, rows]) {
+                const q = [];
+                const w = [];
+                const f = [];
+                line.getPoint(end / rows, p);
+                q.push(p.x, p.y, p.z);
+                w.push(0.5, 0.5);
+                const base = end * (rad + 1) * 3;
+                for (let j = 0; j <= rad; j++) {
+                    q.push(geo.attributes.position.array[base + j * 3], geo.attributes.position.array[base + j * 3 + 1], geo.attributes.position.array[base + j * 3 + 2]);
+                    w.push(0.5 + Math.cos(j / rad * Math.PI * 2) * 0.06, 0.5 + Math.sin(j / rad * Math.PI * 2) * 0.3);
+                    if (j < rad) {
+                        f.push(0, ...(end ? [j + 2, j + 1] : [j + 1, j + 2]));
+                    }
+                }
+                const g = new THREE.BufferGeometry();
+                g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3));
+                g.setAttribute('uv', new THREE.Float32BufferAttribute(w, 2));
+                g.setIndex(f);
+                g.computeVertexNormals();
+                this.paint(this.mesh(g, this.skin(), parent), band, { tint: o.endTint === undefined ? o.tint : o.endTint });
+            }
+        }
+        return m;
+    }
+
+    // A root: a tapering tube through points, any direction.
+    root(points, r0, r1, parent, o = {}) {
+        const m = this.tube(points, r0, r1, this.skin(), parent, { seg: o.seg || 12, radial: o.radial || 6, wobble: o.wobble });
+        const len = m.userData.tube.curve.getLength();
+        m.userData = {};
+        const from = o.from || 0;
+        return this.paint(m, o.band || 'bark', { u: [from, from + len * (o.dense || 5)], tint: o.tint });
+    }
+
+    // A mushroom cap with painted top and gills.
+    toadcap(r, h, parent, pos, rot, o = {}) {
+        const g = this.cap(r, h, this.skin(), o.gills === false ? null : this.skin(), parent, pos, rot, { seg: o.seg || 20, flat: o.flat || 0.6, fins: 0, wobble: o.wobble, rows: o.rows || (r > 0.03 ? 8 : 5) });
+        this.paint(g.children[0], o.band || 'cap', { u: [o.from || 0, (o.from || 0) + (o.u || 1)], v: [1, 0], tint: o.tint });
+        if (g.children[1]) {
+            this.paint(g.children[1], o.under || 'gill', { u: [0, o.u || 1] });
+        }
+        return g;
+    }
+
+    // A shelf fungus: half a disc growing out toward +x, its rim a little wavy.
+    shelf(r, parent, pos, rot, o = {}) {
+        const g = this.group(parent, pos, rot);
+        const rows = this.n(5, this.lod === 'potato' ? 1 : 2);
+        const seg = this.n(o.seg || 16, 5);
+        const thick = o.thick || r * 0.3;
+        const rnd = WeaponKit.rng(o.seed || 1);
+        const ph = rnd() * 6;
+        const side = under => {
+            const pos = [];
+            const uv = [];
+            const idx = [];
+            for (let i = 0; i <= rows; i++) {
+                const k = i / rows;
+                for (let j = 0; j <= seg; j++) {
+                    const a = j / seg * Math.PI;
+                    const wave = Math.sin(a * 5 + ph) * k * k;
+                    const q = r * k * (1 + 0.05 * wave);
+                    const y = under ? -thick * 0.3 * (1 - k * k) : thick * Math.pow(1 - k * k, 0.7);
+                    pos.push(Math.sin(a) * q, y + thick * 0.35 * wave - thick * 0.25 * k * k, Math.cos(a) * q);
+                    uv.push(j / seg, k);
+                    if (i < rows && j < seg) {
+                        const n = i * (seg + 1) + j;
+                        idx.push(...(under ? [n, n + 1, n + seg + 1, n + 1, n + seg + 2, n + seg + 1] : [n, n + seg + 1, n + 1, n + 1, n + seg + 1, n + seg + 2]));
+                    }
+                }
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+            geo.setIndex(idx);
+            geo.computeVertexNormals();
+            return this.mesh(geo, this.skin(), g);
+        };
+        const from = rnd();
+        this.paint(side(false), 'shelf', { u: [from, from + 0.55], tint: o.tint });
+        this.paint(side(true), 'gill', { u: [from, from + 0.5] });
+        return g;
+    }
+
+    // A flat blade along +y with its cutting edge toward +x, drawn through rows: [y, x of the back, x of the edge,
+    // half thickness]. The band runs along it, its first row at the back and its last at the edge.
+    // `o.double`: two edges, the band's first row on the ridge between them. `o.ridge`: where it is thickest
+    // (0 back .. 1 edge). `o.metres`: metres one repeat of the picture covers, `o.from`: where it starts.
+    // `o.spine`: the part of the band on its back.
+    blade(rows, band, parent, o = {}) {
+        const pos = [];
+        const uv = [];
+        const idx = [];
+        const ridge = o.ridge === undefined ? 0.35 : o.ridge;
+        // Strips of vertices along the blade: [place across it, height off the middle plane, row of the band].
+        const half = o.double ? [[0, 0, 1], [0.5, 1, 0], [1, 0, 1]] : [[0, 0.7, 0], [ridge, 1, ridge], [1, 0, 1]];
+        const len = o.metres || 0.35;
+        const from = o.from || 0;
+        const spine = o.spine || [0.02, 0.1];
+        const face = (list, s) => {
+            const base = pos.length / 3;
+            for (const [y, back, edge, t] of rows) {
+                for (const [k, h, v] of list) {
+                    pos.push(back + (edge - back) * k, y, s * h * t);
+                    uv.push(from + y / len, v);
+                }
+            }
+            const n = list.length;
+            for (let i = 0; i < rows.length - 1; i++) {
+                for (let j = 0; j < n - 1; j++) {
+                    const q = base + i * n + j;
+                    idx.push(...(s > 0 ? [q, q + 1, q + n, q + 1, q + n + 1, q + n] : [q, q + n, q + 1, q + 1, q + n, q + n + 1]));
+                }
+            }
+        };
+        face(half, 1);
+        face(half, -1);
+        if (!o.double) {
+            const base = pos.length / 3;
+            for (const [y, back, , t] of rows) {
+                pos.push(back, y, 0.7 * t, back, y, -0.7 * t);
+                uv.push(from + y / len, spine[0], from + y / len, spine[1]);
+            }
+            for (let i = 0; i < rows.length - 1; i++) {
+                const q = base + i * 2;
+                idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3);
+            }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return this.paint(this.mesh(geo, this.skin(), parent, o.pos, o.rot), band, { tint: o.tint });
+    }
+
+    // A band wound round something: a short raised ring of the material, `r` (and `h`) its half sizes.
+    hoop(z, len, r, band, parent, o = {}) {
+        const h = o.h || r;
+        const y = o.y || 0;
+        const x = o.x || 0;
+        const q = o.square || 2;
+        const secs = [[x, y, z, r * 0.93, h * 0.93, q], [x, y, z - len * 0.18, r, h, q], [x, y, z - len * 0.82, r, h, q], [x, y, z - len, r * 0.93, h * 0.93, q]];
+        return this.loft(secs, band, parent, { rows: 4, radial: o.radial || 14, u: o.u || len / 0.11, from: o.from || z, tint: o.tint, fold: o.fold });
+    }
+
+    // Flat pictures crossed at a right angle, for things that are seen from all round.
+    cross(name, w, parent, pos, yaw = 0, o = {}) {
+        this.bit(name, w, parent, pos, [0, yaw, 0], o);
+        this.bit(name, w, parent, pos, [0, yaw + Math.PI / 2, 0], o);
+    }
+
+    // A cut-out picture on a flat card `w` m wide, standing on `pos` (`o.hang`: hanging from it), both sides.
+    // `o.bend`: wrapped round a cylinder of that radius instead, its middle toward +z.
+    bit(name, w, parent, pos, rot, o = {}) {
+        this.painted = true;
+        const c = this.sheet.cuts[name];
+        const S = this.sheet.cutSize || [512, this.sheet.rows];
+        const h = o.h || w * c[3] / c[2];
+        const low = this.lod === 'potato' && !this.sheet.bits;
+        const mat = low ? this.skin() : this.mat('bits', { map: WeaponSkin.map(this.sheet.bits || this.sheet.file), vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 });
+        mat.userData.skin = true;
+        const geo = o.bend ?
+            new THREE.CylinderGeometry(o.bend, o.bend, h, this.n(8, 3), 1, true, -w / o.bend / 2, w / o.bend) :
+            new THREE.PlaneGeometry(w, h);
+        geo.translate(0, o.hang ? -h / 2 : o.bend || o.mid ? 0 : h / 2, 0);
+        const T = geo.attributes.uv;
+        const col = new Float32Array(T.count * 3);
+        // A little brighter than white: a thin card catches less light than the shapes round it.
+        const tint = new THREE.Color(o.tint === undefined ? 0xffffff : o.tint).multiplyScalar(1.3);
+        for (let i = 0; i < T.count; i++) {
+            T.setXY(i, (c[0] + 0.5 + T.getX(i) * (c[2] - 1)) / S[0], 1 - (c[1] + 0.5 + (1 - T.getY(i)) * (c[3] - 1)) / S[1]);
+            tint.toArray(col, i * 3);
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        if (low) {
+            // The weapon's own material is one-sided, so the card gets its back as triangles.
+            const I = Array.from(geo.index.array);
+            for (let i = 0, n = I.length; i < n; i += 3) {
+                I.push(I[i], I[i + 2], I[i + 1]);
+            }
+            geo.setIndex(I);
+        }
+        return this.mesh(geo, mat, parent, pos, rot);
+    }
+
+    // Soft shadows where parts meet, worked out once and kept in the vertex colours: each painted vertex looks
+    // a few centimetres outward and darkens for what it finds there. Undersides darken a little too.
+    // Call last, with everything in its resting place.
+    bake(root, strength = 1) {
+        root.updateMatrixWorld(true);
+        const cell = 0.006;
+        const full = new Set();
+        const key = (x, y, z) => (Math.floor(x / cell) + 512) * 1048576 + (Math.floor(y / cell) + 512) * 1024 + Math.floor(z / cell) + 512;
+        const list = [];
+        const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+        const a = new THREE.Vector3();
+        const b = new THREE.Vector3();
+        const c = new THREE.Vector3();
+        const to = new THREE.Matrix4();
+        root.traverse(o => {
+            const m = o.material;
+            if (!o.isMesh || !m || m.transparent) {
+                return;
+            }
+            to.multiplyMatrices(inv, o.matrixWorld);
+            const P = o.geometry.attributes.position;
+            const I = o.geometry.index;
+            if (m.userData.skin) {
+                list.push([o, to.clone()]);
+            }
+            if (m.alphaTest) {
+                return;
+            }
+            const n = I ? I.count : P.count;
+            for (let i = 0; i < n; i += 3) {
+                a.fromBufferAttribute(P, I ? I.getX(i) : i).applyMatrix4(to);
+                b.fromBufferAttribute(P, I ? I.getX(i + 1) : i + 1).applyMatrix4(to).sub(a);
+                c.fromBufferAttribute(P, I ? I.getX(i + 2) : i + 2).applyMatrix4(to).sub(a);
+                const steps = Math.min(40, Math.ceil(Math.max(b.length(), c.length()) / cell) + 1);
+                for (let s = 0; s <= steps; s++) {
+                    for (let t = 0; t <= steps - s; t++) {
+                        full.add(key(a.x + (b.x * s + c.x * t) / steps, a.y + (b.y * s + c.y * t) / steps, a.z + (b.z * s + c.z * t) / steps));
+                    }
+                }
+            }
+        });
+        const nm = new THREE.Matrix3();
+        const near = [[1.6, 0.26], [2.6, 0.2], [4, 0.14], [6, 0.08]];
+        for (const [o, mx] of list) {
+            nm.getNormalMatrix(mx);
+            const P = o.geometry.attributes.position;
+            const N = o.geometry.attributes.normal;
+            const C = o.geometry.attributes.color;
+            for (let i = 0; i < P.count; i++) {
+                a.fromBufferAttribute(P, i).applyMatrix4(mx);
+                b.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+                let k = 1;
+                if (!o.material.alphaTest) {
+                    for (const [d, w] of near) {
+                        if (full.has(key(a.x + b.x * d * cell, a.y + b.y * d * cell, a.z + b.z * d * cell))) {
+                            k -= w * strength;
+                        }
+                    }
+                    k *= 1 - 0.22 * strength * Math.max(0, -b.y);
+                }
+                C.setXYZ(i, C.getX(i) * k, C.getY(i) * k, C.getZ(i) * k);
+            }
+        }
     }
 
     flash(parent, pos, color, size = 0.05, intensity = 3) {
@@ -984,6 +1442,97 @@ class SporeProjectiles {
 const _wv = new THREE.Vector3();
 const _wq = new THREE.Quaternion();
 
+// Finished weapon models, built once per weapon and detail level and kept for the session. Every `Weapon` is
+// a copy: its own parts and materials, but the same geometry, so taking out a gun (or a teammate doing so)
+// costs almost nothing.
+const WeaponModels = {
+    made: new Map(),
+
+    key(id, lod) {
+        return id + '/' + lod + '/' + DETAIL.lighting;
+    },
+
+    has(id, lod) {
+        return this.made.has(this.key(id, lod));
+    },
+
+    get(id, lod) {
+        const key = this.key(id, lod);
+        let t = this.made.get(key);
+        if (!t) {
+            const def = Weapons.get(id);
+            const b = new WeaponBuilder(lod, def.segScale, id);
+            const parts = def.build(b);
+            const roots = [parts.model, ...(parts.rigExtras || [])];
+            if (def.compact !== false) {
+                b.compact(roots, [parts, b.grips]);
+            }
+            for (const r of roots) {
+                r.traverse(o => {
+                    // One that grows (vines, tendrils) draws a part of its geometry, so copies need their own.
+                    if (o.geometry && !o.userData.tube) {
+                        o.geometry.userData.shared = true;
+                    }
+                });
+            }
+            t = { b, parts, roots };
+            this.made.set(key, t);
+        }
+        return t;
+    },
+
+    // { b: a builder that holds the copy's parts, grips and materials, parts: what `build` returned }.
+    copy(id, lod) {
+        const t = this.get(id, lod);
+        const twin = new Map();
+        const deep = v => {
+            if (!v || typeof v !== 'object') {
+                return v;
+            }
+            if (twin.has(v)) {
+                return twin.get(v);
+            }
+            let c = v;
+            if (v.isObject3D) {
+                return object(v);
+            } else if (v.isMaterial || v.isVector3 || v.isQuaternion || v.isEuler || v.isColor || v.isMatrix4) {
+                c = v.clone();
+            } else if (Array.isArray(v)) {
+                twin.set(v, c = []);
+                v.forEach(x => c.push(deep(x)));
+            } else if (Object.getPrototypeOf(v) === Object.prototype) {
+                twin.set(v, c = {});
+                for (const k in v) {
+                    c[k] = deep(v[k]);
+                }
+            }
+            twin.set(v, c);
+            return c;
+        };
+        const object = o => {
+            const data = o.userData;
+            o.userData = {};
+            const c = o.clone(false);
+            o.userData = data;
+            twin.set(o, c);
+            if (o.geometry && !o.geometry.userData.shared) {
+                c.geometry = o.geometry.clone();
+            }
+            if (o.material) {
+                c.material = deep(o.material);
+            }
+            for (const k of o.children) {
+                c.add(twin.get(k) || object(k));
+            }
+            c.userData = deep(data);
+            return c;
+        };
+        t.roots.forEach(object);
+        const b = Object.assign(Object.create(WeaponBuilder.prototype), t.b, { mats: deep(t.b.mats), parts: deep(t.b.parts), grips: deep(t.b.grips) });
+        return { b, parts: deep(t.parts) };
+    }
+};
+
 class Weapon {
     constructor(id, opts = {}) {
         const def = Weapons.get(id);
@@ -1001,7 +1550,6 @@ class Weapon {
 
         this.lod = opts.lod || null;
         this.remote = !!opts.remote;
-        this.b = new WeaponBuilder(this.lod, def.segScale);
         this.root = new THREE.Group();
         this.root.name = 'weapon:' + id;
         this.root.position.fromArray(def.offset || [0.2, -0.2, -0.42]);
@@ -1019,7 +1567,13 @@ class Weapon {
 
         this.data = {};
         this.hands = null;
-        this.parts = def.build(this.b, this);
+        const made = WeaponModels.copy(id, this.lod || DETAIL.guns);
+        this.b = made.b;
+        this.parts = made.parts;
+        // What every copy needs its own of, or shares with the rest of the game (pictures from TwistKit).
+        if (def.dress) {
+            def.dress(this);
+        }
         this.grips = this.b.grips;
         this.rig.add(this.parts.model);
         for (const o of this.parts.rigExtras || []) {
@@ -1077,9 +1631,6 @@ class Weapon {
         }
         if (def.init) {
             def.init(this);
-        }
-        if (def.compact !== false) {
-            this.b.compact([this.parts.model, ...(this.parts.rigExtras || [])], [this.parts, this.data, this.grips]);
         }
     }
 
@@ -1418,7 +1969,7 @@ class Weapon {
     syncBatch() {
         const want = Batch.supported();
         if (want && !this.batch) {
-            this.batch = new MeshBatch(this.root, { skip: o => o.name === 'hands' });
+            this.batch = new MeshBatch(this.root, { skip: o => o.name === 'hands', colors: this.b.painted, uvs: this.b.painted });
         } else if (!want && this.batch) {
             this.batch.dispose();
             this.batch = null;
@@ -1561,7 +2112,11 @@ class Weapon {
                 mats.add(o.material);
             }
         });
-        geos.forEach(g => g.dispose());
+        geos.forEach(g => {
+            if (!g.userData.shared) {
+                g.dispose();
+            }
+        });
         mats.forEach(m => m.dispose());
     }
 }

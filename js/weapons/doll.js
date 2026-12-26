@@ -1,4 +1,4 @@
-// Rotstitch Doll (rough model): a little clay ghoul in the left hand, needles in the right.
+// Rotstitch Doll: a little clay ghoul in the left hand, needles in the right.
 //   LMB   the first click makes a big copy of it grow out of the floor in front of you, which fights for you.
 //         Every click after that, or holding it, sticks needles in: it hits with a worse infection, and loses some health.
 //   RMB   crush: the needle is put away and the doll crushed like a can. The puppet is crushed with it, and every
@@ -41,13 +41,13 @@ Weapons.register('doll', Magic.def({
     SIZE: 0.105,
     WAIST: 0.122,
 
-    build(b, w) {
+    build(b) {
         const model = b.part(b.group());
-        const m = RagKit.mats(true);
+        const m = RagKit.mats(b);
         const body = b.part(b.group(model, [-0.15, -0.1, 0], [0, 0.35, 0.06]));
         const small = b.part(b.group(body));
         small.scale.setScalar(this.SIZE);
-        const doll = RagKit.build(small, m, w.lod || DETAIL.guns);
+        const doll = RagKit.build(small, m, b.lod);
         // The needle in the right hand points left, at the doll.
         const pin = b.part(b.group(model, [0.1, 0.0, 0.0]));
         const needle = RagKit.needle(m);

@@ -1,4 +1,4 @@
-// Coilspark Wand (rough model): a crooked wooden wand with a turned handle, wound with copper wire that
+// Coilspark Wand: a crooked wooden wand with a turned handle, wound with copper wire that
 // spits sparks, right hand only.
 //   LMB   held: sparks that bend a little toward an enemy near the crosshair and jump on to two more.
 //   RMB   blink: a short hop along the floor the way you look, through enemies but not through walls.
@@ -41,32 +41,34 @@ Weapons.register('wand', Magic.def({
         return 0.0108 - 0.0068 * (y - 0.09) / 0.28;
     },
 
+    // A crooked walnut wand with a carved handle and a bone pommel, bound in copper wire. One of the wires
+    // is live. Pictures: media/weapons/skin/wand.png.
     build(b) {
-        const m = {
-            wood: b.mat('wood', { color: 0x55341e, roughness: 0.8 }),
-            dark: b.mat('dark', { color: 0x2e1a0d, roughness: 0.6 }),
-            copper: b.mat('copper', { color: 0xf09a50, roughness: 0.3, metalness: 0.35 }),
-            glow: b.glow('glow', 0x8fd4ff, 0.8, { emissive: 0x2f9bff })
-        };
+        const low = b.lod === 'potato';
+        const skin = b.skin();
+        const m = { skin, glow: b.glow('glow', 0x8fd4ff, 0.8, { emissive: 0x2f9bff }) };
         const model = b.part(b.group());
-        // A turned handle: pommel, grip, and a collar of rings.
-        b.lathe([[0, -0.122], [0.009, -0.12], [0.0155, -0.11], [0.0155, -0.103], [0.0095, -0.093], [0.0135, -0.086], [0.0165, -0.05], [0.0168, -0.01],
-            [0.0148, 0.035], [0.011, 0.055], [0.0175, 0.061], [0.0175, 0.069], [0.012, 0.073], [0.0155, 0.079], [0.0155, 0.085], [0.0108, 0.092]], m.dark, model, null, null, { seg: 16 });
+        const turned = (pts, band, u, seg = 12) => b.paint(b.lathe(pts, skin, model, null, null, { seg }), band, { swap: true, u: [0, u], fold: 2 });
+        // ---- handle: carved in vines, between a bone knob and a copper collar
+        turned([[0.0005, -0.127], [0.008, -0.124], [0.0145, -0.114], [0.0135, -0.103], [0.0092, -0.094]], 'bone', 0.2, 10);
+        turned([[0.0092, -0.094], [0.0142, -0.084], [0.0172, -0.05], [0.0172, -0.012], [0.0152, 0.03], [0.0112, 0.056]], 'carved', 0.9, 14);
+        turned([[0.0112, 0.055], [0.0178, 0.06], [0.0178, 0.069], [0.0125, 0.0725], [0.0158, 0.078], [0.0158, 0.086], [0.0105, 0.092]], 'copper', 0.2, 12);
+        // ---- shaft, with knots where twigs once were
         const line = [];
         for (let i = 0; i <= 9; i++) {
-            const y = 0.085 + 0.285 * i / 9;
+            const y = 0.085 + 0.287 * i / 9;
             const [x, z] = this.bend(y);
-            line.push([x, y, z]);
+            const r = this.thick(y);
+            line.push([x, y, z, r, r]);
         }
-        b.tube(line, 0.0108, 0.004, m.wood, model, { seg: 18, radial: 9 });
-        // Knots, where twigs once were.
+        b.loft(line, 'walnut', model, { rows: 11, radial: 8, ends: true });
         for (const [y, a] of [[0.165, 0.7], [0.235, 3.6], [0.3, 1.9]]) {
             const [x, z] = this.bend(y);
             const r = this.thick(y);
-            b.sphere(r * 1.25, m.wood, model, [x + Math.cos(a) * r * 0.35, y, z + Math.sin(a) * r * 0.35], [1, 1.3, 1], { ws: 10, hs: 8 });
+            b.root([[x, y - 0.012, z], [x + Math.cos(a) * r, y, z + Math.sin(a) * r], [x + Math.cos(a) * r * 2.3, y + 0.013, z + Math.sin(a) * r * 2.3]], r * 0.8, r * 0.42, model, { band: 'walnut', seg: 4, radial: 5 });
         }
-        // Wire: `turns` round the shaft from one height to another, lying on the wood.
-        const wind = (y0, y1, turns, off, r, mat, ends = []) => {
+        // ---- wire: `turns` round the shaft from one height to another, lying on the wood
+        const wind = (y0, y1, turns, off, r, live, ends = []) => {
             const pts = [];
             const n = Math.ceil(turns * 8);
             for (let i = 0; i <= n; i++) {
@@ -76,23 +78,37 @@ Weapons.register('wand', Magic.def({
                 const R = this.thick(y) + r * 0.7;
                 pts.push([x + Math.cos(a) * R, y, z + Math.sin(a) * R]);
             }
-            b.tube(pts.concat(ends), r, r, mat, model, { seg: n * 2, radial: 5 });
+            // The same number of pieces a turn at every quality, or it would cut through the wood.
+            const seg = (turns + ends.length * 0.5) * (low ? 5 : 8) * 1000 / b.n(1000);
+            if (live) {
+                delete b.tube(pts.concat(ends), r, r, m.glow, model, { seg, radial: 4 }).userData.tube;
+            } else {
+                b.root(pts.concat(ends), r, r, model, { band: 'copper', seg, radial: 4 });
+            }
         };
-        wind(0.098, 0.128, 6, 0, 0.0025, m.copper);                         // a tight binding above the collar
-        wind(0.128, 0.335, 5.5, 0, 0.0021, m.copper);                       // the same wire, loose up the shaft
-        wind(0.335, 0.356, 5, Math.PI, 0.0019, m.copper, [[-0.014, 0.366, 0.004], [-0.02, 0.382, 0.002]]);
-        wind(0.13, 0.334, 5.5, Math.PI, 0.0015, m.glow);                    // the live one: as bright as there is mana
-        b.tube([[0.0125, 0.1, 0], [0.026, 0.088, 0.006], [0.031, 0.068, 0.002], [0.025, 0.055, -0.004]], 0.0022, 0.0018, m.copper, model, { seg: 10, radial: 5 });
+        // A tight binding above the collar is a painted sleeve; the same wire goes on up the shaft.
+        const [bx, bz] = this.bend(0.112);
+        b.loft([[bx, 0.095, bz, 0.0118, 0.0118], [bx, 0.098, bz, 0.014, 0.014], [bx, 0.126, bz, 0.0132, 0.0132], [bx, 0.129, bz, 0.011, 0.011]], 'copper', model, { rows: 4, radial: 10, u: 0.35 });
+        wind(0.128, 0.335, 5.5, 0, 0.0021, false);
+        wind(0.335, 0.356, low ? 2 : 3.5, Math.PI, 0.0021, false, [[-0.014, 0.366, 0.004], [-0.02, 0.382, 0.002]]);
+        wind(0.13, 0.334, 5.5, Math.PI, 0.0016, true);                       // the live one: as bright as there is mana
+        b.root([[0.0125, 0.1, 0], [0.026, 0.088, 0.006], [0.031, 0.068, 0.002], [0.025, 0.055, -0.004]], 0.0024, 0.0018, model, { band: 'copper', seg: 7, radial: 4 });
+        // ---- a charm on a thread
+        const charm = b.part(b.group(model, [0, 0.057, 0.0135]));
+        b.bit('charm', 0.02, charm, null, [0, 0.35, 0], { hang: true });
         const [tx, tz] = this.bend(0.372);
         const tip = b.group(model, [tx, 0.372, tz]);
-        // Pictures: a flicker of light on the tip and arcs that jump off the wire (`arcs`).
-        const star = TwistKit.pic('weapons/fx/spark', 'add', 'face');
-        const arcs = [0, 1, 2, 3].map(() => TwistKit.pic('weapons/fx/bolt', 'add', 'face'));
-        for (const o of [star, ...arcs]) {
-            model.add(o);
-        }
         b.grip('grip', model, [0, -0.015, 0], { fingers: [-0.15, 0.55, -0.82], back: [1, 0.1, -0.1], around: 0.016, curl: 1 });
-        return { model, tip, muzzle: tip, star, arcs, m };
+        b.bake(model, low ? 0.6 : 1);
+        return { model, tip, charm, muzzle: tip, m };
+    },
+
+    // Pictures: a flicker of light on the tip and arcs that jump off the wire (`arcs`).
+    dress(w) {
+        const P = w.parts;
+        P.star = TwistKit.pic('weapons/fx/spark', 'add', 'face');
+        P.arcs = [0, 1, 2, 3].map(() => TwistKit.pic('weapons/fx/bolt', 'add', 'face'));
+        P.model.add(P.star, ...P.arcs);
     },
 
     initExtra(w) {

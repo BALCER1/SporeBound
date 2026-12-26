@@ -120,7 +120,10 @@ const Loading = {
             const M = CaplingKit.mat;
             batches.push(this.warmBatch(g, [M.matte, M.shell, M.glow[0]]));
             // The doll's puppet, which only ever appears mid-fight.
-            batches.push(this.warmBatch(g, Object.values(RagKit.mats())));
+            batches.push(this.warmBatch(g, RagKit.mats().list, true));
+            if (Coop.running) {
+                batches.push(this.warmBatch(g, [this.mateSkin()], true));
+            }
         }
         return () => {
             for (const b of batches) {
@@ -134,9 +137,17 @@ const Loading = {
         };
     },
 
+    // Teammates' guns can be less detailed than your own, which is a shader of its own (no height map).
+    mateSkin() {
+        const m = this.mate = this.mate || {};
+        return m[DETAIL.lighting] = m[DETAIL.lighting] || DETAIL.litMaterial({
+            map: WeaponSkin.map('surfaces'), vertexColors: true, roughness: 0.8
+        });
+    },
+
     // A stand-in model of one small painted box per material, batched like a real one (`colors`:
     // vertex-coloured), so the batch's skinned shaders compile. Returns the batch to dispose.
-    warmBatch(parent, mats) {
+    warmBatch(parent, mats, uvs) {
         const root = new THREE.Group();
         for (const m of mats) {
             const geo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
@@ -145,7 +156,7 @@ const Loading = {
             root.add(new THREE.Mesh(geo, m));
         }
         parent.add(root);
-        const b = new MeshBatch(root, { colors: true });
+        const b = new MeshBatch(root, { colors: true, uvs });
         b.sync();
         return b;
     },
@@ -239,7 +250,7 @@ const Loading = {
                 r.progress = 0.45;
                 break;
             case 'sync':
-                if (!Enemies.puppets || Enemies.synced || now - r.stepT >= C.syncWait) {
+                if (((!Enemies.puppets || Enemies.synced) && WeaponSkin.ready()) || now - r.stepT >= C.syncWait) {
                     r.step = 'world';
                     r.progress = 0.55;
                 }
@@ -250,16 +261,28 @@ const Loading = {
                         e.syncBatch();
                     }
                 }
+                WeaponSkin.upload();
+                // What a throw needs (roots, a trail) is made now, so it is in the scene for this compile.
+                for (const w of Object.values(Arsenal.weapons)) {
+                    if (w && w.def.warm) {
+                        w.def.warm(w);
+                    }
+                }
                 const undo = this.warmEffects();
                 renderer.compile(scene, camera);
                 undo();
                 r.guns = Weapons.order.filter(id => Arsenal.weapons[id] && Arsenal.weapons[id] !== Arsenal.current);
-                r.gunsTotal = r.guns.length;
+                // Teammates can switch to any weapon: their models are made here too, once per session.
+                r.mates = Coop.running ? Weapons.order.filter(id => !WeaponModels.has(id, DETAIL.remoteGuns)) : [];
+                r.gunsTotal = r.guns.length + r.mates.length;
                 r.step = 'guns';
                 r.progress = 0.7;
                 break;
             }
             case 'guns': {
+                if (r.mates.length) {
+                    WeaponModels.get(r.mates.shift(), DETAIL.remoteGuns);
+                }
                 const id = r.guns.shift();
                 const w = id && Arsenal.weapons[id];
                 if (w && w !== Arsenal.current && !w.root.parent) {
@@ -269,8 +292,8 @@ const Loading = {
                     renderer.compile(scene, camera);
                     camera.remove(w.root);
                 }
-                r.progress = 0.7 + 0.2 * (1 - r.guns.length / Math.max(1, r.gunsTotal));
-                if (!r.guns.length) {
+                r.progress = 0.7 + 0.2 * (1 - (r.guns.length + r.mates.length) / Math.max(1, r.gunsTotal));
+                if (!r.guns.length && !r.mates.length) {
                     r.step = 'warm';
                 }
                 break;

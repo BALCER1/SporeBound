@@ -1,4 +1,4 @@
-// Briarroot Staff (rough model): a gnarled root gripping a floating crystal, held in two hands and
+// Briarroot Staff: a gnarled root gripping a floating crystal, held in two hands and
 // planted upright at rest.
 //   LMB   unearth: the staff scoops up out of the ground and roots burst from the floor in a cone ahead,
 //         row after row, stairs included. They hold Caplings still and slow bigger things for a moment
@@ -38,46 +38,70 @@ Weapons.register('staff', Magic.def({
         ring: [[0.16, [-0.55, 0.12, 0.1, -0.05, 0.07, -0.12], 'outCubic'], [0.36, [-0.6, 0.12, 0.12, -0.05, 0.08, -0.14]], [0.75, null]]
     },
 
+    // Two old roots grown round each other, mossy and thorned, clutching a floating crystal.
+    // Pictures: media/weapons/skin/staff.png.
     build(b) {
-        const m = {
-            root: b.mat('root', { color: 0x5b4030, roughness: 0.95 }),
-            rootHi: b.mat('rootHi', { color: 0x7d5c42, roughness: 0.9 }),
-            thorn: b.mat('thorn', { color: 0x2c1f1c, roughness: 0.7 }),
-            crystal: b.glow('crystal', 0xa67cff, 0.4, { emissive: 0x7a3cff, roughness: 0.25 })
-        };
+        const low = b.lod === 'potato';
+        const skin = b.skin();
+        const m = { skin, crystal: b.skin('crystal', 0x9a5cff) };
         const model = b.part(b.group());
-        // Two roots twisted into one shaft.
-        const twist = (off, r0, r1, mat) => {
+        const up = new THREE.Vector3(0, 1, 0);
+        // ---- shaft
+        for (const [off, r0, r1, from] of [[0, 0.0125, 0.0155, 0], [Math.PI, 0.011, 0.014, 0.45]]) {
             const pts = [];
             for (let i = 0; i <= 12; i++) {
-                const y = -0.5 + 0.8 * i / 12;
+                const y = -0.5 + 0.82 * i / 12;
                 const a = off + i * 0.85;
-                pts.push([Math.cos(a) * 0.0085, y, Math.sin(a) * 0.0085]);
+                const r = 0.0085 + (i < 2 ? 0.004 : 0);
+                pts.push([Math.cos(a) * r, y, Math.sin(a) * r]);
             }
-            b.tube(pts, r0, r1, mat, model, { seg: 40, radial: 7 });
-        };
-        twist(0, 0.0125, 0.0145, m.root);
-        twist(Math.PI, 0.011, 0.013, m.rootHi);
-        const cone = new THREE.ConeGeometry(0.0045, 0.022, 5);
-        for (const [y, a] of [[-0.3, 0.6], [-0.08, 3.4], [0.105, 1.2], [0.245, 4.6], [0.262, 2.2], [0.285, 0.2]]) {
-            const t = b.mesh(cone, m.thorn, model, [Math.cos(a) * 0.026, y, Math.sin(a) * 0.026]);
-            t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a), 0.35, Math.sin(a)).normalize());
+            b.root(pts, r0, r1, model, { band: 'root', from, seg: 22, radial: 6, dense: 3.5 });
         }
-        b.sphere(0.027, m.root, model, [0, 0.3, 0], [1, 0.8, 1]);
+        for (const [y0, y1] of [[-0.012, 0.072], [0.14, 0.222]]) {
+            b.loft([[0, y0, 0, 0.021, 0.021], [0, y0 + 0.006, 0, 0.0265, 0.0265], [0, (y0 + y1) / 2, 0, 0.0248, 0.0248], [0, y1 - 0.006, 0, 0.0265, 0.0265], [0, y1, 0, 0.021, 0.021]],
+                'grass', model, { rows: 6, radial: 10, u: 0.6 });
+        }
+        b.loft([[0.002, -0.3, 0, 0.014, 0.014], [0.004, -0.27, 0.002, 0.026, 0.025], [0.003, -0.2, 0, 0.0245, 0.026], [0, -0.165, 0, 0.014, 0.014]], 'moss', model, { rows: 6, radial: 9 });
+        const thorn = new THREE.ConeGeometry(0.0062, 0.028, b.n(6, 4));
+        const spike = (parent, p, dir) => {
+            const t = b.paint(b.mesh(thorn, skin, parent, p), 'thorn', { u: [0, 0.2] });
+            t.quaternion.setFromUnitVectors(up, new THREE.Vector3(...dir).normalize());
+        };
+        for (const [y, a] of [[-0.36, 0.6], [-0.1, 3.4], [0.105, 1.2], [0.25, 4.6], [0.262, 2.2], [0.285, 0.2]]) {
+            spike(model, [Math.cos(a) * 0.027, y, Math.sin(a) * 0.027], [Math.cos(a), 0.35, Math.sin(a)]);
+        }
+        // ---- the knot the claws grow from: moss, a beard of roots
+        b.loft([[0, 0.262, 0, 0.0205, 0.0205], [0, 0.285, 0, 0.031, 0.031], [0, 0.308, 0, 0.033, 0.033], [0, 0.326, 0, 0.016, 0.016]], 'moss', model, { rows: 5, radial: 11, u: 0.6 });
+        b.bit('beard', 0.17, model, [0, 0.29, 0], null, { bend: 0.0335, h: 0.055 });
         // Five roots reaching up round the crystal; each turns on its base (`claws`).
         const claws = [];
         for (let i = 0; i < 5; i++) {
             const turn = b.group(model, [0, 0.305, 0], [0, i / 5 * Math.PI * 2 + 0.3, 0]);
             const c = b.part(b.group(turn, [0.017, 0, 0]));
             const h = i % 2 ? 0.135 : 0.16;
-            b.tube([[0, 0, 0], [0.034, h * 0.3, 0.006], [0.04, h * 0.65, -0.004], [0.012, h, 0.004]], 0.0095, 0.0028, i % 2 ? m.rootHi : m.root, c, { seg: 14, radial: 6 });
-            b.mesh(cone, m.thorn, c, [0.047, h * 0.5, 0], [0, 0, -1.2]);
+            b.root([[0, 0, 0], [0.034, h * 0.3, 0.006], [0.042, h * 0.65, -0.004], [0.012, h, 0.004]], 0.0105, 0.0022, c, { band: 'root', from: i * 0.3, seg: 9, radial: 6 });
+            spike(c, [0.047, h * 0.5, 0], [1, 0.45, 0]);
             claws.push(c);
         }
+        if (!low) {
+            b.bit('web', 0.075, claws[3], [0.018, 0.075, 0.02], [0.1, 1.15, 0.1], { mid: true });
+        }
+        // ---- the crystal: six sides, two points, and a pair of splinters keeping it company
         const crystal = b.part(b.group(model, [0, 0.39, 0]));
-        b.mesh(new THREE.OctahedronGeometry(0.03, 0), m.crystal, crystal, null, null, [0.8, 1.55, 0.8]);
+        const shard = (r, h, p, rot) => {
+            const o = b.lathe([[0.0004, -h], [r * 0.86, -h * 0.42], [r, h * 0.3], [0.0004, h]], skin, crystal, p, rot, { seg: 6 / b.n(1000) * 1000 });
+            const from = p ? 0.5 : 0;
+            b.paint(o, 'crystal', { swap: true, u: [from, from + h * 6], fold: 1 });
+            o.geometry = o.geometry.toNonIndexed();
+            o.geometry.computeVertexNormals();
+            o.material = m.crystal;
+        };
+        shard(0.0245, 0.05);
+        shard(0.008, 0.019, [0.03, 0.022, 0.012], [0.3, 0, -0.5]);
+        shard(0.0065, 0.016, [-0.028, -0.018, -0.014], [-0.2, 0, 0.5]);
         b.grip('lower', model, [0, 0.03, 0], { fingers: [0.2, 0.42, -0.88], back: [-1, 0, -0.2], around: 0.02, curl: 0.95 });
         b.grip('upper', model, [0, 0.18, 0], { fingers: [-0.2, 0.42, -0.88], back: [1, 0, -0.2], around: 0.02, curl: 0.95 });
+        b.bake(model, low ? 0.5 : 0.8);
         return { model, claws, crystal, muzzle: crystal, m };
     },
 

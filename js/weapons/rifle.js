@@ -1,9 +1,9 @@
 Weapons.register('rifle', {
     name: 'Morel Carbine',
-    // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
-    segScale: { high: 0.7 },
     altName: 'Burst',
     about: { kind: 'Rifle', main: 'Fast automatic fire at any range', alt: 'a burst that hits harder' },
+    // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
+    segScale: { high: 0.5, medium: 0.66, potato: 0.6 },
     offset: [0.27, -0.17, -0.58],
     stats: {
         mag: 24, rate: 8.5, auto: true, damage: 18, pellets: 1, spread: 0.014, range: 120,
@@ -24,150 +24,254 @@ Weapons.register('rifle', {
     inspect: { time: 3.3 },
     hands: { left: 'handguard', right: 'grip' },
 
+    // Painted (see WeaponSkin): bark, stem and brass from the shared surfaces picture, with cut-out moss, threads and
+    // mushrooms growing on it. The grips and moving parts are where the poses below expect them.
     build(b) {
-        const C = {
-            stem: 0xdfcaa6, morel: 0x7a5434, gill: 0xb48a63, cap: 0x8b5a34, bracket: 0xc77b3a,
-            bracket2: 0xe9c48a, wood: 0x4f3422, gold: 0xffc44a, dark: 0x1b120b, pouch: 0xc8b083, myc: 0xf6f2e8
-        };
+        const GOLD = 0xffc44a;
+        const low = b.lod === 'potato';
+        const high = b.lod === 'high';
         const m = {
-            stem: b.mat('stem', { color: C.stem }),
-            morel: b.mat('morel', { color: C.morel, flatShading: true, roughness: 0.9 }),
-            gill: b.mat('gill', { color: C.gill, side: THREE.DoubleSide }),
-            cap: b.mat('cap', { color: C.cap, roughness: 0.55 }),
-            bracket: b.mat('bracket', { color: C.bracket, roughness: 0.6, side: THREE.DoubleSide }),
-            bracket2: b.mat('bracket2', { color: C.bracket2, roughness: 0.6, side: THREE.DoubleSide }),
-            wood: b.mat('wood', { color: C.wood, flatShading: true, roughness: 0.95 }),
-            dark: b.mat('dark', { color: C.dark, roughness: 1, side: THREE.DoubleSide }),
-            glass: b.glass('glass', 0xfff4dd, 0.3),
-            liquid: b.glow('liquid', C.gold, 1.1),
-            gills: b.glow('gillGlow', C.gold, 0.2, { color: C.gill }),
-            hatchGlow: b.glow('hatchGlow', C.gold, 0.6),
-            pouch: b.mat('pouch', { color: C.pouch, flatShading: true, roughness: 0.95 }),
-            myc: b.mat('myc', { color: C.myc }),
-            bubble: b.glow('bubble', 0xfff2c8, 1.2, { transparent: true, opacity: 0.85 }),
-            strap: b.mat('strap', { color: 0x5a4430, roughness: 0.9 })
+            skin: b.skin(),
+            glass: b.glass('glass', 0xfff4dd, 0.26),
+            liquid: b.glow('liquid', GOLD, 1.1),
+            gills: b.skin('gillGlow', GOLD),
+            hatchGlow: b.glow('hatchGlow', GOLD, 0.6),
+            pip: b.glow('pip', GOLD, 1.6)
         };
-        const model = b.group();
-
-        b.tubeZ(0.0135, 0.017, 0.58, m.stem, model, [0, 0.012, -0.43], { wobble: 0.0015 });
-        for (const z of [-0.47, -0.58, -0.66]) {
-            b.ring(0.018, 0.005, m.gill, model, [0, 0.012, z]);
+        // On low every light shares one material: fewer draw calls.
+        if (low) {
+            m.hatchGlow = m.pip = m.liquid;
         }
-        const tip = b.lathe([[0.016, 0], [0.022, 0.012], [0.02, 0.03], [0.014, 0.048], [0.011, 0.052]], m.morel, model, [0, 0.012, -0.71], [-Math.PI / 2, 0, 0], { seg: 18 });
-        b.displace(tip.geometry, v => 0.002 * Math.sin(Math.atan2(v.z, v.x) * 7) * Math.sin(v.y * 300));
-        b.disc(0.011, m.dark, model, [0, 0.012, -0.76], [0, Math.PI, 0]);
-        b.part(b.mini(model, [0, 0.026, -0.645], 0.02, m.cap, m.stem));
+        const skin = m.skin;
+        const model = b.group();
+        const brass = (mesh, u = 0.4, tint) => b.paint(mesh, 'brass', { u: [0, u], tint });
 
-        b.tubeZ(0.027, 0.031, 0.22, m.stem, model, [0, 0.008, -0.27], { wobble: 0.002 });
+        // ---- barrel: a knotted stem, bound with twine, opening into a chanterelle bell
+        b.loft([
+            [0, 0.012, -0.15, 0.021, 0.021], [0, 0.012, -0.3, 0.019, 0.019], [0, 0.013, -0.4, 0.0165, 0.0165],
+            [0, 0.0115, -0.475, 0.0185, 0.018], [0, 0.0125, -0.53, 0.0155, 0.0155], [0, 0.012, -0.62, 0.0172, 0.0168], [0, 0.012, -0.705, 0.0145, 0.0145]
+        ], 'stem', model, { rows: 22, radial: 14 });
+        for (const [z, len, r] of [[-0.415, 0.034, 0.0195], [-0.56, 0.026, 0.0188], [-0.675, 0.016, 0.0182]]) {
+            b.loft([[0, 0.012, z, r * 0.9, r * 0.9], [0, 0.012, z - len * 0.15, r, r], [0, 0.012, z - len * 0.85, r, r], [0, 0.012, z - len, r * 0.88, r * 0.88]],
+                'twine', model, { rows: 6, radial: 14, u: len / 0.11, from: z });
+        }
+        const bell = geo => {
+            const p = geo.attributes.position;
+            for (let i = 0; i < p.count; i++) {
+                const x = p.getX(i);
+                const z = p.getZ(i);
+                const out = Math.max(0, (Math.hypot(x, z) - 0.02) / 0.018);
+                const a = Math.atan2(z, x);
+                p.setXYZ(i, x * (1 + 0.07 * out * Math.sin(a * 5 + 1)), p.getY(i) + 0.0045 * out * Math.sin(a * 5), z * (1 + 0.07 * out * Math.sin(a * 5 + 1)));
+            }
+            geo.computeVertexNormals();
+            b.weld(geo);
+        };
+        const mouth = [0, 0.012, -0.7];
+        const ahead = [-Math.PI / 2, 0, 0];
+        const outer = b.lathe([[0.0145, 0], [0.016, 0.014], [0.0185, 0.028], [0.0235, 0.041], [0.031, 0.051], [0.0385, 0.056]], skin, model, mouth, ahead, { seg: 26 });
+        bell(outer.geometry);
+        b.paint(outer, 'shelf', { u: [0, 0.8] });
+        const inner = b.lathe([[0.0385, 0.0562], [0.03, 0.0535], [0.022, 0.045], [0.0155, 0.032], [0.0115, 0.016]], skin, model, mouth, ahead, { seg: 26 });
+        bell(inner.geometry);
+        b.paint(inner, 'gill', { u: [0, 0.75], v: [1, 0] }).material = m.gills;
+        b.paint(b.disc(0.0125, skin, model, [0, 0.012, -0.717], [0, Math.PI, 0]), 'bark', { tint: 0x2a1c14 });
+        b.part(b.toadcap(0.011, 0.009, model, [0, 0.0455, -0.645], null, { seg: 12, flat: 0.8 }));
+        b.loft([[0, 0.027, -0.645, 0.0036, 0.0036], [0, 0.046, -0.645, 0.0026, 0.0026]], 'stem', model, { rows: 1, radial: 6, tint: 0xf0e0c0 });
+
+        // ---- handguard: a split log, leather where the hand goes, shelf fungus growing out of both sides
+        b.loft([[0, 0.008, -0.158, 0.0285, 0.0285, 2.6], [0, 0.008, -0.2, 0.0305, 0.03, 2.6], [0, 0.008, -0.33, 0.0275, 0.0275, 2.5], [0, 0.009, -0.385, 0.0235, 0.0235, 2.2]],
+            'bark', model, { rows: 10, radial: 16, fold: 2, ends: true, endTint: 0x8a7868 });
+        b.loft([[0, 0.007, -0.212, 0.031, 0.0305, 2.5], [0, 0.007, -0.22, 0.0322, 0.0315, 2.5], [0, 0.007, -0.29, 0.0308, 0.0302, 2.5], [0, 0.007, -0.298, 0.029, 0.029, 2.5]],
+            'leather', model, { rows: 6, radial: 16, u: 0.75 });
+        b.loft([[0, 0.009, -0.362, 0.0245, 0.0245], [0, 0.009, -0.366, 0.0265, 0.0265], [0, 0.009, -0.376, 0.0265, 0.0265], [0, 0.009, -0.381, 0.024, 0.024]],
+            'brass', model, { rows: 4, radial: 16, u: 0.4 });
         const brackets = [];
         for (const side of [-1, 1]) {
-            [[-0.2, 0.028, 0.03, m.bracket], [-0.255, 0.012, 0.026, m.bracket2], [-0.31, 0.024, 0.022, m.bracket]].forEach(([z, y, r, mat], i) => {
-                const g = b.group(model, [side * 0.026, y, z], [0, side > 0 ? 0 : Math.PI, 0]);
-                b.mesh(new THREE.SphereGeometry(r, b.n(16, 4), b.n(6, 2), Math.PI / 2, Math.PI, 0, Math.PI / 2), mat, g, null, null, [1, 0.32, 1]);
-                b.ring(r * 0.98, 0.0025, m.gill, g, null, [Math.PI / 2, 0, -Math.PI / 2], { arc: Math.PI, ts: 14 });
+            [[-0.196, 0.031, 0.036, 0.0245], [-0.262, 0.026, 0.03, 0.0255], [-0.322, 0.03, 0.026, 0.022]].forEach(([z, y, r, x], i) => {
+                const g = b.group(model, [side * x, y, z], [0, side > 0 ? 0 : Math.PI, 0]);
+                b.shelf(r, g, null, [0, 0, 0.12], { seed: 3 + i + (side > 0 ? 7 : 0) });
+                if (!low) {
+                    b.shelf(r * 0.62, g, [0.002, -r * 0.42, r * 0.35], [0, 0, 0.05], { seed: 23 + i, seg: 12, tint: 0xf2d8b8 });
+                }
                 brackets.push(b.part(g));
             });
         }
 
-        b.tubeZ(0.03, 0.033, 0.32, m.stem, model, [0, -0.002, -0.02], { wobble: 0.0015 });
-
-        const L = 0.26;
-        const pts = [];
-        for (let i = 0; i <= 18; i++) {
-            const y = (i / 18) * L;
-            pts.push([0.052 * Math.pow(Math.sin(Math.PI * y / L), 0.65) + 0.004 * (y / L), y]);
-        }
-        const morel = b.lathe(pts, m.morel, model, [0, 0.036, 0.11], [-Math.PI / 2, 0, 0], { seg: 34 });
-        b.displace(morel.geometry, v => {
-            const f = 150;
-            const n = Math.sin(v.x * f) * Math.sin(v.y * f * 0.9) * Math.sin(v.z * f);
-            return 0.006 * Math.pow(1 - Math.abs(n), 5) - 0.0025;
-        });
-
-        const hz = -0.035;
-        const hy = 0.087;
-        b.disc(0.022, m.dark, model, [0, hy - 0.001, hz], [-Math.PI / 2, 0, 0]);
-        const hatchRim = b.ring(0.024, 0.003, m.hatchGlow, model, [0, hy, hz], [Math.PI / 2, 0, 0]);
-        const hatch = b.part(b.group(model, [0, hy, hz + 0.028]));
-        b.cap(0.03, 0.012, m.cap, m.gill, hatch, [0, 0.002, -0.028], null, { fins: 12, flat: 0.6 });
-        b.sphere(0.005, m.stem, hatch, [0, 0.015, -0.028]);
-
+        // ---- receiver: a carved block with tarnished side plates and glowing gill slits
+        b.loft([[0, 0, -0.168, 0.026, 0.028, 3], [0, -0.001, -0.15, 0.0305, 0.034, 3.6], [0, -0.003, 0, 0.0315, 0.035, 3.8], [0, -0.002, 0.11, 0.0305, 0.0325, 3.4], [0, 0, 0.145, 0.025, 0.027, 2.8]],
+            'bark', model, { rows: 14, radial: 20, fold: 2, ends: true });
         for (const side of [-1, 1]) {
+            const plate = b.rbox(0.005, 0.038, 0.222, 0.004, skin, model, [side * 0.0322, -0.002, -0.022]);
+            b.paint(plate, 'brass', { planar: [2, 1, 0.3], tint: 0xe6d6c4 });
+            if (!low) {
+                for (const [y, z] of [[0.012, -0.124], [-0.016, -0.124], [0.012, 0.081], [-0.016, 0.081]]) {
+                    brass(b.sphere(0.0032, skin, model, [side * 0.0345, y, z], [0.6, 1, 1], { ws: 8, hs: 5 }), 0.1, 0xffe2b0);
+                }
+            }
             for (let i = 0; i < 6; i++) {
-                b.box(0.003, 0.02, 0.011, m.gills, model, [side * 0.031, 0.0, -0.11 + i * 0.024], [0, 0, side * 0.15]);
+                const slit = low ? b.mesh(new THREE.PlaneGeometry(0.0125, 0.025), skin, model, [side * 0.0358, -0.002, -0.104 + i * 0.024], [0, side * Math.PI / 2, 0]) :
+                    b.box(0.004, 0.025, 0.0125, skin, model, [side * 0.0338, -0.002, -0.104 + i * 0.024], [side * 0.05, 0, 0]);
+                b.paint(slit, 'gill', { u: [0.1 * i, 0.1 * i + 0.06] }).material = m.gills;
             }
         }
 
+        // ---- the morel: magazine, held down by roots
+        const L = 0.26;
+        const steps = low ? 9 : 18;
+        const fat = z => 0.052 * Math.pow(Math.sin(Math.PI * Math.min(0.999, Math.max(0.001, (0.11 - z) / L))), 0.62);
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+            const y = (i / steps) * L;
+            pts.push([Math.max(0.0008, fat(0.11 - y)), y]);
+        }
+        const morel = b.lathe(pts, skin, model, [0, 0.036, 0.11], ahead, { seg: 30 });
+        const mp = morel.geometry.attributes.position;
+        for (let i = 0; i < mp.count; i++) {
+            const a = Math.atan2(mp.getZ(i), mp.getX(i));
+            const k = 1 + 0.035 * Math.sin(a * 6 + mp.getY(i) * 22) - 0.02 * Math.sin(mp.getY(i) * 95 + a);
+            mp.setXYZ(i, mp.getX(i) * k, mp.getY(i), mp.getZ(i) * k);
+        }
+        morel.geometry.computeVertexNormals();
+        b.weld(morel.geometry);
+        b.paint(morel, 'morel', { u: [0, 1], fold: 3 });
+        const claw = (side, z, reach, bend, r) => {
+            const line = [[side * 0.026, -0.006, z + 0.01]];
+            for (let i = 0; i <= 5; i++) {
+                const a = -0.42 + (reach + 0.42) * i / 5;
+                const at = z + bend * i / 5 + Math.sin(i * 1.9 + z * 40) * 0.004;
+                const R = fat(at) * (1 + 0.01 * i) + 0.0035 * (1 - i / 6);
+                line.push([side * Math.cos(a) * R, 0.036 + Math.sin(a) * R, at]);
+            }
+            b.root(line, r, 0.0011, model, { seg: 14, radial: 7, from: z * 3, band: 'stem', tint: 0xd8b48c });
+        };
+        for (const side of [-1, 1]) {
+            claw(side, 0.066, 1.05, 0.016, 0.0064);
+            claw(side, -0.1, 1.0, -0.014, 0.0058);
+            if (!low) {
+                claw(side, 0.018, 0.62, 0.02, 0.0046);
+                claw(side, -0.055, 0.5, 0.012, 0.0042);
+            }
+        }
+
+        // ---- loading hatch
+        const hz = -0.035;
+        const hy = 0.087;
+        b.paint(b.disc(0.022, skin, model, [0, hy + 0.0005, hz], [-Math.PI / 2, 0, 0]), 'bark', { tint: 0x2a1c14 });
+        brass(b.ring(0.0265, 0.0042, skin, model, [0, hy - 0.002, hz], [Math.PI / 2, 0, 0], { ts: 22, rs: 6 }), 0.5);
+        const hatchRim = b.ring(0.0232, 0.0024, m.hatchGlow, model, [0, hy + 0.002, hz], [Math.PI / 2, 0, 0], { ts: 20, rs: 5 });
+        const hatch = b.part(b.group(model, [0, hy, hz + 0.028]));
+        b.toadcap(0.031, 0.0145, hatch, [0, 0.0035, -0.028], null, { seg: 24, u: 1, flat: 0.55 });
+        brass(b.sphere(0.0048, skin, hatch, [0, 0.0185, -0.028], [1, 0.8, 1], { ws: 10, hs: 6 }), 0.1);
+
+        // ---- spore jar
         const vial = b.part(b.group(model, [0, -0.07, -0.085], [0.22, 0, 0]));
-        b.mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.1, b.n(18), 1, true), m.glass, vial);
-        b.sphere(0.021, m.glass, vial, [0, -0.05, 0], null, { t0: Math.PI / 2, tl: Math.PI / 2 });
-        const liqGeo = new THREE.CylinderGeometry(0.0165, 0.0165, 0.1, b.n(16));
+        if (!low) {
+            b.mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.1, b.n(18, 6), 1, true), m.glass, vial);
+            b.sphere(0.021, m.glass, vial, [0, -0.05, 0], null, { t0: Math.PI / 2, tl: Math.PI / 2, ws: 18, hs: 6 });
+        }
+        const liqGeo = new THREE.CylinderGeometry(0.0165, 0.0165, 0.1, b.n(16, 6));
         liqGeo.translate(0, 0.05, 0);
         const liquid = b.part(b.mesh(liqGeo, m.liquid, vial, [0, -0.052, 0]));
         b.sphere(0.0165, m.liquid, vial, [0, -0.052, 0], null, { t0: Math.PI / 2, tl: Math.PI / 2, ws: 14, hs: 6 });
-        b.ring(0.022, 0.004, m.gill, vial, [0, 0.048, 0], [Math.PI / 2, 0, 0]);
-        b.ring(0.022, 0.003, m.gill, vial, [0, -0.02, 0], [Math.PI / 2, 0, 0]);
-
+        b.paint(b.lathe([[0.0225, 0.022], [0.0245, 0.026], [0.0235, 0.034], [0.0255, 0.038], [0.0245, 0.052], [0.012, 0.056]], skin, vial, null, null, { seg: 18 }), 'brass', { u: [0, 0.5] });
+        b.paint(b.lathe([[0.001, -0.0755], [0.009, -0.0745], [0.0175, -0.067], [0.0222, -0.056], [0.0236, -0.052], [0.0215, -0.049]], skin, vial, null, null, { seg: 18 }), 'brass', { u: [0, 0.5], tint: 0xe0cdb8 });
         for (let i = 0; i < 3; i++) {
             const a = (i / 3) * Math.PI * 2 + 0.5;
-            b.tube([[Math.cos(a) * 0.024, 0.046, Math.sin(a) * 0.024], [Math.cos(a) * 0.026, 0, Math.sin(a) * 0.026], [Math.cos(a) * 0.022, -0.05, Math.sin(a) * 0.022]], 0.0016, 0.0016, m.myc, vial, { seg: 8, radial: 4 });
+            const at = (t, y, r) => [Math.cos(a + t) * r, y, Math.sin(a + t) * r];
+            b.root([at(0, 0.046, 0.0245), at(0.25, 0.015, 0.0232), at(0.1, -0.02, 0.0232), at(0.45, -0.056, 0.0228)], 0.0034, 0.0019, vial, { seg: 9, radial: 5, from: i * 0.3 });
+        }
+        if (!low) {
+            b.bit('label', 0.036, vial, [0, -0.012, 0], [0, -Math.PI / 2, 0], { bend: 0.0216 });
         }
         const bubbles = [];
         for (let i = 0; i < 5; i++) {
             const a = i * 2.4;
-            bubbles.push(b.part(b.sphere(0.0022 + (i % 2) * 0.0012, m.bubble, vial, [Math.cos(a) * 0.009, -0.04, Math.sin(a) * 0.009], null, { ws: 6, hs: 4 })));
+            bubbles.push(b.part(b.sphere(0.002 + (i % 2) * 0.001, m.hatchGlow, vial, [Math.cos(a) * 0.0165, -0.04, Math.sin(a) * 0.0165], null, { ws: 6, hs: 4 })));
         }
 
-        const selector = b.part(b.group(model, [-0.033, -0.004, 0.045]));
-        b.mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.016, b.n(6)), m.stem, selector, [0, 0.008, 0]);
-        b.cap(0.007, 0.006, m.cap, null, selector, [0, 0.016, 0], [0, 0, 0], { seg: 10 });
-        b.sphere(0.004, m.stem, selector, [0, 0, 0], null, { ws: 8, hs: 6 });
+        // ---- fire selector and its three lights
+        const selector = b.part(b.group(model, [-0.036, -0.004, 0.045]));
+        brass(b.mesh(new THREE.CylinderGeometry(0.0022, 0.003, 0.018, b.n(8, 5)), skin, selector, [0, 0.009, 0]), 0.1);
+        brass(b.sphere(0.0042, skin, selector, [0, 0.018, 0], null, { ws: 8, hs: 5 }), 0.1, 0xffe2b0);
+        brass(b.sphere(0.005, skin, selector, null, [0.7, 1, 1], { ws: 8, hs: 5 }), 0.1);
         const pips = [];
         for (let i = 0; i < 3; i++) {
-            const mat = b.glow('pip' + i, C.gold, 0.2, { color: 0x6b5222 });
-            b.sphere(0.0034, mat, model, [-0.0335, 0.012, 0.06 + i * 0.011], null, { ws: 8, hs: 6 });
-            pips.push(mat);
+            const at = [-0.0352, 0.004, 0.056 + i * 0.0095];
+            if (!low) {
+                b.paint(b.sphere(0.0036, skin, model, at, [0.6, 1, 1], { ws: 8, hs: 5 }), 'brass', { u: [0, 0.1], tint: 0x6b4a2a });
+            }
+            pips.push(b.part(b.sphere(0.0031, m.pip, model, [at[0] - 0.0012, at[1], at[2]], [0.7, 1, 1], { ws: 8, hs: 5 })));
         }
 
-        b.mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.05, b.n(6)), m.stem, model, [0, 0.085, 0.07]);
-        b.ring(0.0075, 0.0022, m.cap, model, [0, 0.112, 0.07], null, { ts: 14, rs: 5 });
-        for (let i = 0; i < 3; i++) {
-            b.box(0.008, 0.004, 0.0035, m.dark, model, [0, 0.027, -0.68 - i * 0.009]);
-        }
+        // ---- sights
+        b.loft([[0, 0.078, 0.071, 0.0042, 0.0042], [0, 0.09, 0.07, 0.0028, 0.0028], [0, 0.105, 0.07, 0.0026, 0.0026]], 'brass', model, { rows: 3, radial: 8, u: 0.15 });
+        brass(b.ring(0.0078, 0.0021, skin, model, [0, 0.1125, 0.07], null, { ts: 16, rs: 6 }), 0.3);
 
-        b.ring(0.006, 0.0018, m.stem, model, [0, -0.026, -0.3], [0, Math.PI / 2, 0], { ts: 12, rs: 4 });
-        b.ring(0.006, 0.0018, m.stem, model, [0, -0.05, 0.27], [0, Math.PI / 2, 0], { ts: 12, rs: 4 });
+        // ---- sling
+        brass(b.ring(0.0062, 0.0017, skin, model, [0, -0.025, -0.3], [0, Math.PI / 2, 0], { ts: 12, rs: 5 }), 0.2);
+        brass(b.ring(0.0062, 0.0017, skin, model, [0, -0.062, 0.285], [0, Math.PI / 2, 0], { ts: 12, rs: 5 }), 0.2);
         const sling = b.part(b.group(model, [0, -0.03, 0]));
-        b.tube([[0, 0.004, -0.3], [0.004, -0.06, -0.16], [0.006, -0.1, 0.0], [0.004, -0.085, 0.16], [0, -0.02, 0.27]], 0.0035, 0.0035, m.strap, sling, { seg: 40, radial: 5 });
+        b.loft([[0, 0, -0.3, 0.0045, 0.0014, 4], [0.004, -0.06, -0.16, 0.0065, 0.0014, 4], [0.006, -0.1, 0, 0.0065, 0.0014, 4], [0.004, -0.09, 0.16, 0.0065, 0.0014, 4], [0, -0.036, 0.285, 0.0045, 0.0014, 4]],
+            'cloth', sling, { rows: 22, radial: 6, u: 5, tint: 0xa87850 });
 
+        // ---- bolt
         const bolt = b.part(b.group(model, [0.03, 0.012, 0.02]));
-        b.mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.03, b.n(8)), m.stem, bolt, [0.015, 0, 0], [0, 0, Math.PI / 2]);
-        b.cap(0.014, 0.012, m.cap, m.gill, bolt, [0.028, 0, 0], [0, 0, -Math.PI / 2], { fins: 0, seg: 14 });
+        brass(b.mesh(new THREE.CylinderGeometry(0.0046, 0.006, 0.03, b.n(10, 5)), skin, bolt, [0.015, 0, 0], [0, 0, Math.PI / 2]), 0.2);
+        b.toadcap(0.0145, 0.013, bolt, [0.028, 0, 0], [0, 0, -Math.PI / 2], { seg: 16, flat: 0.8 });
 
-        b.tube([[0, -0.02, 0.07], [0, -0.07, 0.09], [0, -0.13, 0.115]], 0.019, 0.017, m.wood, model, { wobble: 0.002, ends: true });
-        b.ring(0.022, 0.0032, m.stem, model, [0, -0.03, 0.03], [0, Math.PI / 2, 0], { arc: Math.PI });
-        b.box(0.004, 0.02, 0.007, m.gill, model, [0, -0.03, 0.035], [0.3, 0, 0]);
-        b.tube([[0, 0.0, 0.13], [0, -0.008, 0.21], [0, -0.03, 0.3]], 0.028, 0.034, m.stem, model, { wobble: 0.002, ends: true });
-        b.tube([[0, 0.028, 0.07], [0, 0.03, 0.2], [0, 0.0, 0.29]], 0.012, 0.016, m.wood, model, { wobble: 0.002, ends: true });
-        b.sphere(0.036, m.stem, model, [0, 0.004, 0.132], [1, 1, 0.9], { ws: 20, hs: 14, wobble: 0.0015 });
-        b.ring(0.034, 0.0065, m.gill, model, [0, 0.003, 0.112]);
-        b.ring(0.031, 0.0055, m.gill, model, [0, -0.002, 0.155], [0.12, 0, 0]);
-        b.cap(0.05, 0.016, m.cap, m.gill, model, [0, -0.032, 0.3], [Math.PI / 2, 0, 0], { fins: 16, flat: 0.5 });
+        // ---- grip, guard and trigger
+        b.loft([[0, -0.018, 0.068, 0.0165, 0.02, 2.6], [0, -0.05, 0.08, 0.0165, 0.0195, 2.4], [0, -0.095, 0.0985, 0.0172, 0.0205, 2.4], [0, -0.128, 0.114, 0.0185, 0.0225, 2.4]],
+            'leather', model, { rows: 10, radial: 14, u: 1.1 });
+        b.loft([[0, -0.124, 0.112, 0.0195, 0.0235, 2.4], [0, -0.131, 0.1155, 0.0215, 0.026, 2.4], [0, -0.139, 0.1195, 0.0205, 0.025, 2.4], [0, -0.1445, 0.1225, 0.012, 0.015, 2.2]],
+            'bark', model, { rows: 5, radial: 14, ends: true });
+        brass(b.ring(0.023, 0.0033, skin, model, [0, -0.031, 0.03], [0, Math.PI / 2, 0], { arc: Math.PI, rs: 6, ts: 22 }).rotateX(Math.PI), 0.4);
+        b.loft([[0, -0.03, 0.04, 0.003, 0.0042], [0, -0.041, 0.038, 0.0028, 0.0032], [0, -0.05, 0.0325, 0.0024, 0.0022]], 'brass', model, { rows: 4, radial: 6, u: 0.15 });
+
+        // ---- stock: two limbs of one root, a stitched pad at the shoulder
+        b.loft([[0, 0.002, 0.125, 0.0235, 0.029, 2.8], [0, 0.006, 0.165, 0.0215, 0.0235, 2.8], [0, 0.0035, 0.225, 0.021, 0.0225, 2.8], [0, -0.004, 0.303, 0.0205, 0.0285, 2.8]],
+            'bark', model, { rows: 12, radial: 18, fold: 2 });
+        b.loft([[0, -0.018, 0.13, 0.013, 0.014, 2.4], [0, -0.041, 0.175, 0.0115, 0.0105, 2.2], [0, -0.056, 0.235, 0.0125, 0.0115, 2.2], [0, -0.068, 0.303, 0.0165, 0.017, 2.4]],
+            'stem', model, { rows: 10, radial: 12 });
+        b.loft([[0, 0.03, 0.309, 0.0175, 0.0115, 2.6], [0, 0.023, 0.311, 0.022, 0.0145, 3], [0, -0.03, 0.315, 0.023, 0.0145, 3], [0, -0.082, 0.309, 0.022, 0.0145, 3], [0, -0.093, 0.3065, 0.016, 0.01, 2.6]],
+            'leather', model, { rows: 10, radial: 14, u: 0.9, ends: true });
+        for (const [z, len, w, h, y] of [[0.137, 0.024, 0.0265, 0.031, 0.002], [0.262, 0.018, 0.0225, 0.0265, 0]]) {
+            b.loft([[0, y, z, w * 0.92, h * 0.92, 2.8], [0, y, z + len * 0.12, w, h, 2.8], [0, y, z + len * 0.88, w, h, 2.8], [0, y, z + len, w * 0.92, h * 0.92, 2.8]],
+                'twine', model, { rows: 3, radial: 20, u: len / 0.11 });
+        }
+        b.shelf(0.024, model, [-0.0185, 0.014, 0.196], [0, Math.PI, 0], { seed: 41, seg: 26 });
+        b.shelf(0.017, model, [-0.0195, -0.002, 0.222], [0, Math.PI, 0], { seed: 44, seg: 22 });
+
+        // ---- threads hanging from it, and its tag
+        b.bit('threads', 0.13, model, [0, 0.003, -0.52], [0, Math.PI / 2, 0], { hang: true });
+        b.bit('threads', 0.15, model, [-0.0305, -0.026, -0.06], [0, Math.PI / 2, 0.08], { hang: true, h: 0.04 });
+        b.bit('threads', 0.15, model, [0.0305, -0.026, -0.06], [0, Math.PI / 2, -0.08], { hang: true, h: 0.04 });
+        if (!low) {
+            b.bit('tag', 0.036, sling, [-0.004, -0.006, -0.292], [0, Math.PI / 2 - 0.35, 0], { hang: true });
+        }
 
         const muzzle = b.group(model, [0, 0.012, -0.77]);
-        const flash = b.flash(muzzle, null, C.gold, 0.05, 2.5);
+        const flash = b.flash(muzzle, null, GOLD, 0.05, 2.5);
 
+        // ---- the sack of spores it is reloaded from
         const pouch = b.group();
         pouch.visible = false;
         b.part(pouch);
-        const sack = b.lathe([[0.001, 0], [0.024, 0.008], [0.036, 0.03], [0.033, 0.055], [0.016, 0.075], [0.011, 0.082], [0.015, 0.09], [0.013, 0.094]], m.pouch, pouch, null, null, { seg: 20 });
+        const sack = b.lathe([[0.001, 0], [0.024, 0.008], [0.036, 0.03], [0.033, 0.055], [0.016, 0.075], [0.011, 0.082], [0.015, 0.09], [0.013, 0.094]], skin, pouch, null, null, { seg: 20 });
         b.wobble(sack.geometry, 0.003, 50);
         sack.geometry.computeVertexNormals();
-        b.ring(0.012, 0.003, m.myc, pouch, [0, 0.079, 0], [Math.PI / 2, 0, 0]);
+        b.weld(sack.geometry);
+        b.paint(sack, 'cloth', { u: [0, 1.6] });
+        b.paint(b.ring(0.0125, 0.0032, skin, pouch, [0, 0.079, 0], [Math.PI / 2, 0, 0], { ts: 18, rs: 6 }), 'twine', { u: [0, 0.6] });
         b.disc(0.012, m.hatchGlow, pouch, [0, 0.092, 0], [-Math.PI / 2, 0, 0]);
-        b.tube([[0.012, 0.08, 0], [0.03, 0.07, 0.01], [0.034, 0.05, 0.02]], 0.0022, 0.0015, m.myc, pouch, { seg: 10, radial: 4 });
+        b.root([[0.012, 0.08, 0], [0.03, 0.07, 0.01], [0.034, 0.05, 0.02]], 0.0022, 0.0015, pouch, { band: 'twine', seg: 8, radial: 5, dense: 8 });
+        if (!low) {
+            b.bit('mark', 0.03, pouch, [-0.0375, 0.038, 0], [0, -Math.PI / 2, 0], { mid: true });
+        }
         const pouchMouth = b.group(pouch, [0, 0.095, 0]);
         b.part(model);
+        b.bake(model, low ? 0.6 : 1);
+        b.bake(pouch, 0.6);
 
         const steady = b.group();
         b.grip('grip', steady, [0, -0.08, 0.095], { fingers: [0.65, -0.27, -0.65], back: [0.75, 0.1, 0.6], around: 0.018, curl: 0.9 });
@@ -247,7 +351,7 @@ Weapons.register('rifle', {
         P.liquid.scale.y = Math.max(0.02, fill);
         P.liquid.rotation.z = w.data.slosh.x * 0.08;
         P.m.liquid.emissiveIntensity = 0.7 + fill * 0.6 + Math.sin(w.time * 4) * 0.1;
-        P.m.gills.emissiveIntensity = 0.15 + Math.exp(-f * 14) * 2.6 + (r >= 0 ? K.hump(r, 0.9, 1.9) * 0.9 : 0);
+        P.m.gills.emissiveIntensity = 0.45 + Math.exp(-f * 14) * 2.6 + (r >= 0 ? K.hump(r, 0.9, 1.9) * 0.9 : 0);
         P.bolt.position.z += K.hump(f, 0, 0.07) * 0.018;
         P.brackets.forEach((g, i) => {
             g.rotation.x += w.data.slosh.x * 0.02 * (i % 3 - 1);
@@ -264,9 +368,8 @@ Weapons.register('rifle', {
         const burstOn = w.data.burst > 0 || (w.lastMode === 'burst' && f < 0.35);
         w.data.sel = K.lerp(w.data.sel, burstOn ? 1 : 0, Math.min(1, dt * 18));
         P.selector.rotation.x -= w.data.sel * 1.1;
-        P.pips.forEach((mat, i) => {
-            const lit = burstOn ? (i < w.data.burstLeft ? 1 : 0) : 0.15;
-            mat.emissiveIntensity = 0.15 + lit * 1.8 + (burstOn ? 0 : Math.sin(w.time * 2 + i) * 0.05);
+        P.pips.forEach((lamp, i) => {
+            lamp.visible = burstOn && i < w.data.burstLeft;
         });
 
         const it = w.inspectT;

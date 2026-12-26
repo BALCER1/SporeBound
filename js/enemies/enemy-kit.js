@@ -919,6 +919,11 @@ class Enemy {
         this.vel[axis] = 0;
     }
 
+    // The label in the dev overlay. Types with more to say have their own.
+    debugText() {
+        return `${this.type.toUpperCase()} #${this.id}\nhp ${Math.ceil(this.hp)}/${this.maxHp}`;
+    }
+
     setMood(i) {
         this.mood = i;
     }
@@ -3318,7 +3323,9 @@ const DevView = {
             return e.dev;
         }
         const cfg = e.def.brain;
-        const cone = new THREE.LineLoop(this.coneGeo(cfg.cone), this.mats.calm);
+        // No sight cone for one that does not look for players (the doll's puppet).
+        const cone = new THREE.LineLoop(this.coneGeo(cfg.cone || 0), this.mats.calm);
+        cone.visible = !!cfg.cone;
         cone.renderOrder = 999;
         const pg = new THREE.BufferGeometry();
         pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(256 * 3), 3));
@@ -3478,7 +3485,7 @@ const DevView = {
             const cfg = e.def.brain;
             d.cone.position.set(e.pos.x, e.pos.y + 0.06, e.pos.z);
             d.cone.rotation.y = e.yaw;
-            d.cone.scale.setScalar(cfg.sight);
+            d.cone.scale.setScalar(cfg.sight || 1);
             d.cone.material = e.engaged ? this.mats.hunt : e.alert > 0.05 ? this.mats.sus : this.mats.calm;
 
             E.enterLayer(e);

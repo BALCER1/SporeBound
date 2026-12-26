@@ -55,6 +55,8 @@ class MeshBatch {
         // `color` attribute). Lets a model paint many colours with one material, so it draws in
         // fewer calls. Others keep the old rule: vertex-coloured meshes are not batched.
         this.colors = !!opts.colors;
+        // Opt-in: carry texture coordinates, for models whose materials have a picture (painted weapons).
+        this.uvs = !!opts.uvs;
         this.items = new Map();
         this.seen = new Set();
         this.proxy = null;
@@ -85,7 +87,9 @@ class MeshBatch {
                 seen.add(o);
                 let it = this.items.get(o);
                 if (!it) {
-                    it = { layers: o.layers.mask, dynamic: false, start: 0, count: 0, trs: new Float32Array(10) };
+                    // A weapon's animated parts (`WeaponBuilder.part`) get their own bone at once; anything else
+                    // the first time it moves, which means merging everything again.
+                    it = { layers: o.layers.mask, dynamic: !!o.userData.rest, start: 0, count: 0, trs: new Float32Array(10) };
                     this.items.set(o, it);
                     this.snap(o, it);
                     this.full = true;
@@ -170,7 +174,7 @@ class MeshBatch {
         let total = 0;
         for (const [m, it] of this.items) {
             const g = m.geometry;
-            it.count = g.index ? g.index.count : g.attributes.position.count;
+            it.count = g.attributes.position.count;
             it.start = total;
             total += it.count;
         }
@@ -180,6 +184,7 @@ class MeshBatch {
         const si = new Uint16Array(total * 4);
         const sw = new Float32Array(total * 4);
         const col = this.colors ? new Float32Array(total * 3).fill(1) : null;
+        const uv = this.uvs ? new Float32Array(total * 2) : null;
         const bones = [];
         const boneIndex = new Map();
         for (const [m, it] of this.items) {
@@ -203,10 +208,9 @@ class MeshBatch {
             const P = g.attributes.position;
             const N = g.attributes.normal;
             const Cl = col ? g.attributes.color : null;
-            const idx = g.index;
-            for (let k = 0; k < it.count; k++) {
-                const src = idx ? idx.getX(k) : k;
-                const d = it.start + k;
+            const T = uv ? g.attributes.uv : null;
+            for (let src = 0; src < it.count; src++) {
+                const d = it.start + src;
                 _bv.fromBufferAttribute(P, src).applyMatrix4(_bm);
                 pos[d * 3] = _bv.x;
                 pos[d * 3 + 1] = _bv.y;
@@ -222,6 +226,10 @@ class MeshBatch {
                     col[d * 3 + 1] = Cl.getY(src);
                     col[d * 3 + 2] = Cl.getZ(src);
                 }
+                if (T) {
+                    uv[d * 2] = T.getX(src);
+                    uv[d * 2 + 1] = T.getY(src);
+                }
             }
         }
         const geo = new THREE.BufferGeometry();
@@ -229,6 +237,9 @@ class MeshBatch {
         geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
         if (col) {
             geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        }
+        if (uv) {
+            geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
         }
         geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
         geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
@@ -268,7 +279,7 @@ class MeshBatch {
         let n = 0;
         for (const list of byMat.values()) {
             for (const it of list) {
-                n += it.count;
+                n += it.geo.index ? it.geo.index.count : it.count;
             }
         }
         const idx = this.verts > 65535 ? new Uint32Array(n) : new Uint16Array(n);
@@ -279,8 +290,9 @@ class MeshBatch {
         for (const [mat, list] of byMat) {
             const start = o;
             for (const it of list) {
-                for (let k = 0; k < it.count; k++) {
-                    idx[o++] = it.start + k;
+                const I = it.geo.index;
+                for (let k = 0, m = I ? I.count : it.count; k < m; k++) {
+                    idx[o++] = it.start + (I ? I.getX(k) : k);
                 }
             }
             geo.addGroup(start, o - start, src.length);
