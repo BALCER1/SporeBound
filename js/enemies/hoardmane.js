@@ -2760,7 +2760,7 @@ class HoardmaneMind extends HiveMind {
             const k = this.trk.get(T.id) || { still: 0, speed: 0, a: _hdv.set(0, 0, 0) };
             const d = Math.hypot(T.pos.x - e.pos.x, T.pos.z - e.pos.z);
             const los = this.sightTo(e, T.pos, 1.3);
-            let s = -d * 0.3;
+            let s = -d * 0.3 + this.lure(e, T) * 0.25;
             let why = '';
             if (item === 'spore') {
                 let near = 0;

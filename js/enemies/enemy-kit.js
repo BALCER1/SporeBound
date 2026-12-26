@@ -1162,6 +1162,7 @@ class HiveMind {
             if (p === e.hitBy && now - e.hitT < K.attackerFor) {
                 score += K.attacker;
             }
+            score += this.lure(e, p);
             if (score > bestScore) {
                 best = p;
                 bestScore = score;
@@ -1179,6 +1180,12 @@ class HiveMind {
             }
         }
         return bestSee;
+    }
+
+    // What draws an enemy to a target besides distance and sight: a doll's puppet close by.
+    lure(e, p) {
+        const L = p.lure;
+        return L && e.pos.distanceTo(p.pos) < L[1] ? L[0] : 0;
     }
 
     onRetarget(e) {
@@ -1312,7 +1319,7 @@ const Enemies = {
         'sit', 'hold', 'dig', 'throw', 'rage', 'plant', 'load', 'fire', 'panic', 'sleep', 'throne', 'charge'],
     VOLATILE: {
         t: true, phase: true, u: true, armW: true, scrab: true, stepW: true, gripped: true, stepped: true,
-        done: true, pulse: true, sent: true, hit: true
+        done: true, pulse: true, sent: true, hit: true, thud: true
     },
     dev: false,
     overlay: true,
@@ -1378,8 +1385,8 @@ const Enemies = {
         this.speedScale = T.speed * Twists.mult('speed');
         this.rateScale = T.rate;
         Players.damageScale = T.damage;
-        // `liveSpawns`: a room that starts empty but gets enemies later (the DEV arena's plates).
-        if (!room.bounds || !((room.enemies && room.enemies.length) || room.liveSpawns)) {
+        // Rooms without enemies need these too: the DEV arena's plates, a doll's puppet.
+        if (!room.bounds) {
             return;
         }
         this.nav = new NavGrid(room, { radius: 0.48 });
@@ -1633,6 +1640,11 @@ const Enemies = {
                 Magic.showChain(pts);
                 continue;
             }
+            // A clap or a puppet went off: what, where, how far.
+            if (kind === 'c') {
+                Magic.showBlast(ev[1], new THREE.Vector3(ev[2], ev[3], ev[4]), ev[5], ev[6]);
+                continue;
+            }
             if (kind === 'g') {
                 Twists.vanish(this.byId.get(ev[1]));
                 continue;
@@ -1665,6 +1677,10 @@ const Enemies = {
                 this.showBleed(e, ev[2], ev[3]);
             } else if (kind === 'r') {
                 Magic.showRoot(e, ev[2]);
+            } else if (kind === 'y') {
+                Magic.showSymbols(e, ev[2], ev[3], ev[4]);
+            } else if (kind === 'i') {
+                Magic.showRot(e, ev[2]);
             } else if (kind === 'k') {
                 e.kick(ev[2], new THREE.Vector3(ev[3], 0, ev[4]));
             } else if (kind === 'd') {
@@ -1910,6 +1926,9 @@ const Enemies = {
         if (!this.puppets && !e.def.noKill) {
             Twists.onDeath(e);
         }
+        if (!this.puppets) {
+            Magic.onDeath(e);
+        }
         e.dropBatch();
         if (e.mind) {
             e.mind.remove(e);
@@ -1960,7 +1979,7 @@ const Enemies = {
         this.time += dt;
         const now = this.time;
         this.pathBudget = 3;
-        this.targets = Twists.addTargets(Turrets.addTargets(Players.active()));
+        this.targets = Puppets.addTargets(Twists.addTargets(Turrets.addTargets(Players.active())));
         this.readPlayers(dt);
         this.projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         this.frustum.setFromProjectionMatrix(this.projM);
@@ -2278,10 +2297,11 @@ const Enemies = {
         }
     },
 
-    // Host: health lost to bleeding. No blow behind it: no flinch, no armour, no hit marker (but a kill
-    // has one). It still stops at an energy shield and at a boss's phase limits.
-    drain(e, amount, by) {
-        const shot = { weapon: 'bleed', mode: 'bleed', damage: amount, dirs: [], by, origin: by.eye.clone(), remote: !by.local, dealt: [] };
+    // Host: health lost to bleeding (or `kind` 'burn', 'rot': js/magic.js). No blow behind it: no flinch, no
+    // armour, no hit marker (but a kill has one). It still stops at an energy shield and at a boss's phase
+    // limits.
+    drain(e, amount, by, kind = 'bleed') {
+        const shot = { weapon: kind, mode: kind, damage: amount, dirs: [], by, origin: by.eye.clone(), remote: !by.local, dealt: [] };
         const point = new THREE.Vector3(e.pos.x, e.pos.y + e.height * 0.6, e.pos.z);
         let d = amount * Twists.hitScale(e, shot);
         d *= Twists.soak(e, d, point, shot);
@@ -2289,9 +2309,10 @@ const Enemies = {
             d = e.absorb(d);
         }
         const before = e.hp;
-        let kind = 'bleed';
         e.hp -= d;
-        this.bleedDrip(e, 4);
+        if (kind === 'bleed') {
+            this.bleedDrip(e, 4);
+        }
         if (e.hp <= 0) {
             kind = 'kill';
             e.lastHeavy = false;
@@ -2337,7 +2358,7 @@ const Enemies = {
         Twists.afterHit(e, shot, hit.point);
         // What the weapon does once the damage is in (the wand's lightning, the staff's roots).
         if (def && def.landed) {
-            def.landed(shot, e, hit.point);
+            def.landed(shot, e, hit.point, part);
         }
         if (shape && shape.push && !e.dead && e.launch) {
             e.launch(shape.push, shape.stun);
@@ -2458,7 +2479,7 @@ const Enemies = {
 
     hitmark(kind) {
         const mode = Settings.values.hitmarkers;
-        if (!kind || kind === 'bleed' || mode === 'off') {
+        if (!kind || kind === 'bleed' || kind === 'burn' || kind === 'rot' || mode === 'off') {
             return;
         }
         this.hitEl.style.color = mode === 'white' ? '#fff' : DamageNumbers.colors[kind] || '#fff';

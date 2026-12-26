@@ -235,7 +235,6 @@ Rooms.register('devarena', {
         });
         b.flash = new THREE.Color(0xd6ff5c);
         b.enemies = [];
-        b.liveSpawns = true;    // Enemies.load builds the nav grid and group with no enemies
         b.spawn.yaw = 0;
         b.background = 0x20242c;
     },

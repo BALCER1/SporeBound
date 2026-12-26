@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 36,
+    netVersion: 37,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -49,7 +49,26 @@ const CONFIG = {
         // (0 = held still). Types that are not listed cannot be rooted.
         root: { time: 1, move: { capling: 0, shellcap: 0.7, thumpcap: 0.7 } },
         wave: { climb: 0.55, drop: 0.6 },   // the highest step a root wave runs up, and down
-        slack: 12           // co-op: mana a guest may be over by before the host refuses a cast
+        slack: 12,          // co-op: mana a guest may be over by before the host refuses a cast
+        // Symbols (Emberbrand Hands): `max` on one enemy, seconds before they fade (a new one refreshes all of
+        // yours on that enemy), `burn` damage a second each, seconds between burns. The clap: `blast` damage per
+        // symbol, its radius with one symbol and with `max`, and the share others inside it take.
+        symbol: { max: 5, time: 6, burn: 4, tick: 0.5, blast: 30, radius: [2, 4], splash: 0.5 },
+        // Infection (Rotstitch Doll): seconds, damage a second, more per needle, seconds between hurts, and how
+        // far it jumps when the enemy that has it dies (once: what it jumped to does not pass it on).
+        infect: { time: 4, dps: 4, perNeedle: 3, tick: 0.5, spread: 4 },
+        // The doll's puppet: health, damage a hit, seconds between hits, m/s, metres it reaches past the enemy's
+        // body, seconds to grow out of the floor, metres it stays from you with nothing to fight. Needles: how
+        // many, health each costs. Crushing it: `crush` damage within `radius` m, then every needle in it flies out
+        // (`fling`: range, m/s) at an enemy, goes through everyone on its way and does `perNeedle` to each.
+        // `volley`: how many fly out for each one stuck in it. `lure`: how much rather than a player enemies within
+        // so many metres go for it (points as in `targeting`, metres).
+        // `squeeze`: seconds the crushing takes. `wait`: seconds before another one can be made.
+        puppet: {
+            hp: 200, damage: 30, every: 0.8, speed: 5.2, reach: 1.5, grow: 0.8, follow: 3.5, needles: 10, needleHp: 10,
+            crush: 40, radius: 3, perNeedle: 20, fling: { range: 11, speed: 22 }, volley: 2,
+            lure: [5, 12], squeeze: 0.75, wait: 3
+        }
     },
     // Wrench turrets (js/turrets.js). The first block is the same for every kind.
     turret: {

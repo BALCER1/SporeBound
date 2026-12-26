@@ -58,6 +58,14 @@ export default async function (t) {
         Magic.netOf(G).mana = 100;
         r.push(['its root wave hits what it has reached, once', cast('wave') === '' && cast('wave', 901, 902, 903) === '901' && cast('wave', 901) === '']);
         r.push(['its curse ring is the host\'s to place, and everyone hears of it', cast('ring') === '' && Magic.ringOf('G') && T.msgs('all', 'rg').pop().l.length === 1]);
+        const brand = Weapons.get('symbols');
+        const shot = mode => ({ weapon: 'symbols', mode, origin: G.eye.clone(), aim: new THREE.Vector3(0, 0, -1) });
+        const near = [901, 0, 0, 0, Enemies.get(901).pos.z];
+        Magic.netOf(G).mana = 100;
+        const unseen = brand.validate(shot('symbol'), [near], G) === null;
+        const thrown = brand.validate(shot('symbol'), [], G);
+        Magic.netOf(G).symbols[0].t -= 1;
+        r.push(['a symbol only hits if the host saw it thrown, and once', unseen && !!thrown && brand.validate(shot('symbol'), [near], G).length === 1 && brand.validate(shot('symbol'), [near], G) === null]);
         Magic.reset();
         Enemies.room = floor;
         for (const id of [901, 902, 903]) {

@@ -83,6 +83,8 @@ You carry all of them from the start. Every gun is modelled and animated in code
   <tr>
     <td valign="top"><img src="media/readme/weapon-wand.jpg" alt="Coilspark Wand"><br><b>Coilspark Wand</b> (early version)<br>Magic. Sparks that bend a little toward your target and jump to 2 more enemies.<br><i>Alt:</i> blink forward, through enemies</td>
     <td valign="top"><img src="media/readme/weapon-staff.jpg" alt="Briarroot Staff"><br><b>Briarroot Staff</b> (early version)<br>Magic. Roots burst out of the ground in a wide arc in front of you and hold small enemies still.<br><i>Alt:</i> a curse ring that slows everything inside</td>
+    <td valign="top"><img src="media/readme/weapon-symbols.jpg" alt="Emberbrand Hands"><br><b>Emberbrand Hands</b> (early version)<br>Magic. Throw burning neon characters that stick to enemies, up to five on each. Tattoos spread over your hands as you cast.<br><i>Alt:</i> clap to blow them all up in blue fire</td>
+    <td valign="top"><img src="media/readme/weapon-doll.jpg" alt="Rotstitch Doll"><br><b>Rotstitch Doll</b> (early version)<br>Magic. Grow a big clay ghoul that fights for you, then stab needles (hold to keep going) into your doll to make its infection worse.<br><i>Alt:</i> crush the doll like a can, and the needles fly out of the ghoul</td>
   </tr>
 </table>
 

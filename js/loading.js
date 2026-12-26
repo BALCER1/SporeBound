@@ -106,6 +106,7 @@ const Loading = {
         g.add(Weapons.get('sword').wavePic());
         // The magic weapons' pictures (they stay in the scene, so the compile finds them there).
         Magic.boards();
+        Magic.warm(g);
         for (const e of Enemies.list) {
             if (e.warm) {
                 e.warm(g);
@@ -118,6 +119,8 @@ const Loading = {
             CaplingKit.build();
             const M = CaplingKit.mat;
             batches.push(this.warmBatch(g, [M.matte, M.shell, M.glow[0]]));
+            // The doll's puppet, which only ever appears mid-fight.
+            batches.push(this.warmBatch(g, Object.values(RagKit.mats())));
         }
         return () => {
             for (const b of batches) {

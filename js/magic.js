@@ -1,6 +1,7 @@
 // What the magic weapons share: the player's mana and its bar, casting, and every spell that lives on
-// after the cast (sparks, chain lightning, root waves, curse rings, blinks). Numbers for all of them are in
-// `CONFIG.magic`, a weapon's own numbers in its def (js/weapons/wand.js, js/weapons/staff.js).
+// after the cast (sparks, chain lightning, root waves, curse rings, blinks, symbols and their blasts, infection).
+// Numbers for all of them are in `CONFIG.magic`, a weapon's own numbers in its def (js/weapons/wand.js, staff.js,
+// symbols.js, doll.js). The doll's puppet itself is in js/enemies/ragdoll.js.
 //
 // A weapon built with `Magic.def({...})` has no ammo. Its def adds
 //   cost: { mode: mana }      what each fire mode takes (`w.fire({ mode })`)
@@ -19,6 +20,10 @@ const Magic = {
     sparks: [],
     waves: [],
     bolts: [],
+    symbols: [],        // thrown symbols in flight
+    stuck: [],          // symbols on walls and floors: { w: the weapon they came from, pos, normal, t }
+    booms: [],
+    needles: [],        // a crushed puppet's needles in flight
     rings: [],          // { owner, pos, left }: the host's own list, mirrored on guests (`rg`)
     syncT: 0,
     tickT: 0,
@@ -26,6 +31,8 @@ const Magic = {
     noT: -9,            // when the bar last flashed red
     color: new THREE.Color(0x7cc8ff),
     thorn: new THREE.Color(0xb58cff),
+    ember: new THREE.Color(0x2f8cff),
+    spore: new THREE.Color(0xa8cf3a),
     el: null,
 
     init() {
@@ -38,6 +45,8 @@ const Magic = {
         this._y = new THREE.Vector3();
         this._z = new THREE.Vector3();
         this._m = new THREE.Matrix4();
+        this._a = new THREE.Vector3();
+        this._r = new THREE.Vector3();
         this.probe = { def: { radius: 0.08 }, scale: 1, pos: null };
         this.makeHud();
         Net.on('rg', msg => this.applyRings(msg));
@@ -54,8 +63,19 @@ const Magic = {
                 spike: b('root-spike', 'cut', 'plant', 640),
                 earth: b('earth', 'cut', 'plant', 400),
                 vine: b('vines', 'cut', 'plant', 160),
-                ring: b('curse-ring', 'soft', 'floor', CONFIG.maxPlayers)
+                ring: b('curse-ring', 'soft', 'floor', CONFIG.maxPlayers),
+                full: b('symbol-ring', 'soft', 'floor', 48),
+                flame: b('flame', 'soft', 'face', 420),
+                blast: b('blast', 'soft', 'face', 48),
+                rot: b('rot', 'soft', 'face', 160),
+                needle: b('needle', 'cut', 'face', 160),
+                barBack: b('bar-back', 'soft', 'face', CONFIG.maxPlayers),
+                barFill: b('bar-fill', 'soft', 'face', CONFIG.maxPlayers)
             };
+            for (let i = 1; i <= 5; i++) {
+                this.kit['symbol' + i] = b('symbol-' + i, 'soft', 'face', 96);
+            }
+            this.kit.barFill.mesh.renderOrder = 2;
         }
         return this.kit;
     },
@@ -284,6 +304,15 @@ const Magic = {
         return true;
     },
 
+    // How much a player's damage items raise what a magic weapon does by itself (burns, blasts, the puppet).
+    boost(by, weapon) {
+        return by && !by.local ? Items.modFor(Items.party[by.id], 'damage', weapon) : Items.mod('damage', weapon);
+    },
+
+    mid(e) {
+        return new THREE.Vector3(e.pos.x, e.pos.y + e.height * 0.55, e.pos.z);
+    },
+
     // The enemy nearest to the line of sight, within `cone` radians and `far` metres, in the open.
     pick(from, dir, cone, far) {
         const found = [];
@@ -396,15 +425,7 @@ const Magic = {
     },
 
     sparkHit(p, e) {
-        const H = Weapons.get('hammer');
-        const from = p.pos.clone().addScaledVector(p.dir, -0.6);
-        let hit = H.rayTo(from, p.dir, e.radius * 2 + 1.6, e);
-        if (!hit) {
-            // Between its limbs, or a near miss: whatever part of it is closest to the aim.
-            const to = new THREE.Vector3(e.pos.x, e.pos.y + (e === p.target ? p.y : e.height * 0.55), e.pos.z).sub(from);
-            const len = to.length();
-            hit = (len > 1e-3 && H.rayTo(from, to.multiplyScalar(1 / len), len + 0.6, e)) || H.losHit(p.w, from, e);
-        }
+        const hit = this.landOn(p, e);
         if (!hit) {
             return false;
         }
@@ -414,6 +435,20 @@ const Magic = {
             p.w.reportHits([hit], { mode: 'spark', damage: p.S.damage, origin: p.o, aim: p.aim });
         }
         return true;
+    },
+
+    // The part of an enemy that a small flying spell runs into, or null.
+    landOn(p, e) {
+        const H = Weapons.get('hammer');
+        const from = p.pos.clone().addScaledVector(p.dir, -0.6);
+        let hit = H.rayTo(from, p.dir, e.radius * 2 + 1.6, e);
+        if (!hit) {
+            // Between its limbs, or a near miss: whatever part of it is closest to the aim.
+            const to = new THREE.Vector3(e.pos.x, e.pos.y + (e === p.target ? p.y : e.height * 0.55), e.pos.z).sub(from);
+            const len = to.length();
+            hit = (len > 1e-3 && H.rayTo(from, to.multiplyScalar(1 / len), len + 0.6, e)) || H.losHit(p.w, from, e);
+        }
+        return hit || null;
     },
 
     // ------------------------------------------------------------------ chain lightning (host)
@@ -796,20 +831,498 @@ const Magic = {
         return this.kickT < B.stretchTime && !Settings.reducedMotion() ? B.stretch * (1 - WeaponKit.e('outCubic', this.kickT, 0, B.stretchTime)) : 0;
     },
 
+    // ------------------------------------------------------------------ symbols (hands)
+
+    // `S`: the def's `throw` numbers. Flies straight; the picture starts at the palm. `wall`: what it will stick
+    // to if nobody is in its way.
+    // `glyph`: which of the five characters it is.
+    symbol(w, shot, S, glyph) {
+        const wall = this.wallOn(shot.origin, shot.aim, S.range);
+        this.symbols.push({
+            w, S, glyph: glyph + 1, o: shot.origin.clone(), aim: shot.aim.clone(), pos: shot.origin.clone(), dir: shot.aim.clone(),
+            off: shot.muzzle.clone().sub(shot.origin), t: 0, s: 0, wall, far: wall ? wall.d : S.range, target: null, trail: []
+        });
+    },
+
+    // The first solid thing along a ray, enemies left out: { pos, normal, d } or null.
+    wallOn(o, dir, far) {
+        const H = Weapons.get('hammer');
+        const ray = Arsenal.ray;
+        ray.set(o, dir);
+        ray.far = far;
+        const hit = Game.room ? ray.intersectObject(Game.room.group, true).find(h => h.object.visible && h.face && !H.enemyOf(h.object)) : null;
+        if (!hit) {
+            return null;
+        }
+        const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+        if (normal.dot(dir) > 0) {
+            normal.negate();
+        }
+        return { pos: hit.point.clone(), normal, d: hit.distance };
+    },
+
+    stepSymbol(p, dt) {
+        p.t += dt;
+        p.trail.unshift(this.sparkAt(p, new THREE.Vector3()));
+        p.trail.length = Math.min(p.trail.length, 4);
+        let left = Math.min(p.S.speed * dt, p.far - p.s);
+        while (left > 1e-4) {
+            const step = Math.min(0.35, left);
+            left -= step;
+            p.s += step;
+            p.pos.addScaledVector(p.dir, step);
+            const e = this.touching(p);
+            const hit = e && this.landOn(p, e);
+            if (hit) {
+                Enemies.fx.burst(hit.point, 6, this.ember, 2, 0.4, {});
+                if (!p.w.remote) {
+                    p.w.reportHits([hit], { mode: 'symbol', damage: p.S.damage, origin: p.o, aim: p.aim });
+                }
+                return false;
+            }
+        }
+        if (p.s < p.far - 1e-3) {
+            return true;
+        }
+        if (p.wall) {
+            this.stuck.push({ w: p.w, pos: p.wall.pos, normal: p.wall.normal, glyph: p.glyph, t: 0, spin: Math.random() * 6 });
+            Sfx.clip('magic-stick', p.wall.pos, { gain: 0.35, gap: 0.05 });
+        }
+        return false;
+    },
+
+    // How many symbols this player has out, on enemies (`Enemies` knows whose) and on walls (`w`: their weapon).
+    symbolCount(id, w) {
+        let n = this.stuck.reduce((k, s) => k + (s.w === w ? 1 : 0), 0);
+        for (const e of Enemies.list) {
+            const R = !e.dead && e.symbols && e.symbols.get(id);
+            n += R && Enemies.time < R.until ? R.n : 0;
+        }
+        return n;
+    },
+
+    // Host: one more of the thrower's symbols on this enemy. Every player's are their own.
+    brand(e, shot, part) {
+        const C = CONFIG.magic.symbol;
+        const by = shot.by || Players.local;
+        if (e.dead || e.friend || e.immune || e.def.noKill) {
+            return;
+        }
+        const all = e.brands || (e.brands = new Map());
+        let B = all.get(by.id);
+        if (!B || Enemies.time >= B.until) {
+            all.set(by.id, B = { by, n: 0, t: 0 });
+        }
+        B.n = Math.min(C.max, B.n + 1);
+        B.k = this.boost(by, 'symbols');
+        B.until = Enemies.time + C.time;
+        B.part = part ? part.id : undefined;
+        this.showSymbols(e, by.id, B.n, C.time);
+        Enemies.emit(['y', e.id, by.id, B.n, C.time]);
+    },
+
+    // Every client: the ring of symbols `id` has on this enemy (`n` 0: gone).
+    showSymbols(e, id, n, time) {
+        const all = e.symbols || (e.symbols = new Map());
+        const R = all.get(id);
+        if (!n) {
+            all.delete(id);
+            return;
+        }
+        const full = n >= CONFIG.magic.symbol.max;
+        Sfx.clip('magic-stick', e.pos, { gain: 0.35, gap: 0.05 });
+        if (full && !(R && R.full)) {
+            Sfx.clip('magic-full', e.pos, { gain: 0.5, gap: 0.1 });
+        }
+        all.set(id, { n, until: Enemies.time + time, full, at: full && R && R.full ? R.at : Enemies.time });
+    },
+
+    // Host: what burns and what rots.
+    updateBurns(dt) {
+        if (Enemies.puppets) {
+            return;
+        }
+        const C = CONFIG.magic.symbol;
+        const I = CONFIG.magic.infect;
+        const now = Enemies.time;
+        for (const e of Enemies.list.slice()) {
+            for (const [id, B] of (!e.dead && e.brands) || []) {
+                B.t += dt;
+                const over = now >= B.until;
+                if (B.t >= C.tick || over) {
+                    Enemies.drain(e, B.n * C.burn * B.t * B.k, B.by, 'burn');
+                    B.t = 0;
+                }
+                if (over) {
+                    e.brands.delete(id);
+                }
+                if (e.dead) {
+                    break;
+                }
+            }
+            const R = e.rot;
+            if (R && !e.dead) {
+                R.t += dt;
+                const over = now >= R.until;
+                if (R.t >= I.tick || over) {
+                    Enemies.drain(e, R.dps * R.t, R.by, 'rot');
+                    R.t = 0;
+                }
+                if (over && !e.dead) {
+                    e.rot = null;
+                }
+            }
+        }
+    },
+
+    // Host, the clap: every symbol of this player goes off. `walls`: where the ones that hit nobody are, each a
+    // blast of its own for whoever stands there. What several blasts do to one enemy lands as one blow.
+    detonate(by, walls) {
+        const C = CONFIG.magic.symbol;
+        const k = this.boost(by, 'symbols');
+        const list = walls.map(at => ({ at, n: 1, e: null }));
+        for (const e of Enemies.list) {
+            const B = !e.dead && e.brands && e.brands.get(by.id);
+            if (B) {
+                list.push({ at: this.mid(e), n: B.n, e, part: B.part });
+                e.brands.delete(by.id);
+                this.showSymbols(e, by.id, 0);
+                Enemies.emit(['y', e.id, by.id, 0, 0]);
+            }
+        }
+        const sum = new Map();
+        const add = (e, d, b) => {
+            const S = sum.get(e) || { d: 0, from: b.at, part: undefined };
+            S.d += d;
+            if (b.e === e) {
+                S.part = b.part;
+            }
+            sum.set(e, S);
+        };
+        for (const b of list) {
+            const R = WeaponKit.lerp(C.radius[0], C.radius[1], (b.n - 1) / (C.max - 1));
+            if (b.e) {
+                add(b.e, C.blast * b.n, b);
+            }
+            this.around(b.at, R, b.e, o => add(o, C.blast * b.n * C.splash, b));
+            this.blast(0, b.at, R);
+        }
+        for (const [e, S] of sum) {
+            // Where the last symbol stuck decides whether armour is in the way, not how much it hurts.
+            const at = S.part === undefined ? null : e.partById(S.part);
+            const from = S.from.clone().setY(S.from.y - 0.4);
+            Twists.strike(e, S.d * k, by, from, null, at && at.part.plate && !at.part.plate.broken ? at : null);
+        }
+        return list.length;
+    },
+
+    // Every enemy within `R` metres of a point with nothing solid between, except `skip`.
+    around(at, R, skip, fn) {
+        for (const o of Enemies.list.slice()) {
+            if (o === skip || o.dead || o.friend || o.immune) {
+                continue;
+            }
+            const to = this.mid(o);
+            to.y = clampN(at.y, o.pos.y, o.pos.y + o.height);
+            if (to.distanceTo(at) - o.radius < R && (this.clear(at, to, o.radius + 0.2) || this.clear(at, this.mid(o), o.radius + 0.2))) {
+                fn(o);
+            }
+        }
+    },
+
+    // Host: a blast everyone sees. `what`: 0 symbols, 1 the puppet crushed (`dirs`: where its needles go).
+    blast(what, at, R, dirs) {
+        const r = v => Math.round(v * 100) / 100;
+        const made = this.showBlast(what, at, R, dirs);
+        const row = ['c', what, r(at.x), r(at.y), r(at.z), r(R)];
+        if (dirs) {
+            row.push([].concat(...dirs.map(d => d.toArray())).map(r));
+        }
+        Enemies.emit(row);
+        return made;
+    },
+
+    showBlast(what, at, R, dirs) {
+        if (what) {
+            return this.crushed(at, R, dirs);
+        }
+        const fire = [];
+        const n = DETAIL.particles < 0.6 ? 7 : 14;
+        for (let i = 0; i < n; i++) {
+            fire.push({ a: i / n * 6.283 + Math.random() * 0.4, far: 0.25 + 0.6 * Math.random(), up: -0.45 + 0.6 * Math.random(), size: 0.55 + 0.45 * Math.random(), wait: 0.14 * Math.random() });
+        }
+        this.booms.push({ at: at.clone(), R, t: 0, dur: 0.75, fire });
+        Enemies.fx.burst(at, 34, this.ember, R * 1.6, 0.8, { up: 1, grav: -0.5, drag: 2 });
+        Enemies.shake(0.1 + 0.07 * R, at);
+        Sfx.clip('magic-blast', at, { gain: 0.45 + 0.1 * R, gap: 0.04, rate: 0.94 + 0.12 * Math.random() });
+    },
+
+    // The puppet is crushed: clay flies, and its needles shoot out along `dirs` (vectors, or the message's numbers).
+    crushed(at, R, dirs = []) {
+        const C = CONFIG.magic.puppet;
+        const clay = new THREE.Color(RagKit.CLAY);
+        const list = dirs.length && dirs[0].isVector3 ? dirs : Array.from({ length: Math.min(40, Math.floor(dirs.length / 3)) }, (x, i) => new THREE.Vector3().fromArray(dirs, i * 3));
+        list.forEach((d, i) => {
+            // The second half follows a moment later.
+            this.needles.push({ o: at.clone(), dir: d.clone().normalize(), pos: at.clone(), s: 0, t: 0, wait: i < list.length / 2 ? 0 : 0.09, stuck: -1, hit: null });
+        });
+        for (let i = 0; i < 9; i++) {
+            const v = WeaponKit.sphereDir().multiplyScalar(2.5 + 2.5 * Math.random());
+            v.y = Math.abs(v.y) + 1;
+            GroundFX.spawnChunk(at, v, 0.05 + 0.08 * Math.random(), clay, 0);
+            GroundFX.spawnDust(at, v.multiplyScalar(0.5), clay, 0.2, 0.9, 0.7, 0.5);
+        }
+        Enemies.fx.burst(at, 16, this.spore, 3.5, 0.5, { up: 0.6, grav: 2, drag: 2 });
+        Enemies.shake(0.35, at);
+        Sfx.clip('magic-needles', at, { gain: 0.9 });
+        return this.needles.slice(this.needles.length - list.length);
+    },
+
+    // Needles go through enemies and stop in walls. Host: each hurts and infects everyone it passes, once.
+    stepNeedle(p, dt) {
+        const F = CONFIG.magic.puppet.fling;
+        p.t += dt;
+        if (p.t < p.wait) {
+            return true;
+        }
+        if (p.stuck >= 0) {
+            p.stuck += dt;
+            return p.stuck < 1.6;
+        }
+        let left = Math.min(F.speed * dt, F.range - p.s);
+        while (left > 1e-4) {
+            const step = Math.min(0.3, left);
+            left -= step;
+            p.s += step;
+            p.pos.addScaledVector(p.dir, step);
+            Enemies.fx.emit(p.pos.x, p.pos.y, p.pos.z, 0, 0.2, 0, this.spore, 0.45, 0, 1);
+            if (p.hit) {
+                for (const e of Enemies.list.slice()) {
+                    if (e.dead || e.friend || e.immune || p.hit.has(e)) {
+                        continue;
+                    }
+                    const y = clampN(p.pos.y, e.pos.y, e.pos.y + e.height);
+                    if (Math.hypot(p.pos.x - e.pos.x, p.pos.y - y, p.pos.z - e.pos.z) < e.radius + 0.2) {
+                        p.hit.add(e);
+                        this.infect(e, p.by, p.rot, true);
+                        Twists.strike(e, p.damage, p.by, p.o.clone());
+                    }
+                }
+            }
+            this.probe.pos = p.pos;
+            if (EnemyShots.hitRoom(this.probe)) {
+                p.stuck = 0;
+                Sfx.clip('magic-stick', p.pos, { gain: 0.3, gap: 0.05, rate: 1.4 });
+                return true;
+            }
+        }
+        return p.s < F.range - 1e-3;
+    },
+
+    // ------------------------------------------------------------------ infection (doll, host)
+
+    // `spread`: whether it jumps to others when this enemy dies. One at a time: the stronger one stays.
+    infect(e, by, dps, spread) {
+        const I = CONFIG.magic.infect;
+        if (e.dead || e.friend || e.immune || e.def.noKill) {
+            return;
+        }
+        const old = e.rot && Enemies.time < e.rot.until ? e.rot : null;
+        const keep = old && old.dps > dps;
+        e.rot = {
+            by: keep ? old.by : by, dps: keep ? old.dps : dps, until: Enemies.time + I.time,
+            t: old ? old.t : 0, spread: spread || !!(old && old.spread)
+        };
+        this.showRot(e, I.time);
+        Enemies.emit(['i', e.id, I.time]);
+    },
+
+    showRot(e, time) {
+        e.rotT = Enemies.time + time;
+    },
+
+    // Host: an enemy died.
+    onDeath(e) {
+        const R = e.rot;
+        if (R && R.spread && Enemies.time < R.until) {
+            const at = this.mid(e);
+            this.around(at, CONFIG.magic.infect.spread, e, o => {
+                this.infect(o, R.by, R.dps, false);
+                this.sporeLine(at, this.mid(o));
+            });
+        }
+    },
+
+    sporeLine(a, b) {
+        for (let i = 0; i < 10; i++) {
+            const p = this._v2.copy(a).lerp(b, i / 9);
+            Enemies.fx.emit(p.x, p.y, p.z, 0, 0.3, 0, this.spore, 0.6, 0, 1);
+        }
+    },
+
+    // ------------------------------------------------------------------ drawing symbols, blasts and rot
+
+    drawSymbols(B, now) {
+        const K = TwistKit;
+        const W = WeaponKit;
+        const C = CONFIG.magic.symbol;
+        for (const p of this.symbols) {
+            const at = this.sparkAt(p, this._v);
+            const s = p.S.size * this.big();
+            // Small as it leaves the hand, full size a few metres out, with blue fire behind it.
+            const grow = s * (0.3 + 0.7 * Math.min(1, p.s / 5));
+            K.put(B['symbol' + p.glyph], at.x, at.y, at.z, grow, grow);
+            p.trail.forEach((q, i) => K.put(B.flame, q.x, q.y + 0.1, q.z, grow * (0.5 - i * 0.1), grow * (0.8 - i * 0.16)));
+        }
+        for (const s of this.stuck) {
+            const k = 0.95 * Math.min(1, (C.time - s.t) / 0.5) * (1 + 0.6 * Math.max(0, 1 - s.t / 0.15)) * (1 + 0.05 * Math.sin(now * 7 + s.spin));
+            this.decal(B['symbol' + s.glyph], s.pos, s.normal, k, s.spin * 0.06 - 0.18);
+            const f = 0.35 + 0.08 * Math.sin(now * 13 + s.spin);
+            K.put(B.flame, s.pos.x + s.normal.x * 0.08, s.pos.y + s.normal.y * 0.05 + f * 0.45, s.pos.z + s.normal.z * 0.08, f * 0.6 * k, f * k);
+        }
+        for (const e of Enemies.list) {
+            if (e.dead) {
+                continue;
+            }
+            let row = 0;
+            for (const [id, R] of e.symbols || []) {
+                const left = R.until - Enemies.time;
+                if (left <= 0) {
+                    e.symbols.delete(id);
+                    continue;
+                }
+                const flare = R.full ? Math.max(0, 1 - (Enemies.time - R.at) / 0.45) : 0;
+                const y = e.pos.y + e.height * 0.6 + row * 0.7;
+                const r = e.radius + 0.42 + 0.3 * flare;
+                const s = (R.full ? 0.8 : 0.66) * Math.min(1, left / 0.5) * (1 + flare) * (1 + 0.06 * Math.sin(now * 8));
+                for (let i = 0; i < R.n; i++) {
+                    const a = now * 0.9 + i / C.max * Math.PI * 2;
+                    K.put(B['symbol' + (i + 1)], e.pos.x + Math.cos(a) * r, y, e.pos.z + Math.sin(a) * r, s, s);
+                    // It burns: a tongue of fire on the body for each.
+                    const b = i * 2.4 + e.id;
+                    const f = (0.42 + 0.14 * Math.sin(now * 11 + i * 1.9)) * Math.min(1.6, e.height / 1.5) * Math.min(1, left / 0.5);
+                    K.put(B.flame, e.pos.x + Math.cos(b) * e.radius * 0.8, e.pos.y + e.height * (0.2 + 0.14 * i) + f * 0.4, e.pos.z + Math.sin(b) * e.radius * 0.8, f * 0.55, f);
+                }
+                if (R.full) {
+                    const w = r * 2.5 * (1 + 0.5 * flare);
+                    K.put(B.full, e.pos.x, y, e.pos.z, w, w, -now * 0.9);
+                }
+                row++;
+            }
+            if (Enemies.time < e.rotT) {
+                const k = Math.min(1, (e.rotT - Enemies.time) / 0.4);
+                for (let i = 0; i < 4; i++) {
+                    const u = (now * 0.55 + i / 4 + e.id * 0.37) % 1;
+                    const a = e.id + i * 2.1 + now * 0.5;
+                    const s = (0.28 + 0.3 * u) * Math.min(1, u / 0.2, (1 - u) / 0.35) * k * (e.height > 2.5 ? 1.7 : 1);
+                    K.put(B.rot, e.pos.x + Math.cos(a) * e.radius * 0.9, e.pos.y + e.height * (0.3 + 0.85 * u), e.pos.z + Math.sin(a) * e.radius * 0.9, s, s);
+                }
+            }
+        }
+        for (const b of this.booms) {
+            const u = b.t / b.dur;
+            const w = b.R * 2 * W.e('outCubic', u, 0, 0.6) * (1 - 0.35 * W.e('inCubic', u, 0.45, 1));
+            const out = 1 - W.e('inCubic', u, 0.35, 0.8);
+            K.put(B.blast, b.at.x, b.at.y, b.at.z, w * out, w * out);
+            // Tongues of fire that burst out, climb and burn away.
+            for (const f of b.fire) {
+                const v = W.clamp((u - f.wait) / (1 - f.wait));
+                if (v > 0) {
+                    const go = b.R * f.far * W.e('outCubic', v, 0, 0.6);
+                    const h = b.R * f.size * W.e('outCubic', v, 0, 0.2) * (1 - W.e('inCubic', v, 0.4, 1)) * (0.92 + 0.08 * Math.sin(now * 25 + f.a * 9));
+                    K.put(B.flame, b.at.x + Math.cos(f.a) * go, b.at.y + b.R * (f.up + 0.5 * v) + h * 0.2, b.at.z + Math.sin(f.a) * go, h * 0.55, h);
+                }
+            }
+        }
+    },
+
+    // Needles in the air (or in a wall), and a health bar over every puppet.
+    drawPuppets(B) {
+        const K = TwistKit;
+        const L = RagKit.NEEDLE * 1.3;
+        for (const p of this.needles) {
+            if (p.t < p.wait) {
+                continue;
+            }
+            const k = p.stuck > 1.2 ? (1.6 - p.stuck) / 0.4 : 1;
+            this._a.copy(p.pos).addScaledVector(p.dir, -L);
+            this.beam(B.needle, { a: this._a, b: p.pos, width: 0.24 * k, t: 0, dur: 1, flip: 0 });
+        }
+        const right = this._r.setFromMatrixColumn(camera.matrixWorld, 0);
+        for (const e of Enemies.list) {
+            if (e.type !== 'ragdoll' || e.dead || (e.action && e.action.name !== 'smash')) {
+                continue;
+            }
+            const y = e.pos.y + e.height + 0.4;
+            // It keeps its size on screen from far away.
+            const w = 1.3 * Math.max(1, Math.hypot(e.pos.x - camera.position.x, e.pos.z - camera.position.z) / 9);
+            const f = clamp01(e.hp / e.maxHp);
+            const x = -(1 - f) * w * 0.47;
+            K.put(B.barBack, e.pos.x, y, e.pos.z, w, w * 0.12);
+            K.put(B.barFill, e.pos.x + right.x * x, y + right.y * x, e.pos.z + right.z * x, w * 0.94 * f, w * 0.065);
+        }
+    },
+
+    // A picture lying flat on a surface.
+    decal(board, pos, normal, size, spin) {
+        if (board.n >= board.max || !(size > 0)) {
+            return;
+        }
+        const z = this._z.copy(normal);
+        const x = this._x.set(0, 1, 0).cross(z);
+        if (x.lengthSq() < 0.01) {
+            x.set(1, 0, 0);
+        }
+        x.normalize();
+        const y = this._y.crossVectors(z, x);
+        const c = Math.cos(spin);
+        const s = Math.sin(spin);
+        const ux = this._v2.copy(x).multiplyScalar(c).addScaledVector(y, s).multiplyScalar(size);
+        y.multiplyScalar(c).addScaledVector(x, -s).multiplyScalar(size);
+        this._m.makeBasis(ux, y, z).setPosition(this._v.copy(pos).addScaledVector(normal, 0.03));
+        board.mesh.setMatrixAt(board.n++, this._m);
+    },
+
+    // Loading screen: what the boards do not cover.
+    warm(parent) {
+        parent.add(new THREE.Mesh(TwistKit.geo('face'), Weapons.get('symbols').ink()));
+    },
+
     // ------------------------------------------------------------------ co-op: what the host knows of a guest's casting
 
     netOf(by) {
         const C = CONFIG.magic;
         const now = performance.now() / 1000;
-        const N = by.magicNet || (by.magicNet = { mana: C.mana, t: now, room: '', rate: {}, sparks: [], waves: [] });
+        const N = by.magicNet || (by.magicNet = { mana: C.mana, t: now, room: '', rate: {}, sparks: [], waves: [], symbols: [] });
         if (N.room !== by.room) {
             N.room = by.room;
             N.mana = C.mana;
-            N.sparks.length = N.waves.length = 0;
+            N.sparks.length = N.waves.length = N.symbols.length = 0;
         }
         N.mana = Math.min(C.mana, N.mana + (now - N.t) * C.regen);
         N.t = now;
         return N;
+    },
+
+    // One hit of a guest's flying spell (`S`: speed, range) against the casts in `list` ({ t, o, dir }) the host
+    // has seen: close to the way it was sent, no sooner than it could be there, and nothing solid far short of
+    // it. Uses that cast up. Returns the hits to keep, or null.
+    matchHit(list, shot, hits, S, along) {
+        const i = list.findIndex(p => p.o.distanceTo(shot.origin) < 0.3 && p.dir.dot(shot.aim) > 0.998);
+        const p = list[i];
+        const h = hits[0];
+        const e = Enemies.get(h[0]);
+        if (!p || !e || e.dead) {
+            return null;
+        }
+        list.splice(i, 1);
+        const to = new THREE.Vector3(+h[2] || 0, +h[3] || 0, +h[4] || 0).sub(p.o);
+        const d = to.length();
+        if (d > S.range + 2 || d / S.speed > performance.now() / 1000 - p.t + 0.5 || (d > 4 && to.dot(p.dir) / d < along)) {
+            return null;
+        }
+        const wall = d > 0.01 ? Weapons.get('pistols').wallAt(p.o, to.multiplyScalar(1 / d), d) : -1;
+        return wall >= 0 && wall < d - e.radius - 2.5 ? null : [h];
     },
 
     // No faster than `rate` casts a second, with a small burst allowed for messages that bunch up.
@@ -830,10 +1343,22 @@ const Magic = {
     update(dt) {
         this.mana = Math.min(CONFIG.magic.mana, this.mana + CONFIG.magic.regen * dt);
         this.kickT += dt;
+        Puppets.update();
         if (this.group && Enemies.room) {
             this.sparks = this.sparks.filter(p => this.stepSpark(p, dt));
             this.waves = this.waves.filter(v => this.stepWave(v, dt));
             this.updateRings(dt);
+            this.symbols = this.symbols.filter(p => this.stepSymbol(p, dt));
+            this.updateBurns(dt);
+            this.needles = this.needles.filter(p => this.stepNeedle(p, dt));
+            for (const s of this.stuck) {
+                s.t += dt;
+            }
+            this.stuck = this.stuck.filter(s => s.t < CONFIG.magic.symbol.time);
+            for (const b of this.booms) {
+                b.t += dt;
+            }
+            this.booms = this.booms.filter(b => b.t < b.dur);
             for (const b of this.bolts) {
                 b.t += dt;
             }
@@ -908,6 +1433,8 @@ const Magic = {
                 K.put(B.vine, e.pos.x, e.pos.y - 0.03, e.pos.z, w * 0.85, h * 1.2, e.id + 0.8);
             }
         }
+        this.drawSymbols(B, now);
+        this.drawPuppets(B);
         for (const key in B) {
             B[key].mesh.visible = B[key].n > 0;
             K.flush(B[key]);
@@ -941,8 +1468,9 @@ const Magic = {
     },
 
     reset() {
-        this.sparks.length = this.waves.length = this.bolts.length = 0;
+        this.sparks.length = this.waves.length = this.bolts.length = this.symbols.length = this.stuck.length = this.booms.length = this.needles.length = 0;
         this.rings = [];
+        Puppets.reset();
         if (this.kit) {
             for (const key in this.kit) {
                 this.kit[key].mesh.visible = false;

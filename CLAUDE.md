@@ -89,7 +89,8 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/weapons/ground-fx.js` | `GroundFX`: slam effects (purple shockwave, radius flash and edge ring, sparks, floor-coloured debris, dust, crack decal with glowing cracks), floor colour sampling |
 | `js/weapons/{shotgun,rifle,sniper,pistols,spear,hammer}.js` | One `Weapons.register(id, def)` each: model, pose, hand pose, effects (pistols: revolvers and the root-caught throw; spear: grapnel throw and trail; see below) |
 | `js/weapons/melee-kit.js`, `js/weapons/{wrench,sword}.js` | `MeleeKit` (shared rough one-handed swing) and the two melee weapons that use it (rough models). See "Wrench, sword and turrets" |
-| `js/magic.js`, `js/weapons/{wand,staff}.js` | `Magic` (mana and its bar, casting, sparks, chain lightning, root waves, curse rings, blink, host checks) and the weapons that use it (rough models). See "Magic weapons". Shared tunables in `CONFIG.magic` |
+| `js/magic.js`, `js/weapons/{wand,staff,symbols,doll}.js` | `Magic` (mana and its bar, casting, sparks, chain lightning, root waves, curse rings, blink, symbols and their blasts, infection, host checks) and the weapons that use it (rough models). See "Magic weapons". Shared tunables in `CONFIG.magic` |
+| `js/enemies/ragdoll.js` | `RagKit` (the clay ghoul, shared by the doll in the hand and the puppet), `RagDoll` / `RagDollMind` (the doll's puppet), `Puppets` (making, needles, crushing, HUD bar, enemy targets). See "Magic weapons". Numbers in `CONFIG.magic.puppet` |
 | `js/turrets.js` | `Turrets`: the wrench's turrets (host-run, enemy targets, co-op sync). Tunables in `CONFIG.turret` |
 | `js/hands.js` | `HandKit`, `HandShapes`, `Hand`, `Hands` (grip-driven hands) |
 | `js/weapons/arsenal.js` | `Arsenal`: local player's weapons, input, HUD, two-pass render |
@@ -135,7 +136,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`, `RagKit`, `RagDoll`, `RagDollMind`, `Puppets`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -548,7 +549,8 @@ numbers).
   per enemy (layout in `Enemy.packNet` / `applyNet`), `e` is a list of events.
 - Events are arrays starting with a code: `h` hit, `k` kick, `d` death, `a` action, `p` plates,
   `v` comm vines, `n` new enemy mid-fight (same row as `fullState`, from `Enemies.spawnLive`),
-  `b` bleeding (id, stacks, seconds), `r` rooted (id, seconds), `l` chain lightning (x, y, z per point), `f` / `x` enemy projectile fired / hit (`EnemyShots`), `z` area effect and `q` trap sprung (`Hazards`). The host records
+  `b` bleeding (id, stacks, seconds), `r` rooted (id, seconds), `l` chain lightning (x, y, z per point),
+  `y` symbols (id, owner, how many, seconds), `i` infected (id, seconds), `c` a clap or puppet went off (0 / 1, x, y, z, radius, a puppet's needle directions), `f` / `x` enemy projectile fired / hit (`EnemyShots`), `z` area effect and `q` trap sprung (`Hazards`). The host records
   them with `Enemies.emit` (only while `Enemies.record`).
 - `Enemies.INTENTS` is sent by index: only ever add to the end (`sit`, `hold`, `dig`, `throw`, `rage`
   were added for the Hoardmane, `plant`, `load`, `fire`, `panic` for the Thumpcap, now the Spitecap).
@@ -1061,8 +1063,9 @@ proportions, rig points and springs in `TC`.
     (`sw`, `cv`, `bo`, `buy`, `pk` carries `c` on a turned-down card); it is 31 since the shop (`shop`, `buy` kinds
     `shop` and `heal`); it was 32 for levels (`xp`); it was 33 for the Unique room (map layer types,
     `buy` kind `unique`); it is 34 since room twists (`tw` in `room`, `tws`, state bits 2048 and 4096, index 9 of
-    enemy rows, event `g`); it was 35 for the twin swords and the turret kinds (sword mode `wave`, event `b`, `tp` carries `k`, `tl` rows two more fields and the marks `m`, `tf` carries `e`, message `th`); it is 36 since
-    the magic weapons (message `rg`, events `l` and `r`, wand and staff in `sh`).
+    enemy rows, event `g`); it was 35 for the twin swords and the turret kinds (sword mode `wave`, event `b`, `tp` carries `k`, `tl` rows two more fields and the marks `m`, `tf` carries `e`, message `th`); it was 36 for
+    the magic weapons (message `rg`, events `l` and `r`, wand and staff in `sh`); it is 37 since the symbol hands and the
+    doll (events `y`, `i`, `c`, enemy type `ragdoll`).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and
@@ -1102,6 +1105,7 @@ only his movement slows). On a guest's puppet it only shows the drips.
 player has their own. `updateBleed` hurts through `drain`: no flinch, armour or hit marker, but energy shields
 (`Twists.soak`) and a boss's phase limits (`absorb`) hold. Its damage goes to the player as kind `bleed`
 (damage numbers, `--dmg-bleed`), a guest's in `hm`; kills count as theirs. Guests get event `b` for the drops.
+`drain` takes a kind: `bleed`, `burn` (symbols), `rot` (infection), each with its `--dmg-*` colour.
 `Blood` (enemy-kit.js) draws the drops: `media/weapons/fx/blood.png`, one draw call. The spore cloud
 (`Enemies.fx`) only adds light, so nothing dark can be drawn with it.
 
@@ -1156,11 +1160,12 @@ player has their own. `updateBleed` hurts through `drain`: no flinch, armour or 
   `sync` s, and `tf` (id, hit point, slowed enemy) per shot. Guests only draw. `Loading.warmEffects` calls
   `Turrets.warm`; `Game.unloadRoom` calls `Turrets.clear`.
 
-## Magic weapons (wand and staff, rough models)
+## Magic weapons (wand, staff, symbol hands and doll; rough models)
 
 Built with `Magic.def({...})` (`js/magic.js`; what a def must add is listed at its top). No number keys: they are
 reached by scrolling past the swords. Pictures are flat PNGs in `media/weapons/fx/` (`spark`, `bolt`,
-`root-spike`, `earth`, `vines`, `curse-ring`), one instanced board each in `Magic.group`, which stays in the scene.
+`root-spike`, `earth`, `vines`, `curse-ring`, `symbol-1..5` (the thrown characters), `symbol-ring`, `blast`
+  and `flame` (blue fire), `rot`, `needle`, `bar-back` / `bar-fill` (a puppet's health bar); `tattoo` is the hands' ink), one instanced board each in `Magic.group`, which stays in the scene.
 
 - `def.magic` -> `w.magic` and `w.noAmmo` (melee or magic): code about ammo, reloading or the ammo text asks
   `noAmmo`; `melee` still means a swing (giant reach, melee hit sound, roulette hits).
@@ -1189,7 +1194,28 @@ reached by scrolling past the swords. Pictures are flat PNGs in `media/weapons/f
 - Host checks (`base.validate`, then the def's `check`): a cast is an `sh` with no hits: mana (`by.magicNet`, `slack`),
   rate (`Magic.pace`) and place. Hits must match a cast it has seen, in time, reach and direction. `originReach` is
   large because the caster has moved on by then.
-- Weapon roulette counts 10 casts (`roulette.casts`); Giant bullets widens sparks and waves (`giant.magic`).
+- Damage items also raise burns, claps, the puppet and its infection (`Magic.boost(by, weapon)`, worked out on the host).
+- Symbols (`symbols.js`, `CONFIG.magic.symbol`): flown by every client (`Magic.symbol`), a hit goes through `reportHits` ->
+  `landed` -> `Magic.brand` (host): `e.brands`, per player, a new one refreshes all of theirs. `e.symbols` is what every
+  client draws. A miss lands in `Magic.stuck` on each client's own copy; the host works out a guest's from the cast it saw.
+  The clap (own state `clasp`, then a shot with no hits) runs `Magic.detonate` on the host: everything one clap does to an
+  enemy is one `Twists.strike`, through the plate the last symbol stuck to. A symbol on a wall gives half damage (15) to
+  who is near. With nothing out a clap is free.
+- Tattoos: `def.onHands(w, hands, prev)` (called by `Weapon.setHands`) lays a second skin with `ink()` on the hands' shell
+  meshes (`tattoo.png`, uv v 0 wrist to 1 fingertip); warmed in `Magic.warm`. The hands start bare: a throw adds
+  `ink0.step` to that hand's `inked`, rest fades it, a clap burns it off. `big` draws the hands larger (`h.pop`).
+- Infection (`Magic.infect`, host): one per enemy, the stronger stays; on death it jumps `infect.spread` m (`onDeath`), and
+  a copy that jumped (`spread` false) does not jump again.
+- Puppet: an `Enemy` with `friend` set (see "Room twists") in `Magic.group`, one per player, kept off threat scaling. Its
+  owner is in `packState`. `Puppets.conjure / needle / burst` run on the host only (a guest's cast is an `sh` with no hits);
+  `burst` is the crush: action `crush` for `squeeze` s, during which it is `immune`, then `pop`, which hurts who is close and sends
+  `volley` needles for each one stuck in it
+  (`Magic.needles`, flown by every client, hits on the host only) through the enemies within `fling.range`.
+  `rec.lure` ([points, metres]) makes enemies near it prefer it (`HiveMind.lure`, in every mind's choice of target): keep it small,
+  or they ignore a player who is shooting them;
+  every client reads `Puppets.of(id)`. Removed when its owner is not in the room. `RagKit.mats()` is shared and never
+  disposed, `mats(true)` is a weapon's own set. It can be made in every room, also ones without enemies.
+- Weapon roulette counts 10 casts (`roulette.casts`, or the def's `roulette`: 5 for the doll); Giant bullets widens sparks and waves (`giant.magic`).
 
 ## Rootbound Spear (throw)
 
@@ -1594,8 +1620,8 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   with stairs in front and at both ends, and a row of pressure plates near the spawn
   (`CONFIG.devArena.summons`: `[type, count]`, `'clear'` kills everything). The door still leads
   out (finishes the run).
-- `b.liveSpawns` makes `Enemies.load` build the nav grid and enemy group for a room with no
-  enemies. The def's `update` works out pressed plates on every client from every player record in
+- `Enemies.load` builds the nav grid and enemy group in every room with `bounds`, enemies or not, so
+  `Enemies.spawnLive` works everywhere. The def's `update` works out pressed plates on every client from every player record in
   the room (pad sinks and glows; a click for the local player). The host summons on a press
   (`DevArena.summon`: `Enemies.spawnLive` at random platform spots from `Rng.ai`, capped at
   `maxLive`, then a loud `Enemies.noise` at the presser when `alert`) or clears (`DevArena.clear`:

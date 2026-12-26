@@ -1874,6 +1874,7 @@ class CaplingMind extends HiveMind {
                 if (T === e.hitBy && now - e.hitT < K.attackerFor) {
                     s += cfg.stick;
                 }
+                s += this.lure(e, T);
                 if (s > bs) {
                     bs = s;
                     best = T;

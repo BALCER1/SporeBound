@@ -39,6 +39,43 @@ export default async function (t) {
         Enemies.remove(cap);
         return ok;
     }));
+    t.ok('five symbols burn, and a clap sets them all off', await t.page(() => {
+        const e = Enemies.spawnLive('capling', Player.pos.x, Player.pos.y, Player.pos.z);
+        e.hp = e.maxHp = 1000;
+        for (let i = 0; i < 6; i++) {
+            Magic.brand(e, { by: Players.local });
+        }
+        Magic.updateBurns(1);
+        const burned = 1000 - e.hp;
+        Magic.detonate(Players.local, []);
+        const ok = burned === 20 && e.hp === 830 && !e.brands.size;
+        Enemies.remove(e);
+        return ok;
+    }));
+    t.ok('the doll makes one puppet, needles never kill it, and crushing it fires them', await t.page(() => {
+        const me = Players.local;
+        Puppets.conjure(me);
+        Puppets.conjure(me);
+        const P = Puppets.of(me.id);
+        const one = Enemies.list.filter(e => e.type === 'ragdoll').length === 1 && P.hp === 200;
+        P.action = null;
+        P.hp = 15;
+        Puppets.needle(me);
+        Puppets.needle(me);
+        const alive = P.hp === 1 && P.needles === 2 && Enemies.targets && Puppets.addTargets([]).length === 1;
+        const e = Enemies.spawnLive('capling', P.pos.x, P.pos.y, P.pos.z);
+        e.hp = e.maxHp = 1000;
+        Puppets.pop(P, me);
+        const crushed = e.hp === 960 && e.rot.dps === 10 && Magic.needles.length === 4;
+        for (const p of Magic.needles) {
+            Magic.stepNeedle(p, 0.09);
+        }
+        const ok = one && alive && P.dead && crushed && e.hp === 880;
+        Magic.needles.length = 0;
+        Enemies.remove(e);
+        Puppets.reset();
+        return ok;
+    }));
     t.ok('a third turret replaces the oldest, whatever the kinds', await t.page(() => {
         for (const kind of Turrets.KINDS) {
             Turrets.spawn(Turrets.localId(), Player.pos, 0, kind);

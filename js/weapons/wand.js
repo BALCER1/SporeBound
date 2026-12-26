@@ -151,22 +151,7 @@ Weapons.register('wand', Magic.def({
             N.sparks.push({ t: now, o: shot.origin.clone(), dir: shot.aim.clone() });
             return hits;
         }
-        const i = N.sparks.findIndex(p => p.o.distanceTo(shot.origin) < 0.3 && p.dir.dot(shot.aim) > 0.998);
-        const p = N.sparks[i];
-        const h = hits[0];
-        const e = Enemies.get(h[0]);
-        if (!p || !e || e.dead) {
-            return null;
-        }
-        N.sparks.splice(i, 1);
-        // Close to the way it was sent, no sooner than it could be there, and nothing solid far short of it.
-        const to = new THREE.Vector3(+h[2] || 0, +h[3] || 0, +h[4] || 0).sub(p.o);
-        const d = to.length();
-        if (d > S.range + 2 || d / S.speed > now - p.t + 0.5 || (d > 4 && to.dot(p.dir) / d < 0.75)) {
-            return null;
-        }
-        const wall = d > 0.01 ? Weapons.get('pistols').wallAt(p.o, to.multiplyScalar(1 / d), d) : -1;
-        return wall >= 0 && wall < d - e.radius - 2.5 ? null : [h];
+        return Magic.matchHit(N.sparks, shot, hits, S, 0.75);
     },
 
     pose(w) {

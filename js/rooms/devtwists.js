@@ -173,7 +173,6 @@ Rooms.register('devtwists', {
         b.twistFog = true;
         b.noDeath = true;
         b.enemies = [];
-        b.liveSpawns = true;
         b.spawn.z = cz;
         b.background = 0x1d2027;
         DevTwists.had = false;

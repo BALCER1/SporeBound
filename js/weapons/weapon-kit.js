@@ -1160,6 +1160,10 @@ class Weapon {
         if (this.hands && this.hands.space === this.rig) {
             this.hands.unmount();
         }
+        // A weapon that wears something on the hands (the symbol hands' tattoos) puts it on and takes it off here.
+        if (this.def.onHands) {
+            this.def.onHands(this, hands, this.hands);
+        }
         this.hands = hands;
         if (hands) {
             hands.mount(this.rig, { grips: this.grips, layer: this.view ? this.view.layer : 0 });

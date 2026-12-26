@@ -240,7 +240,7 @@ const Twists = {
     },
 
     onSpawn(e) {
-        if (this.current && this.current.spawn) {
+        if (this.current && this.current.spawn && !e.friend) {
             this.current.spawn(e, this.s);
         }
     },
@@ -310,7 +310,7 @@ const Twists = {
     },
 
     hurtFriend(e, dmg) {
-        if (e.dead || !(dmg > 0)) {
+        if (e.dead || e.immune || !(dmg > 0)) {
             return;
         }
         e.hp -= dmg;
@@ -321,11 +321,12 @@ const Twists = {
 
     // Host: damage of the twist's own (blades, dashes, bombs, friends) to one enemy, through the
     // normal hit path. `by`: the player who gets the damage number and the kill, or null for nobody.
-    strike(e, damage, by, origin, attacker) {
+    // `at`: the part it lands on (`partById`), else the body.
+    strike(e, damage, by, origin, attacker, at) {
         if (Enemies.puppets || e.dead || e.friend || e.immune) {
             return null;
         }
-        let f = null;
+        let f = at || null;
         for (let id = 0; id < 40 && !f; id++) {
             const p = e.partById(id);
             if (p && p.mesh && p.part.zone !== 'pack') {

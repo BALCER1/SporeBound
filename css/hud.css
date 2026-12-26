@@ -27,6 +27,8 @@
     --dmg-crit: #f7a35c;
     --dmg-kill: #ff5f6d;
     --dmg-bleed: #e23b3b;
+    --dmg-burn: #5cb8ff;
+    --dmg-rot: #b6d94c;
 }
 
 #hud {
@@ -1870,6 +1872,42 @@ html.reduce-motion #level.up .lvBadge b {
 
 html.reduce-motion #levelNote.show {
     animation: none;
+}
+
+/* The doll's puppet (js/enemies/ragdoll.js): its health, above the HP bar. */
+#puppetHp {
+    position: fixed;
+    left: 16px;
+    bottom: calc(16px + 2.6rem);
+    width: 10rem;
+    color: var(--hud-text);
+    font: 600 .75rem var(--hud-font);
+    letter-spacing: .03em;
+    text-shadow: var(--hud-shadow);
+    pointer-events: none;
+}
+#puppetHp[hidden] {
+    display: none;
+}
+#puppetHp div {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 3px;
+}
+#puppetHp i {
+    display: block;
+    height: .4rem;
+    overflow: hidden;
+    background: rgba(10, 13, 20, .55);
+    border: 1px solid var(--hud-line);
+    border-radius: 2px;
+}
+#puppetHp b {
+    display: block;
+    height: 100%;
+    transform-origin: 0 0;
+    transition: transform .12s;
+    background: linear-gradient(#d3f37a, #7fae2a);
 }
 
 /* Spores wallet (js/spores.js): beside the HP bar, with "+n" popups for kills. */

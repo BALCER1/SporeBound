@@ -54,6 +54,9 @@ const Sfx = {
             'sword-fire': 3, 'sword-hit': 2, 'sword-wave': 1,
             'wand-spark': 3, 'wand-hit': 2, 'wand-blink': 1,
             'staff-wave': 2, 'staff-hit': 2, 'staff-ring': 1, 'magic-chain': 2, 'magic-empty': 1,
+            'symbols-symbol': 3, 'symbols-clap': 1, 'magic-stick': 2, 'magic-full': 1, 'magic-blast': 2,
+            'doll-conjure': 1, 'doll-needle': 2, 'doll-burst': 1, 'magic-needles': 1,
+            'ragdoll-rise': 1, 'ragdoll-step': 2, 'ragdoll-hit': 2, 'ragdoll-break': 1, 'ragdoll-crush': 1,
             'wrench-fire': 2, 'wrench-hit': 2, 'wrench-mark': 1,
             'turret-break': 1, 'turret-fire': 2, 'turret-heal': 1, 'turret-place': 1, 'turret-slime': 2
         };

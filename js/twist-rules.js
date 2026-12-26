@@ -47,7 +47,10 @@ const TwistKit = {
     FX: ['cross', 'bomb', 'trail', 'marked', 'acid', 'acid-glob', 'aura', 'shield', 'rot', 'vine', 'bounty',
         'pad-bounce', 'pad-boom', 'pad-heal', 'pad-speed', 'potato', 'move', 'frenzy', 'swap', 'glass', 'dash', 'cracks',
         'card-glow-bad', 'card-glow-good', 'card-glow-gold', 'weapons/fx/slash', 'weapons/fx/blood', 'weapons/fx/mark', 'weapons/fx/heal-ring',
-        'weapons/fx/spark', 'weapons/fx/bolt', 'weapons/fx/root-spike', 'weapons/fx/earth', 'weapons/fx/vines', 'weapons/fx/curse-ring'],
+        'weapons/fx/spark', 'weapons/fx/bolt', 'weapons/fx/root-spike', 'weapons/fx/earth', 'weapons/fx/vines', 'weapons/fx/curse-ring',
+        'weapons/fx/symbol-1', 'weapons/fx/symbol-2', 'weapons/fx/symbol-3', 'weapons/fx/symbol-4', 'weapons/fx/symbol-5',
+        'weapons/fx/symbol-ring', 'weapons/fx/blast', 'weapons/fx/flame', 'weapons/fx/tattoo', 'weapons/fx/rot', 'weapons/fx/needle',
+        'weapons/fx/bar-back', 'weapons/fx/bar-fill'],
     texs: new Map(),
     picMats: new Map(),
     geos: {},
@@ -1249,7 +1252,7 @@ class TwistFriendMind extends HiveMind {
             const w = Arsenal.current;
             return this.full(w) - (w.melee ? s.hits || 0 : w.magic ? s.casts || 0 : s.used || 0);
         },
-        full: w => (w.melee ? fx('roulette').hits : w.magic ? fx('roulette').casts : w.stats.mag),
+        full: w => (w.melee ? fx('roulette').hits : w.magic ? w.def.roulette || fx('roulette').casts : w.stats.mag),
         // A spell counts when it is cast (what it hits comes later, with no `dirs`).
         myShot(shot, s) {
             if (Arsenal.current.magic && shot.weapon === Arsenal.current.id && shot.dirs.length) {
