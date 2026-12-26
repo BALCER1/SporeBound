@@ -1012,6 +1012,9 @@ class Weapon {
         // Melee weapons have no ammo or reload. `stats.hitDelay` holds the hit back until the
         // swing connects (see `fire` / `release`).
         this.melee = !!def.melee;
+        // Magic weapons run on mana instead (js/magic.js).
+        this.magic = !!def.magic;
+        this.noAmmo = this.melee || this.magic;
         this.pending = null;
 
         this.data = {};
@@ -1092,7 +1095,7 @@ class Weapon {
             if (this.state === 'inspect') {
                 this.setState('ready');
             }
-            if (this.def.altPress && !this.move.sprinting) {
+            if (this.def.altPress && (!this.move.sprinting || this.def.altSprint)) {
                 this.def.altPress(this);
             }
         } else if (!down && this.altHeld) {
@@ -1113,7 +1116,7 @@ class Weapon {
         return this.state === 'inspect' ? this.actT : -1;
     }
     reload() {
-        if (this.melee) {
+        if (this.noAmmo) {
             return false;
         }
         if (this.state === 'inspect') {
@@ -1221,7 +1224,7 @@ class Weapon {
         this.lastSide = side;
         this.lastMode = o.mode || 'primary';
         this.lastFire = o;
-        if (!this.melee && !this.endless) {
+        if (!this.noAmmo && !this.endless) {
             this.ammo = Math.max(0, this.ammo - (o.ammo || 1));
         }
         this.shots++;
@@ -1364,14 +1367,16 @@ class Weapon {
             }
         }
         if (wants && this.state === 'ready' && this.cooldown <= 0 && !move.sprinting) {
-            if (this.melee || this.ammo > 0) {
+            if (this.def.canFire && !this.def.canFire(this)) {
+                this.buffer = 0;
+            } else if (this.noAmmo || this.ammo > 0) {
                 this.fire(this.def.fireOpts ? this.def.fireOpts(this) : undefined);
             } else {
                 this.buffer = 0;
                 this.reload();
             }
         }
-        if (this.state === 'ready' && !this.melee && this.ammo <= 0 && this.cooldown <= 0) {
+        if (this.state === 'ready' && !this.noAmmo && this.ammo <= 0 && this.cooldown <= 0) {
             this.reload();
         }
 

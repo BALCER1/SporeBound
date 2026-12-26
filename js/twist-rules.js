@@ -46,7 +46,8 @@ const TwistKit = {
 
     FX: ['cross', 'bomb', 'trail', 'marked', 'acid', 'acid-glob', 'aura', 'shield', 'rot', 'vine', 'bounty',
         'pad-bounce', 'pad-boom', 'pad-heal', 'pad-speed', 'potato', 'move', 'frenzy', 'swap', 'glass', 'dash', 'cracks',
-        'card-glow-bad', 'card-glow-good', 'card-glow-gold', 'weapons/fx/slash', 'weapons/fx/blood', 'weapons/fx/mark', 'weapons/fx/heal-ring'],
+        'card-glow-bad', 'card-glow-good', 'card-glow-gold', 'weapons/fx/slash', 'weapons/fx/blood', 'weapons/fx/mark', 'weapons/fx/heal-ring',
+        'weapons/fx/spark', 'weapons/fx/bolt', 'weapons/fx/root-spike', 'weapons/fx/earth', 'weapons/fx/vines', 'weapons/fx/curse-ring'],
     texs: new Map(),
     picMats: new Map(),
     geos: {},
@@ -124,13 +125,14 @@ const TwistKit = {
     },
 
     // Up to `max` copies of a picture in one draw call. Each frame: `put` every one, then `flush`.
-    board(name, how, kind, max) {
+    // `group`: what to put it in, when it is not a twist's.
+    board(name, how, kind, max, group = Twists.group) {
         const mesh = new THREE.InstancedMesh(this.geo(kind), this.mat(name, how), max);
         mesh.count = 0;
         mesh.frustumCulled = false;
         mesh.userData.shared = true;
         mesh.renderOrder = how === 'cut' ? 0 : how === 'soft' ? 1 : 3;
-        Twists.group.add(mesh);
+        group.add(mesh);
         return { mesh, kind, max, n: 0 };
     },
 
@@ -1229,13 +1231,14 @@ class TwistFriendMind extends HiveMind {
 
     add('roulette', {
         name: 'Weapon roulette', bad: true,
-        desc: () => `Your weapon changes after a full magazine or ${fx('roulette').hits} melee hits`,
+        desc: () => `Your weapon changes after a full magazine ${fx('roulette').hits} melee hits or ${fx('roulette').casts} spells`,
         swap() {
             const F = fx('roulette');
             const list = Weapons.order.filter(id => !F.skip.includes(id) && id !== Arsenal.current.id);
             Arsenal.select(list[Math.floor(Twists.rnd() * list.length)]);
             const w = Arsenal.current;
             w.ammo = w.reloadFrom = w.stats.mag;
+            Magic.fill();
             Sfx.clip('twist-swap', null, { gain: 0.6 });
         },
         land() {
@@ -1244,7 +1247,14 @@ class TwistFriendMind extends HiveMind {
         // How many shots or hits this weapon has left.
         left(s) {
             const w = Arsenal.current;
-            return w.melee ? fx('roulette').hits - (s.hits || 0) : w.stats.mag - (s.used || 0);
+            return this.full(w) - (w.melee ? s.hits || 0 : w.magic ? s.casts || 0 : s.used || 0);
+        },
+        full: w => (w.melee ? fx('roulette').hits : w.magic ? fx('roulette').casts : w.stats.mag),
+        // A spell counts when it is cast (what it hits comes later, with no `dirs`).
+        myShot(shot, s) {
+            if (Arsenal.current.magic && shot.weapon === Arsenal.current.id && shot.dirs.length) {
+                s.casts = (s.casts || 0) + 1;
+            }
         },
         // One swing counts once, however many it hits.
         myHit(s) {
@@ -1259,7 +1269,7 @@ class TwistFriendMind extends HiveMind {
             if (s.w !== w) {
                 s.w = w;
                 s.ammo = w.ammo;
-                s.used = s.hits = 0;
+                s.used = s.hits = s.casts = 0;
                 s.wait = 0.35;
             }
             // Shots, not what is in the magazine: reloading early does not put it off.
@@ -1279,8 +1289,8 @@ class TwistFriendMind extends HiveMind {
                 return null;
             }
             const n = Math.max(0, this.left(s));
-            const melee = Arsenal.current.melee;
-            return { icon: 'swap', text: n + (melee ? ' hit' : ' shot') + (n === 1 ? '' : 's') + ' left', k: n / (melee ? fx('roulette').hits : Arsenal.current.stats.mag), hot: n <= 1 };
+            const w = Arsenal.current;
+            return { icon: 'swap', text: n + (w.melee ? ' hit' : w.magic ? ' spell' : ' shot') + (n === 1 ? '' : 's') + ' left', k: n / this.full(w), hot: n <= 1 };
         }
     });
 

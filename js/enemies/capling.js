@@ -2053,7 +2053,7 @@ class CaplingMind extends HiveMind {
     // A leap from a few metres out, claws first. Only token holders, only with a clear run.
     tryPounce(e) {
         const cfg = this.cfg;
-        if (!e.token || e.action || !e.onGround || !e.cool('pounce')) {
+        if (!e.token || e.action || !e.onGround || e.rooted || !e.cool('pounce')) {
             return false;
         }
         const T = e.target;

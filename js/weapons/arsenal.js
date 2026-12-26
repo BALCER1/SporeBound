@@ -192,7 +192,7 @@ const Arsenal = {
         this.current.rateScale = Items.mod('rate', this.current.id) * Twists.rateScale();
         this.current.endless = Twists.is('endless');
         Player.noJump = !!(m && m.noJump);
-        const z = this.scope.update(this.current, camera, CONFIG.fov);
+        const z = this.scope.update(this.current, camera, CONFIG.fov + Magic.stretch());
         const cross = this.cross;
         if (cross) {
             const hide = z > 0.6 || Players.local.down;
@@ -349,8 +349,8 @@ const Arsenal = {
             this.hudEl.style.display = display;
         }
         put('name', h.name, w.name + (w.def.altName ? '  ·  RMB ' + w.def.altName : ''));
-        put('ammo', h.ammo, w.melee ? '' : w.endless ? '\u221e' : String(w.ammo));
-        put('mag', h.mag, w.melee ? (w.def.status ? w.def.status(w) : '') : '/ ' + w.stats.mag);
+        put('ammo', h.ammo, w.noAmmo ? '' : w.endless ? '\u221e' : String(w.ammo));
+        put('mag', h.mag, w.noAmmo ? (w.def.status ? w.def.status(w) : '') : '/ ' + w.stats.mag);
         const guard = !!(w.def.damageTaken && w.def.damageTaken(w) < 1);
         if (guard !== h.guardShown) {
             h.guardShown = guard;

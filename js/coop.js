@@ -162,6 +162,8 @@ class Avatar {
         const p = this.player;
         const g = this.group;
         const down = p.down ? 1 : 0;
+        // Where they stood until this frame, for the wand's blink.
+        this.was = (this.was || new THREE.Vector3()).copy(g.visible ? this.base : p.pos);
         if (!g.visible || this.base.distanceToSquared(p.pos) > 16) {
             this.base.copy(p.pos);
             this.yaw = p.yaw;
@@ -231,6 +233,7 @@ class Avatar {
         if (w.state !== 'reload') {
             w.ammo = p.ammo;
         }
+        w.data.was = this.was;
         for (const ev of p.events) {
             this.fire(ev);
         }

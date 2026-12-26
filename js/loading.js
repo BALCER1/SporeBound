@@ -104,6 +104,8 @@ const Loading = {
         // Wrench turrets, their tracers and the target mark; the swords' X.
         Turrets.warm(g);
         g.add(Weapons.get('sword').wavePic());
+        // The magic weapons' pictures (they stay in the scene, so the compile finds them there).
+        Magic.boards();
         for (const e of Enemies.list) {
             if (e.warm) {
                 e.warm(g);

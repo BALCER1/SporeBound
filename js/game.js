@@ -33,6 +33,7 @@ const Game = {
         Players.init();
         Enemies.init();
         Turrets.init();
+        Magic.init();
         MapView.init();
         Life.init();
         Mobile.init();
@@ -307,6 +308,7 @@ const Game = {
         Player.reset(b);
         Life.enteredRoom();
         Arsenal.reset();
+        Magic.fill();
         Twists.enter(key, node.type);
         Rng.use('spawn/' + key);
         Rng.think('ai/' + key);
@@ -341,6 +343,7 @@ const Game = {
         Sfx.stopMusic(1.5);
         Enemies.clear();
         Turrets.clear();
+        Magic.reset();
         Twists.leave();
         GroundFX.clear();
         this.roomKey = '';
@@ -472,6 +475,7 @@ const Game = {
             Board.update(dt);
             this.updateRoom(dt);
             Arsenal.update(dt);
+            Magic.update(dt);
             GroundFX.update(dt);
             Vitals.update(dt);
             Life.update(dt);

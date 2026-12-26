@@ -449,7 +449,7 @@ const Twists = {
     },
 
     fatHit(origin, dir, range, hit) {
-        return this.is('giant') && range > 20 && !Arsenal.current.melee ? TwistKit.fatHit(origin, dir, range, hit) : hit;
+        return this.is('giant') && range > 20 && !Arsenal.current.noAmmo ? TwistKit.fatHit(origin, dir, range, hit) : hit;
     },
 
     bullet(cfg, weapon) {

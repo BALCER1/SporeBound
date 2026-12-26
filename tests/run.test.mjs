@@ -20,6 +20,25 @@ export default async function (t) {
     await t.page(() => {
         Arsenal.current.setTrigger(false);
     });
+    t.ok('a spell costs mana, and there is no casting without it', await t.page(() => {
+        Arsenal.select('wand');
+        const w = Arsenal.current;
+        Magic.mana = 5;
+        const could = w.def.canFire(w);
+        w.fire(w.def.fireOpts(w));
+        return could && Magic.mana === 1 && Magic.sparks.length === 1 && !w.def.canFire(w);
+    }));
+    t.ok('the curse ring slows who is inside, and a root wave holds a Capling', await t.page(() => {
+        const e = Enemies.list[0];
+        Magic.castRing(Players.local, e.pos.clone().setY(e.pos.y + 1), new THREE.Vector3(0, -1, 0), Weapons.get('staff').ring);
+        Magic.updateRings(0.01);
+        const cap = Enemies.spawnLive('capling', Player.pos.x, Player.pos.y, Player.pos.z);
+        Magic.root(cap);
+        Enemies.updateSlows(0, Enemies.time);
+        const ok = e.slowMove === 0.6 && e.slowAtk === 0.7 && cap.rooted;
+        Enemies.remove(cap);
+        return ok;
+    }));
     t.ok('a third turret replaces the oldest, whatever the kinds', await t.page(() => {
         for (const kind of Turrets.KINDS) {
             Turrets.spawn(Turrets.localId(), Player.pos, 0, kind);

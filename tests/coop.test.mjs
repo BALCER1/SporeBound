@@ -43,6 +43,23 @@ export default async function (t) {
         Enemies.list.pop();
         const told = T.msgs('to', 'hm').pop();
         r.push(["what a guest cuts bleeds, and the guest hears how much", cut.hp === 100 - sword.bleed.dps && !!told && told.k === 'bleed' && told.d[0][1] === sword.bleed.dps]);
+
+        // Its spells: enough mana, and only what they can have reached.
+        const staff = Weapons.get('staff');
+        const floor = Enemies.room;
+        Enemies.room = { colliders: [] };
+        const cast = (mode, ...ids) => {
+            const list = ids.map(id => [id, 0, 0, 1, Enemies.get(id).pos.z]);
+            const kept = staff.validate({ weapon: 'staff', mode, origin: G.eye.clone(), aim: new THREE.Vector3(0, 0, -1) }, list, G);
+            return kept && kept.map(h => h[0]).join();
+        };
+        Magic.netOf(G).mana = -20;
+        r.push(['a guest cannot cast without the mana', cast('wave') === null && cast('ring') === null && !Magic.rings.length]);
+        Magic.netOf(G).mana = 100;
+        r.push(['its root wave hits what it has reached, once', cast('wave') === '' && cast('wave', 901, 902, 903) === '901' && cast('wave', 901) === '']);
+        r.push(['its curse ring is the host\'s to place, and everyone hears of it', cast('ring') === '' && Magic.ringOf('G') && T.msgs('all', 'rg').pop().l.length === 1]);
+        Magic.reset();
+        Enemies.room = floor;
         for (const id of [901, 902, 903]) {
             Enemies.byId.delete(id);
         }

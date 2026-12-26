@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 35,
+    netVersion: 36,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -39,6 +39,18 @@ const CONFIG = {
     // Crosshair base size in px per style, at Settings > Interface > Size 100% (js/crosshair.js).
     crosshair: { dot: 6, cross: 16, gap: 20, circle: 18 },
     maxPlayers: 4,
+    // Magic weapons (js/magic.js). What each spell costs and does is in the weapon's own def.
+    magic: {
+        mana: 100,          // the most a player can have, shared by all their magic weapons
+        regen: 8,           // mana back a second, all the time
+        // A wand spark's lightning: how many more enemies, metres between them, share of the damage.
+        chain: { jumps: 2, reach: 5, share: 0.5 },
+        // What a root wave does to who it hits, for `time` seconds: the share of its speed an enemy keeps
+        // (0 = held still). Types that are not listed cannot be rooted.
+        root: { time: 1, move: { capling: 0, shellcap: 0.7, thumpcap: 0.7 } },
+        wave: { climb: 0.55, drop: 0.6 },   // the highest step a root wave runs up, and down
+        slack: 12           // co-op: mana a guest may be over by before the host refuses a cast
+    },
     // Wrench turrets (js/turrets.js). The first block is the same for every kind.
     turret: {
         max: 2,             // alive per player at once, any mix (placing another removes your oldest)
@@ -204,7 +216,7 @@ const CONFIG = {
             // ---- bad: curses
             glass: { deal: 3, hits: 3, broken: 0.5, gap: 0.7 },  // `broken`: damage once shattered, `gap`: seconds between hits that count
             moving: { grace: 1, dps: 8, speed: 1.6 },       // slower than `speed` m/s counts as standing still
-            roulette: { hits: 5, skip: [] },                // melee hits before it changes (guns: one magazine)
+            roulette: { hits: 5, casts: 10, skip: [] },     // melee hits or spells before it changes (guns: one magazine)
             potato: { time: 11, per: 0.5, least: 5, damage: 40 },  // seconds, less `per` for every enemy alive
             close: { full: 9, none: 18, least: 0.2 },       // metres of full damage, metres where only `least` is left
             marked: { step: 1.05, life: 9, reach: 1.1, speed: 1.75, dur: 2.5 },
@@ -232,7 +244,7 @@ const CONFIG = {
             // Shot size and how far one may miss by, per gun; `gun`: size of the weapon itself. Melee:
             // `melee` x the reach, and each hit does `share` of its damage within `blast` m.
             giant: {
-                damage: 1.6, gun: 1.6, melee: 1.7, blast: 3.2, share: 0.6,
+                damage: 1.6, gun: 1.6, melee: 1.7, magic: 1.7, blast: 3.2, share: 0.6,
                 shots: { shotgun: [5, 0.6], pistols: [7, 0.9], rifle: [9, 1.1], sniper: [24, 2.4] }
             }
         },

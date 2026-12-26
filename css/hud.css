@@ -778,6 +778,60 @@ html.cinematic #hud > :not(#bossTitle):not(#bossBar) {
    One arc per turret slot, filled by that turret's life left (grey while it warms up, red and
    blinking near the end, a faint track when free), and a thinner inner ring for the placing cooldown,
    which fills clockwise and fades out once a turret can be placed. */
+/* Mana (js/magic.js), over the weapon's name while a magic weapon is held. */
+#mana {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 6px;
+    font: italic 700 .95rem var(--font-num);
+    letter-spacing: .04em;
+}
+#mana[hidden] {
+    display: none;
+}
+#mana span {
+    text-transform: uppercase;
+    font-size: .8rem;
+    opacity: .75;
+}
+#mana i {
+    width: 10rem;
+    height: .7rem;
+    overflow: hidden;
+    background: var(--hud-panel);
+    box-shadow: inset 0 0 0 1px var(--hud-line);
+    transform: skewX(-14deg);
+}
+#mana b {
+    display: block;
+    height: 100%;
+    transform-origin: 0 0;
+    background: linear-gradient(#a9e0ff, #3f8fe6);
+}
+#mana em {
+    min-width: 1.9rem;
+    text-align: right;
+}
+#mana.no i {
+    animation: manaNo .4s ease-out;
+}
+#mana.no em {
+    animation: manaNoText .4s ease-out;
+}
+@keyframes manaNo {
+    0%, 60% {
+        background: #e2303a;
+        box-shadow: 0 0 0 2px #ff5f6d, 0 0 12px #ff5f6d;
+    }
+}
+@keyframes manaNoText {
+    0%, 60% {
+        color: #ff5f6d;
+    }
+}
+
 #turretMeter {
     position: fixed;
     left: 50%;

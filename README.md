@@ -65,7 +65,7 @@ There are 19 items so far, from common to legendary, and 3 of them are uniques y
 
 ## Weapons
 
-You carry all of them from the start. Every gun is modelled and animated in code, and shows its ammo on the gun itself, like the spore vial on the carbine draining as you shoot.
+You carry all of them from the start. Every gun is modelled and animated in code, and shows its ammo on the gun itself, like the spore vial on the carbine draining as you shoot. Magic weapons have no ammo: they share one mana bar that fills back up by itself.
 
 <table>
   <tr>
@@ -79,6 +79,10 @@ You carry all of them from the start. Every gun is modelled and animated in code
     <td valign="top"><img src="media/readme/weapon-hammer.jpg" alt="Carapace Maul"><br><b>Carapace Maul</b><br>Living beetle hammer. You take 30% less damage while holding it.<br><i>Alt:</i> ground slam, stronger from the air</td>
     <td valign="top"><img src="media/readme/weapon-wrench.jpg" alt="Wrench"><br><b>Wrench</b> (early version)<br>Melee. Marks an enemy for your turrets.<br><i>Alt:</i> tap to build a turret, up to 2 at once. Hold to pick gun, slime or healing</td>
     <td valign="top"><img src="media/readme/weapon-sword.jpg" alt="Sword"><br><b>Twin Swords</b> (early version)<br>Fast, wide slashes with both hands that make enemies bleed, and you move a bit faster.<br><i>Alt:</i> an X slash that flies through enemies</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="media/readme/weapon-wand.jpg" alt="Coilspark Wand"><br><b>Coilspark Wand</b> (early version)<br>Magic. Sparks that bend a little toward your target and jump to 2 more enemies.<br><i>Alt:</i> blink forward, through enemies</td>
+    <td valign="top"><img src="media/readme/weapon-staff.jpg" alt="Briarroot Staff"><br><b>Briarroot Staff</b> (early version)<br>Magic. Roots burst out of the ground in a wide arc in front of you and hold small enemies still.<br><i>Alt:</i> a curse ring that slows everything inside</td>
   </tr>
 </table>
 

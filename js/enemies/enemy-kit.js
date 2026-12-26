@@ -812,8 +812,21 @@ class Enemy {
         this.onGround = false;
     }
 
+    // Held in place (a root wave got it, `Enemies.slow` with nothing left).
+    get rooted() {
+        return this.slowMove <= 0;
+    }
+
     locomote(dt) {
         const spd = this.spd * this.slowMove;
+        if (this.rooted) {
+            if (this.onGround) {
+                this.vel.x = this.vel.z = 0;
+            }
+            // Not stuck, so no hop when it is over.
+            this.stuckT = 0;
+            return;
+        }
         let tx = this.wantS.x * spd;
         let tz = this.wantS.z * spd;
         const ws = Math.hypot(tx, tz);
@@ -1611,6 +1624,15 @@ const Enemies = {
                 Hazards.fromNet(ev);
                 continue;
             }
+            // Chain lightning: x, y, z of every point it runs through.
+            if (kind === 'l') {
+                const pts = [];
+                for (let i = 1; i + 2 < ev.length; i += 3) {
+                    pts.push(new THREE.Vector3(ev[i], ev[i + 1], ev[i + 2]));
+                }
+                Magic.showChain(pts);
+                continue;
+            }
             if (kind === 'g') {
                 Twists.vanish(this.byId.get(ev[1]));
                 continue;
@@ -1641,6 +1663,8 @@ const Enemies = {
                 e.showHit(ev[2], new THREE.Vector3(ev[3], ev[4], ev[5]), new THREE.Vector3(ev[6], 0, ev[7]), ev[8], ev[9]);
             } else if (kind === 'b') {
                 this.showBleed(e, ev[2], ev[3]);
+            } else if (kind === 'r') {
+                Magic.showRoot(e, ev[2]);
             } else if (kind === 'k') {
                 e.kick(ev[2], new THREE.Vector3(ev[3], 0, ev[4]));
             } else if (kind === 'd') {
@@ -2179,7 +2203,7 @@ const Enemies = {
             }
             if (!left) {
                 e.slows = null;
-            } else if (this.fx && Math.random() < dt * 9) {
+            } else if (e.slows.slime && this.fx && Math.random() < dt * 9) {
                 const a = Math.random() * Math.PI * 2;
                 _ev.set(e.pos.x + Math.cos(a) * e.radius, e.pos.y + e.height * (0.2 + 0.5 * Math.random()), e.pos.z + Math.sin(a) * e.radius);
                 this.fx.burst(_ev, 1, this.slowColor, 0.3, 0.6, { grav: 7 });
@@ -2311,6 +2335,10 @@ const Enemies = {
         const kind = e.takeHit(damage * through, part, hit, dir, shot);
         this.dealt(e, before - Math.max(0, e.hp), hit.point, kind, shot);
         Twists.afterHit(e, shot, hit.point);
+        // What the weapon does once the damage is in (the wand's lightning, the staff's roots).
+        if (def && def.landed) {
+            def.landed(shot, e, hit.point);
+        }
         if (shape && shape.push && !e.dead && e.launch) {
             e.launch(shape.push, shape.stun);
         }
