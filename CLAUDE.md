@@ -207,10 +207,15 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 - Gun particles (`SporeFX`) are one `InstancedMesh` per space (gun rig or world), shape and
   blending, coloured by a per-instance `fxTint` attribute (r128's `instanceColor` does not reach
   the basic material's fragment shader). Normal-blended particles are sorted back to front.
-- Hands are built per detail level (`HandShapes.LEVELS`: box rounding and palm gills; one shared
-  geometry set per level). The local hands follow `DETAIL.guns`, teammates' hands
+- Hands are smooth tubes (`HandShapes.loft`, rows of rings; `PALM` is the palm's outline) built per detail
+  level (`HandShapes.LEVELS`: points round and rings along each piece; one shared geometry set per level, the
+  same pieces at every level). Each finger segment starts with a ball round its joint, so a bent finger stays
+  closed; the ball of the thumb is fixed to the palm. A piece is two halves: `shell` (back) and `flesh` (palm
+  side). The backs stay plain for glowing markings: their uvs run v 0 at the wrist to 1 at the middle
+  fingertip, u 0.5 on the piece's middle line. Grips count on the joints, sockets and `HandKit.PALM` in
+  `Hand`, so shapes can change but those cannot. The local hands follow `DETAIL.guns`, teammates' hands
   `DETAIL.remoteGuns`; `Hands.setDetail` swaps the geometry in place (Settings and
-  `Coop.rebuildWeapons` call it). About 11.4k / 4.9k / 2.0k triangles for the pair.
+  `Coop.rebuildWeapons` call it). About 10.2k / 4.5k / 1.8k triangles for the pair.
 - A weapon def may set `segScale` (`{ high: 0.7 }`) to lower its own curve detail at a level on top
   of `DETAIL.scale` (`WeaponBuilder.n`). The shotgun, rifle, sniper and spear use it so every gun is
   about 9-12k triangles at High.

@@ -32,6 +32,17 @@ export default async function (t) {
             RunMap.layers.flat().every(n => Twists.has(n) === !!Twists.of(T.key(n))) && !RunMap.layers.flat().some(n => n.type === 'boss' && Twists.has(n))]);
         r.push(['the same seed gives the same map, another seed another one', map(42) === map(42) && map(42) !== map(43)]);
 
+        // One pair of hands taken through the three detail levels.
+        const pair = new Hands({ lod: 'high' });
+        const tris = ['high', 'medium', 'potato'].map(level => {
+            pair.setDetail(level);
+            return pair.both.reduce((n, h) => n + Object.values(h.meshes).flat().reduce((k, m) => {
+                const pos = m.geometry.attributes.position;
+                return k + (pos.array.every(Number.isFinite) ? pos.count / 3 : NaN);
+            }, 0), 0);
+        });
+        r.push(['hands get lighter with each detail level', tris[0] > tris[1] && tris[1] > tris[2] && tris[2] <= 2000, tris]);
+
         // The item grid.
         Items.clear();
         const it = Items.give('sporeFang')[0];

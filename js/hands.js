@@ -12,99 +12,123 @@ const HandKit = {
     }
 };
 
+// The shapes of a hand: smooth tubes (`loft`) round every finger segment, the palm and the wrist. Each
+// piece comes in two halves with one shared surface: `shell`, the back of the hand, and `flesh`, the
+// palm side. The backs are kept plain, wrist to fingertip, for markings: their texture runs along the
+// hand (v 0 at the wrist, 1 at the tip of the middle finger) and across each piece (u 0.5 on its middle
+// line, `UV_WIDE` metres for the whole width).
 const HandShapes = {
     // Hand detail per level: local hands follow `DETAIL.guns`, teammates' hands `DETAIL.remoteGuns`.
-    // `curve` and `bevel` are the rounding segments of every box (bevel 0: square edges), `gills`
-    // the ridges under the palm (0: none, and none on the fingers either).
+    // round: points round a finger, along: rings along a finger segment, cap: rings of a rounded end,
+    // palm: points round and rings along the palm, cuff: points round the cuff.
     LEVELS: {
-        high: { curve: 2, bevel: 2, gills: 22 },
-        medium: { curve: 1, bevel: 1, gills: 12 },
-        potato: { curve: 1, bevel: 0, gills: 0 }
+        high: { round: 16, along: 4, cap: 3, palm: [40, 16], cuff: 32 },
+        medium: { round: 10, along: 3, cap: 2, palm: [24, 9], cuff: 18 },
+        potato: { round: 6, along: 2, cap: 1, palm: [12, 6], cuff: 10 }
     },
     q: null,
+    WRIST: 0.046,
+    LONG: 0.125,
+    UV_WIDE: 0.1,
 
-    box(w, h, d, bevel) {
-        const q = HandShapes.q;
-        const b = q.bevel ? Math.min(bevel, w * 0.3, h * 0.3, d * 0.3) : 0;
-        const W = w - 2 * b;
-        const H = h - 2 * b;
-        const r = Math.min(W, H) * 0.2;
-        const s = new THREE.Shape();
-        s.moveTo(-W / 2 + r, -H / 2);
-        s.lineTo(W / 2 - r, -H / 2);
-        s.quadraticCurveTo(W / 2, -H / 2, W / 2, -H / 2 + r);
-        s.lineTo(W / 2, H / 2 - r);
-        s.quadraticCurveTo(W / 2, H / 2, W / 2 - r, H / 2);
-        s.lineTo(-W / 2 + r, H / 2);
-        s.quadraticCurveTo(-W / 2, H / 2, -W / 2, H / 2 - r);
-        s.lineTo(-W / 2, -H / 2 + r);
-        s.quadraticCurveTo(-W / 2, -H / 2, -W / 2 + r, -H / 2);
-        let geo = new THREE.ExtrudeGeometry(s, {
-            depth: Math.max(0.0001, d - 2 * b), bevelEnabled: b > 0,
-            bevelThickness: b, bevelSize: b, bevelSegments: q.bevel, curveSegments: q.curve
-        });
-        geo.center();
-        if (geo.index) {
-            geo = geo.toNonIndexed();
-        }
-        geo.deleteAttribute('uv');
-        return geo;
-    },
-    shape(geo, fn) {
-        const pos = geo.attributes.position;
+    // The palm from the wrist to past the knuckles: [z, half width, half height, middle y, squareness
+    // (2 = an ellipse)].
+    PALM: [
+        [0.046, 0.0238, 0.0176, 0.0022, 2.1],
+        [0.036, 0.0242, 0.0168, 0.0016, 2.2],
+        [0.025, 0.0272, 0.0158, 0.0008, 2.4],
+        [0.011, 0.0306, 0.0154, 0, 2.7],
+        [-0.004, 0.0318, 0.0148, 0, 2.8],
+        [-0.017, 0.0317, 0.0134, -0.0004, 2.8],
+        [-0.026, 0.0306, 0.0112, -0.0012, 2.6],
+        [-0.032, 0.0278, 0.0078, -0.002, 2.4],
+        [-0.0355, 0.0215, 0.0038, -0.0024, 2.2]
+    ],
+    // How far each knuckle stands up from the back of the hand, and where they are.
+    KNUCKLE: { up: 0.0024, z: -0.0235, x: [-0.0215, -0.0072, 0.0072, 0.0215] },
+
+    // A closed tube through `rings` ([z, half width, half height, middle y, squareness], back to front)
+    // with `n` points round it. `tail` / `nose`: the ends come together in a point there (z, y).
+    // `shape(v)` may move each point. Returns { shell, flesh }: its upper and lower half.
+    loft(rings, n, o = {}) {
+        const pos = [];
         const v = new THREE.Vector3();
-        for (let i = 0; i < pos.count; i++) {
-            fn(v.fromBufferAttribute(pos, i));
-            pos.setXYZ(i, v.x, v.y, v.z);
+        const put = (x, y, z) => {
+            v.set(x, y, z);
+            if (o.shape) {
+                o.shape(v);
+            }
+            pos.push(v.x, v.y, v.z);
+        };
+        for (const [z, rx, ry, cy, e] of rings) {
+            for (let i = 0; i < n; i++) {
+                const a = i / n * Math.PI * 2;
+                const c = Math.cos(a);
+                const s = Math.sin(a);
+                put(rx * Math.sign(c) * Math.pow(Math.abs(c), 2 / e), cy + ry * Math.sign(s) * Math.pow(Math.abs(s), 2 / e), z);
+            }
         }
-        geo.computeVertexNormals();
-        return geo;
-    },
-    tint(geo, k) {
-        const pos = geo.attributes.position;
-        const col = new Float32Array(pos.count * 3);
-        const v = new THREE.Vector3();
-        for (let i = 0; i < pos.count; i++) {
-            const c = typeof k === 'number' ? k : k(v.fromBufferAttribute(pos, i));
-            col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = c;
+        const upper = [];
+        const lower = [];
+        const half = i => (i < n / 2 ? upper : lower);
+        for (let r = 0; r < rings.length - 1; r++) {
+            for (let i = 0; i < n; i++) {
+                const a = r * n + i;
+                const b = r * n + (i + 1) % n;
+                half(i).push(a, a + n, b, b, a + n, b + n);
+            }
         }
-        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        return geo;
+        for (const [end, first] of [[o.tail, 0], [o.nose, (rings.length - 1) * n]]) {
+            if (!end) {
+                continue;
+            }
+            const tip = pos.length / 3;
+            put(0, end[1], end[0]);
+            for (let i = 0; i < n; i++) {
+                const a = first + i;
+                const b = first + (i + 1) % n;
+                half(i).push(...(end === o.nose ? [a, tip, b] : [a, b, tip]));
+            }
+        }
+        // Normals of the whole surface, so the two halves meet without a seam.
+        const whole = new THREE.BufferGeometry();
+        whole.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        whole.setIndex(upper.concat(lower));
+        whole.computeVertexNormals();
+        const cut = index => {
+            const g = new THREE.BufferGeometry();
+            for (const name of ['position', 'normal']) {
+                const from = whole.attributes[name].array;
+                const arr = new Float32Array(index.length * 3);
+                index.forEach((k, i) => arr.set(from.subarray(k * 3, k * 3 + 3), i * 3));
+                g.setAttribute(name, new THREE.BufferAttribute(arr, 3));
+            }
+            return g;
+        };
+        return { shell: cut(upper), flesh: cut(lower) };
     },
-    shade(geo, lo = 0.72) {
-        geo.computeBoundingBox();
-        const { min, max } = geo.boundingBox;
-        return HandShapes.tint(geo, v => lo + (1 - lo) * Math.min(1, Math.max(0, (v.y - min.y) / (max.y - min.y))));
-    },
-    UV_SIZE: 0.06,
-    uvs(geo) {
+
+    // `from`: how far along the hand (z) this piece's own origin is when the hand is open.
+    uvs(geo, from = 0) {
+        const S = HandShapes;
         const pos = geo.attributes.position;
-        const nor = geo.attributes.normal;
         const uv = new Float32Array(pos.count * 2);
-        const k = 1 / HandShapes.UV_SIZE;
         for (let i = 0; i < pos.count; i++) {
-            const ax = Math.abs(nor.getX(i));
-            const ay = Math.abs(nor.getY(i));
-            const az = Math.abs(nor.getZ(i));
-            const x = pos.getX(i);
-            const y = pos.getY(i);
-            const z = pos.getZ(i);
-            const [u, v] = ay >= ax && ay >= az ? [x, z] : ax >= az ? [z, y] : [x, y];
-            uv[i * 2] = u * k + 0.5;
-            uv[i * 2 + 1] = v * k + 0.5;
+            uv[i * 2] = 0.5 + pos.getX(i) / S.UV_WIDE;
+            uv[i * 2 + 1] = (S.WRIST - from - pos.getZ(i)) / S.LONG;
         }
         geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
         return geo;
     },
+    both(piece, from) {
+        HandShapes.uvs(piece.shell, from);
+        HandShapes.uvs(piece.flesh, from);
+        return piece;
+    },
     merge(list) {
-        let n = 0;
-        for (const g of list) {
-            n += g.attributes.position.count;
-            HandShapes.uvs(g);
-        }
         const out = new THREE.BufferGeometry();
-        for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]]) {
-            const arr = new Float32Array(n * size);
+        for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+            const arr = new Float32Array(list.reduce((n, g) => n + g.attributes.position.count, 0) * size);
             let o = 0;
             for (const g of list) {
                 arr.set(g.attributes[name].array, o);
@@ -115,135 +139,108 @@ const HandShapes = {
         list.forEach(g => g.dispose());
         return out;
     },
-    // Too thin (1.3 mm) for rounded edges to show, so a plain box.
-    gill(len, x, y, z, yaw = 0) {
-        const g = HandShapes.prep(new THREE.BoxGeometry(0.0013, 0.0014, len));
-        g.rotateY(yaw);
-        g.translate(x, y, z);
-        return HandShapes.tint(g, 0.62);
+
+    // `list` (rows of numbers, evenly spaced) read at `k` 0..1 along a smooth curve through the rows.
+    curve(list, k) {
+        const f = k * (list.length - 1);
+        const i = Math.min(list.length - 2, Math.floor(f));
+        const t = f - i;
+        const at = n => list[Math.max(0, Math.min(list.length - 1, n))];
+        const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+        return b.map((v, n) => v + 0.5 * t * (c[n] - a[n] + t * (2 * a[n] - 5 * v + 4 * c[n] - d[n] + t * (3 * (v - c[n]) + d[n] - a[n]))));
     },
 
-    segment(w, h, len, tip) {
+    // One finger segment, `len` metres from its joint (the origin) toward -z. It starts with a ball round
+    // that joint as wide as the segment before it ends (`r0`), so a bent finger stays closed and round,
+    // narrows a little (`waist`) and ends as wide as the next joint (`r1`) or, `tip`, in a fingertip.
+    segment(r0, r1, len, tip, from) {
         const S = HandShapes;
-        const core = S.box(w * 0.86, h * 0.72, len + h * 0.4, h * 0.2);
-        core.translate(0, -h * 0.13, -len / 2);
-        if (tip) {
-            S.shape(core, v => {
-                const t = Math.max(0, (-v.z - len * 0.5) / (len * 0.6));
-                v.x *= 1 - 0.3 * t;
-                v.y += t * h * 0.08;
-            });
+        const q = S.q;
+        const rings = [];
+        for (let i = 1; i <= q.cap; i++) {
+            const a = i / (q.cap + 1) * Math.PI / 2;
+            rings.push([r0 * Math.cos(a), r0 * Math.sin(a), r0 * Math.sin(a), 0, 2]);
         }
-        S.tint(core, 1);
-        const parts = [core];
-        if (S.q.gills) {
-            parts.push(
-                S.gill(len * 0.72, -w * 0.17, -h * 0.49, -len * 0.5),
-                S.gill(len * 0.72, w * 0.17, -h * 0.49, -len * 0.5)
-            );
+        const waist = tip ? 0.03 : 0.07;
+        for (let i = 0; i <= q.along; i++) {
+            const k = i / q.along;
+            const r = (r0 + (r1 - r0) * k) * (1 - waist * Math.sin(k * Math.PI));
+            rings.push([-len * k, r, r, 0, 2]);
         }
-        const flesh = S.merge(parts);
-        const plate = S.box(w, h * 0.5, len + (tip ? h * 0.55 : h * 0.12), h * 0.16);
-        plate.translate(0, h * 0.21, -len / 2 - (tip ? h * 0.22 : 0));
-        if (tip) {
-            S.shape(plate, v => {
-                const t = Math.max(0, (-v.z - len * 0.45) / (len * 0.75));
-                v.x *= 1 - 0.55 * t;
-                v.y -= t * t * h * 0.22;
-            });
-        } else {
-            S.shape(plate, v => {
-                v.y += (1 - Math.min(1, (v.x * v.x) / (w * w * 0.25))) * h * 0.06 * (v.y > h * 0.2 ? 1 : 0);
-            });
+        if (!tip) {
+            return S.both(S.loft(rings, q.round, { tail: [r0, 0] }), from);
         }
-        return { flesh, shell: S.merge([S.shade(plate)]) };
-    },
-    prep(geo) {
-        const g = geo.toNonIndexed();
-        g.deleteAttribute('uv');
-        geo.dispose();
-        return g;
+        // The fingertip: a little longer than a ball, its top sloping down to the pad.
+        const long = r1 * 1.12;
+        for (let i = 1; i <= q.cap; i++) {
+            const a = i / (q.cap + 1) * Math.PI / 2;
+            rings.push([-len - long * Math.sin(a), r1 * Math.cos(a), r1 * Math.cos(a) * 0.96, -r1 * 0.12 * Math.sin(a), 2]);
+        }
+        return S.both(S.loft(rings, q.round, { tail: [r0, 0], nose: [-len - long, -r1 * 0.12] }), from);
     },
 
     build(level) {
         const S = HandShapes;
-        S.q = S.LEVELS[level] || S.LEVELS.high;
-        const seg = (n, min) => DETAIL.seg(level, n, min);
-        const core = S.box(0.054, 0.021, 0.066, 0.006);
-        core.translate(0, -0.005, 0);
-        S.tint(core, 1);
-        const gills = [];
-        const n = S.q.gills;
-        for (let i = 0; i < n; i++) {
-            const a = (i / n) * Math.PI * 2;
-            const dx = Math.sin(a);
-            const dz = Math.cos(a);
-            const edge = Math.min(0.024 / Math.max(0.001, Math.abs(dx)), 0.029 / Math.max(0.001, Math.abs(dz)));
-            const r0 = i % 2 ? 0.014 : 0.0065;
-            const len = edge - r0 - 0.002;
-            gills.push(S.gill(len, dx * (r0 + len / 2), -0.0157, dz * (r0 + len / 2), a));
+        const q = S.q = S.LEVELS[level] || S.LEVELS.high;
+
+        const K = S.KNUCKLE;
+        const rings = [];
+        for (let i = 0; i <= q.palm[1]; i++) {
+            rings.push(S.curve(S.PALM, i / q.palm[1]));
         }
-        const palmFlesh = S.merge([core, ...gills]);
-        const main = S.box(0.062, 0.012, 0.042, 0.004);
-        main.translate(0, 0.008, -0.004);
-        S.shape(main, v => {
-            if (v.y > 0.009) {
-                v.y += 0.005 * (1 - (v.x * v.x) / (0.031 * 0.031));
+        const palm = S.both(S.loft(rings, q.palm[0], {
+            nose: [-0.0365, -0.0026],
+            shape: v => {
+                if (v.y <= 0) {
+                    // A hollow in the middle of the palm.
+                    v.y += 0.0022 * Math.exp(-Math.pow(v.x / 0.014, 2) - Math.pow((v.z + 0.004) / 0.017, 2));
+                    return;
+                }
+                const near = K.x.reduce((m, x) => Math.max(m, Math.exp(-Math.pow((v.x - x) / 0.0046, 2))), 0);
+                v.y += K.up * near * Math.exp(-Math.pow((v.z - K.z) / 0.0075, 2)) * Math.min(1, v.y / 0.006);
             }
-        });
-        const ridge = S.box(0.066, 0.011, 0.017, 0.0035);
-        ridge.rotateX(0.18);
-        ridge.translate(0, 0.009, -0.027);
-        const rear = S.box(0.056, 0.011, 0.024, 0.0035);
-        rear.rotateX(-0.14);
-        rear.translate(0, 0.0075, 0.023);
-        const palmShell = S.merge([S.shade(rear), S.shade(main), S.shade(ridge)]);
+        }), 0);
 
-        const tcore = S.merge([S.tint(S.box(0.019, 0.017, 0.024, 0.005), 1)]);
-        tcore.translate(0, -0.002, 0);
-        const tplate = S.box(0.021, 0.009, 0.024, 0.003);
-        tplate.translate(0, 0.006, 0);
-
-        const finger = (l1, l2) => ({
-            prox: S.segment(0.0135, 0.0135, l1, false), dist: S.segment(0.0125, 0.0125, l2, true), len: [l1, l2]
-        });
-
-        const oval = g => g.scale(1.08, 0.8, 1);
-        const band = S.prep(new THREE.CylinderGeometry(0.031, 0.0285, 0.02, seg(20, 6), 1, true));
-        band.rotateX(Math.PI / 2);
-        band.translate(0, 0.0025, 0.044);
-        const hem = S.prep(new THREE.TorusGeometry(0.031, 0.003, seg(8, 3), seg(28, 8)));
-        hem.translate(0, 0.0025, 0.054);
-        const cap = S.prep(new THREE.SphereGeometry(0.0305, seg(24, 8), seg(6, 2), 0, Math.PI * 2, 0, Math.PI / 2));
-        cap.rotateX(Math.PI / 2);
-        cap.scale(1, 1, 0.3);
-        cap.translate(0, 0.0025, 0.0535);
-        const cuff = S.merge([S.tint(oval(band), 1), S.tint(oval(hem), 0.85), S.tint(oval(cap), 0.8)]);
-
-        const trim = [];
-        const strap = S.prep(new THREE.TorusGeometry(0.0302, 0.0024, seg(6, 3), seg(32, 8)));
-        strap.translate(0, 0.0025, 0.043);
-        trim.push(S.tint(oval(strap), 1));
-        const buckle = S.box(0.013, 0.0045, 0.011, 0.0015);
-        buckle.translate(0, 0.0025 + 0.0302 * 0.8 + 0.0016, 0.043);
-        const tongue = S.box(0.0026, 0.005, 0.009, 0.0008);
-        tongue.translate(0, 0.0025 + 0.0302 * 0.8 + 0.0022, 0.043);
-        trim.push(S.tint(buckle, 1.15), S.tint(tongue, 0.6));
-        for (const x of [-0.0215, -0.0072, 0.0072, 0.0215]) {
-            const stud = S.prep(new THREE.CylinderGeometry(0.0027, 0.0034, 0.0026, seg(10, 5)));
-            stud.rotateX(0.18);
-            stud.translate(x, 0.0156, -0.0272);
-            trim.push(S.tint(stud, 1.1));
+        // The ball of the thumb. It is part of the palm and stays still: only the thumb itself turns.
+        const mound = [];
+        const m = q.cap * 2 + 1;
+        for (let i = 1; i <= m; i++) {
+            const a = i / (m + 1) * Math.PI;
+            // Fullest near the thumb, thinning toward the wrist.
+            const full = Math.sin(a) * (1 - 0.34 * Math.cos(a));
+            mound.push([0.006 + 0.026 * Math.cos(a), 0.0142 * full, 0.0108 * full, 0.0012 * Math.cos(a), 2]);
         }
+        const base = S.both(S.loft(mound, q.round, { tail: [0.032, 0.0012], nose: [-0.02, -0.0012] }), 0.01);
+
+        const finger = (l1, l2, k) => ({
+            prox: S.segment(0.0071 * k, 0.0065 * k, l1, false, -0.028),
+            dist: S.segment(0.0065 * k, 0.0058 * k, l2, true, -0.028 - l1),
+            len: [l1, l2]
+        });
+
+        // The cuff: a soft sleeve that widens to a rolled hem, closed behind.
+        const cuff = S.both(S.loft([
+            [0.0365, 0.0262, 0.0188, 0.002, 2.1],
+            [0.037, 0.0276, 0.0202, 0.0021, 2.1],
+            [0.044, 0.0302, 0.0226, 0.0025, 2.05],
+            [0.05, 0.0322, 0.0242, 0.0025, 2],
+            [0.0535, 0.0335, 0.0252, 0.0025, 2],
+            [0.0565, 0.0325, 0.0243, 0.0025, 2],
+            [0.0575, 0.029, 0.0212, 0.0025, 2]
+        ].reverse(), q.cuff, { tail: [0.0595, 0.0025] }), 0);
+
+        // A thin band round the cuff.
+        const ring = (z, r) => [z, r * 1.25, r * 0.935, 0.0024, 2.05];
+        const trim = S.both(S.loft([ring(0.0465, 0.0244), ring(0.0462, 0.0256), ring(0.0432, 0.0252), ring(0.0429, 0.0238)], q.cuff), 0);
 
         return {
-            palm: { flesh: palmFlesh, shell: palmShell },
-            fingers: { index: finger(0.023, 0.018), middle: finger(0.025, 0.019), ring: finger(0.023, 0.017), little: finger(0.019, 0.015) },
+            palm,
+            fingers: { index: finger(0.023, 0.018, 1), middle: finger(0.025, 0.019, 1.02), ring: finger(0.023, 0.017, 1), little: finger(0.019, 0.015, 0.92) },
             thumb: {
-                base: { flesh: tcore, shell: S.merge([S.shade(tplate)]) },
-                prox: S.segment(0.0185, 0.017, 0.021, false), dist: S.segment(0.017, 0.0155, 0.017, true), len: [0.021, 0.017]
+                base,
+                prox: S.segment(0.0092, 0.0081, 0.021, false, 0.002), dist: S.segment(0.0081, 0.0072, 0.017, true, -0.019), len: [0.021, 0.017]
             },
-            cuff, trim: S.merge(trim)
+            cuff: S.merge([cuff.shell, cuff.flesh]), trim: S.merge([trim.shell, trim.flesh])
         };
     }
 };
@@ -301,7 +298,7 @@ class Hand {
             return digit('fingers.' + name, this.root, [x, -0.002, -0.028 - (i === 1 ? 0.001 : 0) + (i === 3 ? 0.003 : 0)], -x * 6);
         });
         this.thumb = group(this.root, [tx * 0.027, -0.006, 0.01]);
-        mk('thumb.base', this.thumb, [tx * 0.004, 0, 0]);
+        mk('thumb.base', this.root, [tx * 0.0205, -0.0055, 0.01]);
         this.thumbDigit = digit('thumb', this.thumb, [0, 0, -0.008], -tx * 0.7);
         this.digits = { inner: 0, index: 0, middle: 1, ring: 2, outer: 3, little: 3, thumb: 4 };
         this.bends = [0, 0, 0, 0, 0];
