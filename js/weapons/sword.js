@@ -9,6 +9,7 @@
 Weapons.register('sword', MeleeKit.def({
     name: 'Twin Swords',
     altName: 'X slash',
+    about: { kind: 'Melee', main: 'Fast slashes that bleed, and you run faster', alt: 'an X that flies through enemies' },
     offset: [0, -0.21, -0.45],
     stats: {
         mag: 0, rate: 3.6, auto: true, damage: 26, pellets: 1, spread: 0, range: 3.0,

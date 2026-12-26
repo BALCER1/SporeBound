@@ -1616,3 +1616,28 @@ html.q-low #partyBoard {
     opacity: .45;
     cursor: var(--cur);
 }
+
+/* The weapon page of the event board (js/board.js, js/loadout.js). */
+#boardScreen .bArms button.bTake {
+    min-height: 22.5rem;
+}
+
+#boardScreen .bArms .bArt img {
+    width: 100%;
+    filter: drop-shadow(0 .5rem .6rem rgba(0, 0, 0, .45));
+}
+
+#boardScreen .bArms .bDesc {
+    font-size: .9rem;
+    line-height: 1.35;
+    color: var(--text);
+}
+
+#boardScreen .bArms .bAlt {
+    margin-top: .3rem;
+    color: var(--muted);
+}
+
+#boardScreen .bArms .bAlt kbd {
+    margin-right: .4rem;
+}

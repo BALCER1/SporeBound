@@ -184,7 +184,9 @@ const Inventory = {
         }
         const o = this.opts;
         if (!o || !o.deadline || Game.state !== 'inventory') {
-            this.el.timer.hidden = true;
+            if (!this.el.timer.hidden) {
+                this.el.timer.hidden = true;
+            }
             return;
         }
         const left = (o.deadline - performance.now()) / 1000;

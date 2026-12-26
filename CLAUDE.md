@@ -102,6 +102,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/spores.js` | `Spores`: the party's wallet for the run (host-owned, mirrored on guests), HUD `#wallet` beside the HP bar with "+n" kill popups, kill drops, conversions, bleed-out payout, `spend(kind, data, done)` with `kinds`. See "Spores". Tunables in `CONFIG.spores`; icon `media/hud/spore.png` |
 | `js/levels.js` | `Levels`: the party's shared EXP bar and level for the run (HUD `#level`, a slim bar centred along the top, `#levelNote`). See "Levels". Tunables in `CONFIG.levels`; pictures in `media/hud/level/` |
 | `js/unique.js`, `js/rooms/unique.js` | `UniqueRoom`: the Unique room's three plinths (offer, picks, the `unique` spend kind, cards, beams) and the hall around them. See "Unique room". Tunables in `CONFIG.unique` |
+| `js/loadout.js` | `Loadout`: the weapons found during the run (start room stands, the weapon elite, the shop's weapon stall, the HUD row, host checks). See "Finding weapons". Tunables in `CONFIG.loadout`; pictures in `media/weapons/icons/` |
 | `js/twists.js`, `js/twist-rules.js` | `Twists`, `TwistKit`: room twists, one random rule in half of the combat and elite rooms, the card strip that shows it, and the 24 rules. See "Room twists". Tunables in `CONFIG.twists`; pictures in `media/twists/` |
 | `js/shop.js` | `Shop`: the shop room's market stalls, healing stall and 2D shopkeepers (stock, sold state, buying, the `shop` and `heal` spend kinds). See "Shop". Tunables in `CONFIG.shop`; pictures in `media/shop/` |
 | `js/threat.js` | `Threat`: enemy scaling. Difficulty (Easy/Normal/Hard: main menu picker `#menuDiff`, `Settings.values.difficulty`; co-op lobby vote `#lobbyDiff`), the run clock (`tick`: runs while the local player is in a combat, elite or boss room, `clockNeedsEnemies` limits it to while enemies live; host owns it and sends `clk` every `clockSync` s; HUD `#runClock` top right: stage, difficulty, tier icon, time with hundredths and the tier strip `CONFIG.threat.tiers` (the last, HAHAHAHA, glitches endlessly), drawn from the art in `media/hud/runclock/` (`Threat.ART`; tier names are drawn into `tiers/tier-N.png`, so renaming a tier needs new pictures), font Barlow Condensed; `paintTier(i)` puts the tier colour on the page root as `--tier` / `--tier-ink` for the menus; it pushes the dev panel down through `--clock-h`), `compute(partySize)` (threat and per-stat multipliers, read in `Enemies.load`), `devText` (dev panel line), `picker` (the three-button control). Tunables in `CONFIG.threat` |
@@ -136,7 +137,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`, `RagKit`, `RagDoll`, `RagDollMind`, `Puppets`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`, `RagKit`, `RagDoll`, `RagDollMind`, `Puppets`, `Loadout`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -226,6 +227,17 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 - Settings > Video > Graphics quality picks one of `DETAIL.presets` (high, medium, low), which sets gun
   and enemy detail, lighting, particles, death effects, antialiasing, the pixel ratio cap and
   teammates' gun detail (`DETAIL.remoteGuns`). Render scale multiplies on top.
+- Room pieces are one mesh: `RoomBuilder.merge` (called by `Game.buildRoom` after the room def's `build`)
+  puts every `deco` box that never moves (`mesh.userData.fixed`, set by `deco`) into one vertex-coloured
+  mesh, drawn small to large. The original boxes stay in a hidden group for rays (shots, sight, floor
+  colour). A box from `deco` that a room moves, hides or recolours after `build` needs
+  `userData.fixed = false`; a static mesh made by hand from a plain box can set it to true.
+- `Arsenal.render` hides `Game.room.group` for the gun pass (nothing in it is on layer 1).
+- The HUD must not change anything every frame that the browser has to repaint: write an element only
+  when its value changed, move things with `transform` / `opacity` only (never a mask or background
+  position), and stop decorative loops under `html.q-low`. The clock's hundredths update 20 times a second.
+- The renderer asks for the faster graphics card (`powerPreference`), which browsers may ignore.
+  Settings > Video names the card in use (`Settings.graphicsCard`).
 - `renderer` is a `let`: an antialiasing change calls `rebuildRenderer` (engine.js), which swaps
   in a new WebGLRenderer and canvas without reloading the page. Always read `renderer` and
   `renderer.domElement` at the moment you need them; never store them or put listeners on the canvas.
@@ -442,7 +454,7 @@ unchanged.
   materials exist when the room is built, so the loading screen compiles them; selling only swaps a
   sign's map.
 - Shopkeepers (`Shop.keeper`, `Shop.stare`): one flat 2D pixel-art sprite per stall on a step behind
-  the counter (`media/shop/keeper-0..3.png`, `keeper-heal.png`, 16 x 32 placeholder art, nearest
+  the counter (`media/shop/keeper-0..3.png`, `keeper-heal.png`, `keeper-arms.png`, 16 x 32 placeholder art, nearest
   filtering via `Shop.pixels`), solid. Each turns to face the nearest player in the room (the local
   camera or a teammate's `eye`) at `keeper.turn` rad/s. Cosmetic, every client works it out.
 - E: `Shop.update` sets `room.use` for the nearest stall within `range` of its front (prompts: buy with
@@ -476,6 +488,36 @@ Tunables in `CONFIG.unique`. Dev: "Unique room" in the dev start list (`DevArena
   in that Unique room, too far, at a bad plinth, or already in `taken`; `grant` records it and allows
   the item for a guest in `Board.allow`. The taker gives itself the item (inventory opens with it in
   hand when the grid is full) and remembers it in `mineBy`. Reset in `Game.startRun`.
+
+## Finding weapons
+
+`js/loadout.js` (`Loadout`), tunables in `CONFIG.loadout`. A run starts with no weapon; nothing is saved.
+
+- `own` is the local player's weapons in the order found: what the wheel and keys 1-8 go through (`list()`).
+  `all` true gives every weapon: before the first run and in the one-room DEV starts. No carry limit. They are
+  kept on bleed-out. Dev console: `Loadout.gain(id)`.
+- Start room (`js/rooms/start.js`): a stand each for `choices` (5) weapons, this player's own draw; E takes one of
+  them up to `start` (2) or puts it back. The door stays locked until then (`lockText` on a room def is the door's
+  tip while locked). `enter(node)`, from `Game.buildRoom`, hands the first ones of the offer to anyone who gets to
+  another room with fewer (a guest moved on by the party, which gets `CONFIG.board.coopWait` s while `choosing()`;
+  tests and scripts that enter a room directly).
+- Unarmed (`armed()` false): `Arsenal.current` is still a `Weapon`, but nothing draws it, input and the ammo HUD
+  are off and the player record's `weapon` is `''`.
+- Half way: map layer `layer` (6, stage 7) is `elite` on every path (it was a guaranteed treasure room) and its
+  nodes have `arms`. The event board there starts with a weapon page (`Board.page` `'arms'`: `pick` weapons the
+  player does not have, no reroll), then the items. A blue tag marks it on the map (`media/weapons/weapon-tag.png`).
+- Shop: a fifth stall (`shopAt`, `Loadout.shopSpot/cost/sell/buy`, spend kind `weapon`), one weapon for `price`
+  Spores; every player sees their own and can buy one per shop.
+- Offers are pure functions of the run seed, room key, player slot and what that player has (`shuffled`), never the
+  world stream, so the host works out a guest's. A guest sends `arm` { r: room key, w: weapon, d: 1 or -1 } and the
+  host keeps `party[id]`, one per elite room (`picked`) and per shop (`sold`). `Coop.remoteShot` and turret
+  requests drop weapons the guest does not have (`allows`; any weapon under the roulette twist or in dev mode).
+- The board leaves out items for a weapon the player does not have (`Items.roll`'s `ok`); the shop's items are
+  shared, so not there.
+- The roulette twist still hands out any weapon; `check()` puts the player's own back when it lets go.
+- A weapon def needs `about` { kind, main, alt } (short, shown on stands, cards and the stall; `alt` follows the key's
+  name) and a picture `media/weapons/icons/<id>.png` (384 x 192, transparent, the user may redraw them).
+- Dev: "Weapon run" in the dev start list: the start room, the weapon elite and a shop in a row (`RunMap.line`).
 
 ## Room twists
 
@@ -528,7 +570,9 @@ numbers).
 - HUD: `#twist` (the strip), then `dock()` flies the card to the top left, where `#twistTag` keeps it with its
   rule for the rest of the room (`--tw-l` moves the party list below it). `#twistMeter`: picture, text and bar
   under the crosshair (a def's `meter(s)` { icon, text, k, hot, size }), `#twistCracks` (glass), `#twistWash`
-  (edge tint). Only transforms and opacity move. Reduced motion: no sliding, the result shows at once.
+  (edge tint). Only transforms and opacity move. Only the game's own Reduced motion box
+  stops the slide (`Settings.stillCards()`, `html.still-cards`: the result shows at once); the system
+  setting alone does not, since the strip is part of the game.
 - The room's colour: `enter` gives the room a `THREE.Fog` far out of sight before the loading compile, `tint`
   brings it in on landing and settles it to `wash.rest`.
 - Pictures: `media/twists/cards/<id>.png` (400 x 560, the whole card with frame and name) and
@@ -1015,7 +1059,7 @@ proportions, rig points and springs in `TC`.
   raycaster (BATCH_LAYER off, so batched enemy meshes are skipped), ignores meshes under
   `Enemies.group` or with `userData.enemy`, and takes the first upward-facing surface's
   `material.color`. That is the floor deco, a raised platform, stairs, a mound or a crate top.
-  Room boxes are never batched, so the colour is the material's. A box top also gives a footprint
+  Rays hit the original boxes (`RoomBuilder.merge`), so the colour is the material's. A box top also gives a footprint
   so the crack decal is clamped to fit on it.
 - `GroundFX` is pooled and parented to `scene`. Chunks are one `InstancedMesh` (96 slots,
   per-instance colour), dust is one `Points` with a small shader, rings and decals are pooled.
@@ -1064,8 +1108,9 @@ proportions, rig points and springs in `TC`.
     `shop` and `heal`); it was 32 for levels (`xp`); it was 33 for the Unique room (map layer types,
     `buy` kind `unique`); it is 34 since room twists (`tw` in `room`, `tws`, state bits 2048 and 4096, index 9 of
     enemy rows, event `g`); it was 35 for the twin swords and the turret kinds (sword mode `wave`, event `b`, `tp` carries `k`, `tl` rows two more fields and the marks `m`, `tf` carries `e`, message `th`); it was 36 for
-    the magic weapons (message `rg`, events `l` and `r`, wand and staff in `sh`); it is 37 since the symbol hands and the
-    doll (events `y`, `i`, `c`, enemy type `ragdoll`).
+    the magic weapons (message `rg`, events `l` and `r`, wand and staff in `sh`); it was 37 for the symbol hands and the
+    doll (events `y`, `i`, `c`, enemy type `ragdoll`); it is 38 since weapons are found (message `arm`, `buy` kind
+    `weapon`, map layer 6 is elite).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and
@@ -1116,7 +1161,7 @@ player has their own. `updateBleed` hurts through `drain`: no flinch, armour or 
   (the hammer's `losHit`), `pose` lays `arcs` (`rest`, `wind`, `end`: rotation YXZ and position of
   `parts.model`) over the rest pose, the left hand is hidden. A def adds `initExtra` / `poseExtra`.
   Parts must include `muzzle` (`makeShot` needs it) and `tip` (trail). Default co-op path (the wrench): no
-  `validate`, one hit per shot, damage clamped to `stats.damage`. Keys 7 and 8 select them.
+  `validate`, one hit per shot, damage clamped to `stats.damage`.
 - Sword (id `sword`, shown as Twin Swords; numbers in its def): two short blades with their own poses
   (`bladePose`: each blade's current move in `d.moves`; the left one mirrors the right one; a hand's cuts
   alternate between the two in `cuts`). LMB slashes in turn while held, `swingL` = the right hand, `swingR` =
@@ -1162,8 +1207,7 @@ player has their own. `updateBleed` hurts through `drain`: no flinch, armour or 
 
 ## Magic weapons (wand, staff, symbol hands and doll; rough models)
 
-Built with `Magic.def({...})` (`js/magic.js`; what a def must add is listed at its top). No number keys: they are
-reached by scrolling past the swords. Pictures are flat PNGs in `media/weapons/fx/` (`spark`, `bolt`,
+Built with `Magic.def({...})` (`js/magic.js`; what a def must add is listed at its top).  Pictures are flat PNGs in `media/weapons/fx/` (`spark`, `bolt`,
 `root-spike`, `earth`, `vines`, `curse-ring`, `symbol-1..5` (the thrown characters), `symbol-ring`, `blast`
   and `flame` (blue fire), `rot`, `needle`, `bar-back` / `bar-fill` (a puppet's health bar); `tattoo` is the hands' ink), one instanced board each in `Magic.group`, which stays in the scene.
 
@@ -1610,8 +1654,8 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 - Main menu: a red DEV button in the top left (`#devBtn`) turns dev mode on and off (the same
   `Settings.values.devMode` as Settings > Dev, kept in step by `DevArena.syncMenu` from
   `Settings.apply`). While it is on, a list beside it (`#devStart`, built by `DevArena.initMenu`:
-  Normal run, Test arena, Item room, Unique room, Twist room, then every `Events.order` entry) picks the dev start,
-  saved as `Settings.values.devStart` (`''`, `'arena'`, `'items'`, `'unique'`, `'twists'` or an event id). There are no typed DEV codes any more.
+  Normal run, Test arena, Item room, Unique room, Twist room, Weapon run, then every `Events.order` entry) picks the dev start,
+  saved as `Settings.values.devStart` (`''`, `'arena'`, `'items'`, `'unique'`, `'twists'`, `'weapons'` or an event id). There are no typed DEV codes any more.
 - `js/rooms/devarena.js`. With dev mode on and Test arena picked, `Game.startRun` uses
   `DevArena.SEED` (`DevArena.startSeed()`) and `RunMap.single('devarena')`: a one-room map. With
   Normal run picked it uses the typed Run seed as before. In co-op the host's `Net.start` sends the

@@ -568,7 +568,7 @@ const Turrets = {
             return;
         }
         const by = Players.get(from);
-        if (!by || !by.inRoom || by.down) {
+        if (!by || !by.inRoom || by.down || !Loadout.allows(from, 'wrench')) {
             return;
         }
         const pos = new THREE.Vector3(+msg.p[0] || 0, +msg.p[1] || 0, +msg.p[2] || 0);

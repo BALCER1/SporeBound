@@ -20,6 +20,7 @@ const RunMap = {
                 layer,
                 index,
                 type: this.pickType(layer, stages),
+                arms: layer === CONFIG.loadout.layer,     // clearing it gives a weapon (js/loadout.js)
                 next: [],
                 visited: false,
                 x: layer * this.GAP + (inner ? rand(-25, 25) : 0),
@@ -34,7 +35,13 @@ const RunMap = {
 
     // A one-room map (the DEV seed's test arena).
     single(type) {
-        this.layers = [[{ layer: 0, index: 0, type, next: [], visited: false, x: 0, y: this.HEIGHT / 2 }]];
+        this.line([type]);
+    },
+
+    // One room after another, no branches.
+    line(types) {
+        this.layers = types.map((type, layer) => [{ layer, index: 0, type, arms: type === 'elite', next: [], visited: false, x: layer * this.GAP, y: this.HEIGHT / 2 }]);
+        this.layers.forEach((l, i) => l[0].next.push(...(this.layers[i + 1] || [])));
         this.current = null;
     },
 
@@ -48,8 +55,9 @@ const RunMap = {
         if (layer === stages - 2) {
             return 'rest';
         }
-        if (layer === Math.floor(stages / 2)) {
-            return 'treasure';
+        // Half way: an elite room on every path, with a weapon behind it.
+        if (layer === CONFIG.loadout.layer) {
+            return 'elite';
         }
         const weights = {
             combat: 40,
@@ -164,10 +172,14 @@ const MapView = {
         this.hint = document.getElementById('mapHint');
         document.getElementById('legend').innerHTML = Rooms.all().filter(d => !d.hidden)
             .map(d => `<span>${this.iconSvg(d.type)}${d.name}</span>`)
-            .join('') + '<span><img src="media/twists/spinner-tag.png" alt="Spinner">Random card changes the fight</span>';
+            .join('') + '<span><img src="media/twists/spinner-tag.png" alt="Spinner">Random card changes the fight</span>' +
+                '<span><img src="media/weapons/weapon-tag.png" alt="Weapon">Gives a new weapon</span>';
         // The tag on rooms with a room twist: one whole picture (240 x 72).
         this.tag = new Image();
         this.tag.src = 'media/twists/spinner-tag.png';
+        // And on the elite rooms that give a weapon.
+        this.armsTag = new Image();
+        this.armsTag.src = 'media/weapons/weapon-tag.png';
         this.paths = {};
         for (const type in this.ICONS) {
             this.paths[type] = this.ICONS[type].map(([d, mode]) => [new Path2D(d), mode]);
@@ -525,6 +537,11 @@ const MapView = {
                 if (this.tag.naturalWidth && Twists.has(n)) {
                     ctx.globalAlpha = dim ? 0.25 : 1;
                     ctx.drawImage(this.tag, n.x - 35, n.y + this.R - 8, 70, 21);
+                    ctx.globalAlpha = 1;
+                }
+                if (n.arms && this.armsTag.naturalWidth) {
+                    ctx.globalAlpha = dim ? 0.25 : 1;
+                    ctx.drawImage(this.armsTag, n.x - 35, n.y - this.R - 13, 70, 21);
                     ctx.globalAlpha = 1;
                 }
             }

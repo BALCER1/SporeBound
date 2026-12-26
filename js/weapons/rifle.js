@@ -3,6 +3,7 @@ Weapons.register('rifle', {
     // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
     segScale: { high: 0.7 },
     altName: 'Burst',
+    about: { kind: 'Rifle', main: 'Fast automatic fire at any range', alt: 'a burst that hits harder' },
     offset: [0.27, -0.17, -0.58],
     stats: {
         mag: 24, rate: 8.5, auto: true, damage: 18, pellets: 1, spread: 0.014, range: 120,

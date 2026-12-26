@@ -4,6 +4,7 @@
 Weapons.register('wrench', MeleeKit.def({
     name: 'Wrench',
     altName: 'Turret',
+    about: { kind: 'Melee', main: 'Marks an enemy for your turrets', alt: 'build a turret, hold to pick which' },
     offset: [0.28, -0.2, -0.45],
     stats: {
         mag: 0, rate: 1.5, auto: true, damage: 38, pellets: 1, spread: 0, range: 2.6,

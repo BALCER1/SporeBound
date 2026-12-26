@@ -132,9 +132,9 @@ const Items = {
     // `n` different item ids drawn with `rnd` (a seeded stream): first a rarity by the weights of
     // `CONFIG.items.roll` at depth `t` (0 = first layer, 1 = last), then an item of that rarity. Unique
     // and cursed items are never rolled. Used by the event board and the shop.
-    roll(rnd, n, t) {
+    roll(rnd, n, t, ok) {
         const W = CONFIG.items.roll;
-        let pool = this.order.filter(id => W[this.defs[id].rarity]);
+        let pool = this.order.filter(id => W[this.defs[id].rarity] && (!ok || ok(this.defs[id])));
         const out = [];
         while (out.length < n && pool.length) {
             const weights = {};

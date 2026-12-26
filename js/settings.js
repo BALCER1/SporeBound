@@ -218,6 +218,12 @@ const Settings = {
         return r === null ? !!(this.motionQuery && this.motionQuery.matches) : !!r;
     },
 
+    // The twist cards are part of the game, not decoration: only the player's own choice here stops them
+    // sliding, never the system setting alone (Windows' "Animation effects" switch).
+    stillCards() {
+        return this.values.reducedMotion === true;
+    },
+
     showTab(name) {
         document.querySelectorAll('#optionsMenu .tabs button').forEach(b => {
             b.classList.toggle('active', b.dataset.tab === name);
@@ -278,6 +284,7 @@ const Settings = {
         const root = document.documentElement;
         root.classList.add('dark');   // always dark (css/glass.css)
         root.classList.toggle('reduce-motion', this.reducedMotion());
+        root.classList.toggle('still-cards', this.stillCards());
         // Low quality skips the blur behind the pause menu (the run keeps drawing in co-op).
         root.classList.toggle('q-low', v.quality === 'low');
         root.style.setProperty('--ui-scale', v.uiScale);
@@ -358,7 +365,21 @@ const Settings = {
         renderer.setPixelRatio(Math.min(devicePixelRatio, DETAIL.preset(this.values.quality).pixelCap) * this.values.renderScale);
         renderer.setSize(innerWidth, innerHeight);
         const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-        this.el.res.textContent = `Rendering at ${size.x} × ${size.y}`;
+        const card = this.graphicsCard();
+        this.el.res.textContent = `Rendering at ${size.x} × ${size.y}` + (card ? ` on ${card}` : '');
+    },
+
+    // The graphics card the browser gave the game, so a laptop running on its slower one can be spotted.
+    graphicsCard() {
+        if (this.card === undefined) {
+            const gl = renderer.getContext();
+            const info = gl.getExtension('WEBGL_debug_renderer_info');
+            const full = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+            // Chrome on Windows: "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x...) Direct3D11 vs_5_0 ps_5_0, D3D11)".
+            const m = /^ANGLE \([^,]*, (.*?)(?: \(0x[0-9a-f]+\))?(?: Direct3D.*| OpenGL.*)?(?:, [^,]*)?\)$/i.exec(full);
+            this.card = (m ? m[1] : full).trim();
+        }
+        return this.card;
     },
 
     // Does nothing where the browser has no fullscreen (iPhones) or refuses it.

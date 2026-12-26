@@ -8,6 +8,7 @@
 Weapons.register('staff', Magic.def({
     name: 'Briarroot Staff',
     altName: 'Curse ring',
+    about: { kind: 'Magic', main: 'A wave of roots that holds small enemies', alt: 'a ring that slows everything in it' },
     offset: [0.26, -0.33, -0.66],
     stats: {
         mag: 0, rate: 1, auto: true, damage: 55, pellets: 1, spread: 0, range: 20,

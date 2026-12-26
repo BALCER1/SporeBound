@@ -3,6 +3,7 @@ Weapons.register('sniper', {
     // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
     segScale: { high: 0.7 },
     altName: 'Scope',
+    about: { kind: 'Sniper', main: 'One slow, heavy shot across the room', alt: 'look through the scope' },
     offset: [0.27, -0.18, -0.6],
     stats: {
         mag: 5, rate: 0.95, auto: true, damage: 95, pellets: 1, spread: 0.028, range: 300,

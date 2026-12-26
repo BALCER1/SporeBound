@@ -8,6 +8,7 @@ Weapons.register('spear', {
     // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
     segScale: { high: 0.7 },
     altName: 'Throw',
+    about: { kind: 'Melee', main: 'A long, quick poke', alt: 'charge and throw it, and it heals you' },
     melee: true,
     noise: 9,
     offset: [0.29, -0.2, -0.2],

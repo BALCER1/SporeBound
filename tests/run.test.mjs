@@ -12,6 +12,13 @@ export default async function (t) {
     }));
     t.ok('then it stops and time runs normally', await t.until(() => !Twists.spinning && Twists.enemyClock() === 1));
 
+    t.ok('whoever skips the stands gets two weapons of their offer, and no others', await t.page(() => {
+        const [a, b] = Loadout.startOffer();
+        const got = Loadout.own.join() === [a, b].join() && !Loadout.has(Loadout.startOffer()[2]);
+        const next = Loadout.list().includes(Arsenal.current.id);
+        Loadout.gain('shotgun');
+        return got && next && Arsenal.current.id === 'shotgun';
+    }));
     await t.page(() => {
         window.ammo = Arsenal.current.ammo;
         Arsenal.current.setTrigger(true);
@@ -21,6 +28,7 @@ export default async function (t) {
         Arsenal.current.setTrigger(false);
     });
     t.ok('a spell costs mana, and there is no casting without it', await t.page(() => {
+        Loadout.gain('wand');
         Arsenal.select('wand');
         const w = Arsenal.current;
         Magic.mana = 5;
@@ -107,11 +115,19 @@ export default async function (t) {
     t.ok('kills give Spores and EXP', await t.page(() => Spores.total > 0 && Levels.total() > 0));
 
     await t.page(() => {
+        RunMap.current.arms = true;     // as in the elite room half way
         const d = Game.room.door;
         d.open();
         Player.pos.set(d.x, Player.pos.y, d.z - 2);
     });
-    t.ok('the door leads to the event board', await t.until(() => Board.active && document.querySelectorAll('.bCard').length === 3));
+    t.ok('the door leads to the event board, which gives a new weapon first', await t.until(() => {
+        const n = Loadout.own.length;
+        if (!Board.active || Board.page !== 'arms' || Board.cards.some(id => Loadout.has(id))) {
+            return false;
+        }
+        Board.take(0);
+        return Loadout.own.length === n + 1 && Board.page === 'items' && document.querySelectorAll('.bCard').length === 3;
+    }));
     await t.page(() => document.querySelector('.bTake').click());
     t.ok('taking a card gives the item and opens the map', await t.until(() => Items.owned.length === 1 && Game.state === 'map'));
 
@@ -129,6 +145,13 @@ export default async function (t) {
         r.push(['buying gives the item and takes its price', Items.count(id) === 1 && Spores.total === 500 - Items.value(id), Spores.total]);
         Shop.buy(0);
         r.push(['a sold stall cannot be bought again', Items.count(id) === 1]);
+        const arm = Loadout.shopSpot();
+        Player.pos.x = arm.x;
+        Player.pos.z = arm.z;
+        const has = Spores.total;
+        Loadout.buy();
+        Loadout.buy();
+        r.push(['the weapon stall sells one weapon', Loadout.own.length === 3 && Spores.total === has - CONFIG.loadout.price]);
         return r;
     }));
 }

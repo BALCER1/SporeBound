@@ -1041,14 +1041,24 @@ html.cinematic #hud > :not(#bossTitle):not(#bossBar) {
     width: calc(285 * var(--u));
     height: calc(7 * var(--u));
     clip-path: polygon(calc(7 * var(--u)) 0, 100% 0, 100% 100%, 0 100%);
+    -webkit-mask: none;
+    mask: none;
+    background: none;
+}
+
+/* The stripes are one tile wider than their window and slide by a transform: moving the mask itself
+   repainted the whole clock every frame. */
+#runClock .rcGills::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc(-7 * var(--u)) 0 0;
     background: linear-gradient(90deg,
         color-mix(in srgb, var(--rc-tint) 18%, transparent),
         color-mix(in srgb, var(--rc-tint) 55%, transparent) 55%,
         color-mix(in srgb, var(--rc-tint) 80%, transparent));
-    -webkit-mask-size: calc(7 * var(--u)) 100%;
-    mask-size: calc(7 * var(--u)) 100%;
-    -webkit-mask-repeat: repeat-x;
-    mask-repeat: repeat-x;
+    -webkit-mask: var(--m) 0 0 / calc(7 * var(--u)) 100% repeat-x;
+    mask: var(--m) 0 0 / calc(7 * var(--u)) 100% repeat-x;
+    will-change: transform;
     animation: rc-gills .9s linear infinite;
 }
 
@@ -1148,7 +1158,7 @@ html.cinematic #hud > :not(#bossTitle):not(#bossBar) {
     opacity: .45;
 }
 
-#runClock.paused .rcGills {
+#runClock.paused .rcGills::before {
     animation-play-state: paused;
 }
 
@@ -1355,13 +1365,8 @@ html.cinematic #hud > :not(#bossTitle):not(#bossBar) {
 }
 
 @keyframes rc-gills {
-    from {
-        -webkit-mask-position: 0 0;
-        mask-position: 0 0;
-    }
     to {
-        -webkit-mask-position: calc(-7 * var(--u)) 0;
-        mask-position: calc(-7 * var(--u)) 0;
+        transform: translateX(calc(-7 * var(--u)));
     }
 }
 
@@ -1502,6 +1507,14 @@ html.cinematic #hud > :not(#bossTitle):not(#bossBar) {
         opacity: 0;
         transform: translateX(calc(30 * var(--u)));
     }
+}
+
+/* ---- Graphics quality Low: the slow glows hold still, so a frame with no news costs the HUD nothing */
+html.q-low #runClock .rcGlow,
+html.q-low #runClock .rcBadge > .rcHalo,
+html.q-low #runClock .rcMark,
+html.q-low #level .lvFill::after {
+    animation: none;
 }
 
 /* ---- reduced motion: everything holds still */
@@ -2145,15 +2158,15 @@ html.reduce-motion .sporePop.go {
     12%, 30% { opacity: 1; }
 }
 
-html.reduce-motion #twist,
-html.reduce-motion #twist .twStrip img,
+html.still-cards #twist,
+html.still-cards #twist .twStrip img,
 html.reduce-motion #twistWash {
     animation: none;
     transition: none;
 }
 
-html.reduce-motion #twist.landed .twWindow::before,
-html.reduce-motion #twist.landed .twStrip img:not(.won) {
+html.still-cards #twist.landed .twWindow::before,
+html.still-cards #twist.landed .twStrip img:not(.won) {
     opacity: 0 !important;
 }
 
@@ -2290,8 +2303,8 @@ html.reduce-motion #twist.landed .twStrip img:not(.won) {
     color: #ff9a9e;
 }
 
-html.reduce-motion #twistTag.dock img,
-html.reduce-motion #twistTag.dock div,
+html.still-cards #twistTag.dock img,
+html.still-cards #twistTag.dock div,
 html.reduce-motion #twistMeter.hot img {
     animation: none;
 }
@@ -2302,4 +2315,45 @@ html.reduce-motion #twistMeter.hot img {
 #twistMeter[hidden],
 #twistCracks[hidden] {
     display: none;
+}
+
+/* The weapons found this run (js/loadout.js), over the ammo: one picture each, with its key. */
+.wRow {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.wRow:empty {
+    display: none;
+}
+
+.wCell {
+    position: relative;
+    width: 4.6rem;
+    height: 2.3rem;
+    padding: 2px 4px;
+    background: rgba(13, 17, 25, .6);
+    border-bottom: 2px solid transparent;
+    opacity: .6;
+}
+
+.wCell.on {
+    border-color: var(--tier);
+    opacity: 1;
+}
+
+.wCell img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.wCell i {
+    position: absolute;
+    left: 4px;
+    top: 0;
+    font: 700 .7rem var(--font-num);
 }

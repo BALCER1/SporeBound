@@ -248,10 +248,15 @@ const Threat = {
             return;
         }
         const secs = this.minutes * 60;
-        const cs = '.' + String(Math.floor((secs % 1) * 100)).padStart(2, '0');
-        if (cs !== H.cs) {
-            H.cs = cs;
-            H.ms.textContent = cs;
+        // New text makes the page lay out again, so the hundredths tick 20 times a second, not every frame.
+        this.msT = (this.msT || 0) - dt;
+        if (this.msT <= 0) {
+            this.msT = 0.05;
+            const cs = '.' + String(Math.floor((secs % 1) * 100)).padStart(2, '0');
+            if (cs !== H.cs) {
+                H.cs = cs;
+                H.ms.textContent = cs;
+            }
         }
         this.hudT -= dt;
         if (this.hudT > 0) {

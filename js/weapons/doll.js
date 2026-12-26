@@ -7,6 +7,7 @@
 Weapons.register('doll', Magic.def({
     name: 'Rotstitch Doll',
     altName: 'Crush',
+    about: { kind: 'Magic', main: 'A big clay ghoul that fights for you', alt: 'crush the doll and needles fly out' },
     offset: [0, -0.2, -0.5],
     stats: {
         mag: 0, rate: 2.2, auto: true, damage: 0, pellets: 1, spread: 0, range: 5, hitDelay: 0.13, drawTime: 0.45,

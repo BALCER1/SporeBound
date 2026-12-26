@@ -499,7 +499,7 @@ const Coop = {
             (L.loading ? 1024 : 0) | (L.spin ? 2048 : 0) | (L.dash ? 4096 : 0);
         const out = [
             Net.id, r2(Player.pos.x), r2(Player.pos.y), r2(Player.pos.z), r2(Player.vel.x), r2(Player.vel.y), r2(Player.vel.z),
-            r3(Player.yaw), r3(Player.pitch), w.id, w.state, w.ammo, flags, Math.round(Vitals.hp / Vitals.max * 100),
+            r3(Player.yaw), r3(Player.pitch), Loadout.armed() ? w.id : '', w.state, w.ammo, flags, Math.round(Vitals.hp / Vitals.max * 100),
             L.inRoom ? Game.roomKey : '', L.rv, Math.round(L.rvT * 100), this.events
         ];
         this.events = [];
@@ -695,7 +695,7 @@ const Coop = {
     remoteShot(msg, from) {
         const by = Players.get(from);
         const def = Weapons.get(msg.w);
-        if (!this.running || !Net.isHost || !by || !by.inRoom || !def) {
+        if (!this.running || !Net.isHost || !by || !by.inRoom || !def || !Loadout.allows(from, String(msg.w))) {
             return;
         }
         const stats = Object.assign({ damage: 10, pellets: 1 }, def.stats);
@@ -895,7 +895,8 @@ const Coop = {
         if (Game.state === 'map' || Players.local.dead) {
             this.travel();
         } else if (Game.room) {
-            this.deadline = performance.now() + CONFIG.travelCountdown * 1000;
+            // Still choosing weapons in the start room: as long as on the event board.
+            this.deadline = performance.now() + (Loadout.choosing() ? CONFIG.board.coopWait : CONFIG.travelCountdown) * 1000;
             Enemies.loadPuppets(Game.room);
         }
     },
@@ -953,7 +954,8 @@ const Coop = {
         const name = Rooms.get(this.partyNode.type).name;
         const left = Math.ceil((this.deadline - performance.now()) / 1000);
         if (left > 0) {
-            e.travelText.textContent = `The party has moved to ${name} - travelling in ${left}s`;
+            e.travelText.textContent = `The party has moved to ${name} - travelling in ${left}s` +
+                (Loadout.choosing() ? ', with whatever weapons are left if you have not picked' : '');
         } else if (Game.state === 'playing' && !document.hidden) {
             this.travel();
         } else {

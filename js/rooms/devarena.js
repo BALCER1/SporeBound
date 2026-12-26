@@ -13,10 +13,11 @@ const DevArena = {
     ITEMS_SEED: Rng.hash('sporebound-dev-items'),     // the dev item room (js/rooms/devitems.js)
     UNIQUE_SEED: Rng.hash('sporebound-dev-unique'),   // a one-room run in the Unique room (js/unique.js)
     TWISTS_SEED: Rng.hash('sporebound-dev-twists'),   // the dev twist room (js/rooms/devtwists.js)
+    WEAPONS_SEED: Rng.hash('sporebound-dev-weapons'), // start, the weapon elite and a shop in a row (js/loadout.js)
     tex: {},
 
     // The dev start picked on the main menu (`Settings.values.devStart`): '' a normal run, 'arena'
-    // this room, 'items' the item room, 'unique' the Unique room, 'twists' the twist room, or an event id (a one-room map with that event, e.g. the
+    // this room, 'items' the item room, 'unique' the Unique room, 'twists' the twist room, 'weapons' a short run to find weapons in, or an event id (a one-room map with that event, e.g. the
     // Hoard King). Returns its seed, or undefined for a normal run. Dev mode only.
     startSeed() {
         const s = Settings.values.devMode ? Settings.values.devStart : '';
@@ -31,6 +32,9 @@ const DevArena = {
         }
         if (s === 'twists') {
             return this.TWISTS_SEED;
+        }
+        if (s === 'weapons') {
+            return this.WEAPONS_SEED;
         }
         if (s && Events.get(s)) {
             return Events.devSeed(s);
@@ -54,6 +58,7 @@ const DevArena = {
         add('items', 'Item room');
         add('unique', 'Unique room');
         add('twists', 'Twist room');
+        add('weapons', 'Weapon run');
         for (const id of Events.order) {
             const def = Events.get(id);
             add(id, def.devName || def.name || id);
@@ -98,6 +103,10 @@ const DevArena = {
 
     isTwists(seed) {
         return (seed >>> 0) === this.TWISTS_SEED;
+    },
+
+    isWeapons(seed) {
+        return (seed >>> 0) === this.WEAPONS_SEED;
     },
 
     label(type, n) {
@@ -224,6 +233,7 @@ Rooms.register('devarena', {
             const color = type === 'clear' ? 0xd9534f : def && def.color !== undefined ? def.color : 0xffffff;
             b.deco(x, 0, z, S.size + 0.3, 0.05, S.size + 0.3, 0x2a2f3a);
             const pad = b.deco(x, 0.05, z, S.size, 0.06, S.size, color);
+            pad.userData.fixed = false;     // it sinks and glows
             pad.material.emissive = new THREE.Color(color);
             pad.material.emissiveIntensity = 0;
             b.deco(x, 0, z - S.size / 2 - 0.4, 0.12, 1.5, 0.12, 0x3a3f4a);

@@ -254,8 +254,8 @@ const Shop = {
 
     // One market stall against a side wall (`side` -1 left, 1 right), `w` long along the room, facing
     // the middle: back shelf with jars, counter, corner posts, a striped awning in `color`, a sign on
-    // the awning's front edge and the item's picture on the counter.
-    stall(b, side, z, w, picture, pw, ph, color) {
+    // the awning's front edge and the item's picture on the counter, at most `most` m across.
+    stall(b, side, z, w, picture, pw, ph, color, most = 0.62) {
         const A = this.AT;
         const X = d => side * (this.WALL - d);
         const wood = 0x6b4a2f;
@@ -295,6 +295,7 @@ const Shop = {
             const strip = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(run, drop), 0.06, w / n + 0.01),
                 b.mat(k % 2 ? 0xefe6d2 : hex));
             strip.position.z = -w / 2 + (k + 0.5) * w / n;
+            strip.userData.fixed = true;
             aw.add(strip);
         }
         // Scalloped valance hanging off the front edge.
@@ -308,7 +309,7 @@ const Shop = {
         b.group.add(sign);
         // The item's picture on the counter, turned toward the camera each frame. It stands to the
         // buyer's left, clear of the shopkeeper and of the prompt in the middle of the screen.
-        const s = Math.min(0.4, 0.62 / Math.max(pw, ph));
+        const s = Math.min(most * 0.65, most / Math.max(pw, ph));
         const pic = new THREE.Mesh(new THREE.PlaneGeometry(pw * s, ph * s),
             new THREE.MeshBasicMaterial({ map: this.texture(picture), alphaTest: 0.5, side: THREE.DoubleSide }));
         pic.position.set(X(A.counter), 1.08 + ph * s / 2, z - side * Math.min(0.65, w / 2 - 0.45));
@@ -393,6 +394,12 @@ const Shop = {
         shop.heal = this.stall(b, hside, hz, C.width * 0.8, 'media/shop/heal.png', 2, 2, '#d24a4a');
         shop.heal.sign.material.map = this.sign('Healing +' + Math.round(C.heal.amount * 100) + '%', String(C.heal.price), '#d24a4a');
         shop.keepers.push(this.keeper(b, hside, hz, 'media/shop/keeper-heal.png'));
+        // The weapon stall (js/loadout.js): what is on it is this player's own offer.
+        const id = Loadout.shopOffer(key);
+        const [aside, az] = CONFIG.loadout.shopAt;
+        shop.arms = this.stall(b, aside, az, C.width, Loadout.picture(id || Weapons.order[0]), 2, 1, id ? Loadout.css(id) : '#8d9099', 0.95);
+        shop.arms.id = id;
+        shop.keepers.push(this.keeper(b, aside, az, 'media/shop/keeper-arms.png'));
         b.shop = shop;
         this.draw(shop);
     },
@@ -406,6 +413,12 @@ const Shop = {
             st.sign.material.map = sold ? this.sign(def.name, 'Sold', '#3a3f4a')
                 : this.sign(def.name, String(Items.value(st.id)), CONFIG.items.rarities[def.rarity].color);
         }
+        const st = shop.arms;
+        const sold = !st.id || !!Loadout.bought[shop.key];
+        const name = st.id ? Weapons.get(st.id).name : 'Weapons';
+        st.pic.visible = !sold;
+        st.sign.material.map = sold ? this.sign(name, st.id ? 'Sold' : 'You have them all', '#3a3f4a')
+            : this.sign(name, String(CONFIG.loadout.price), Loadout.css(st.id));
     },
 
     refresh() {
@@ -424,7 +437,7 @@ const Shop = {
         }
         this.stare(dt, shop);
         const now = performance.now() / 1000;
-        const all = shop.stands.concat(shop.heal);
+        const all = shop.stands.concat(shop.heal, shop.arms);
         for (const st of all) {
             st.pic.rotation.y = Math.atan2(camera.position.x - st.pic.position.x, camera.position.z - st.pic.position.z);
             st.pic.position.y = st.pic.userData.y + Math.sin(now * 1.6 + st.phase) * 0.04;
@@ -445,7 +458,7 @@ const Shop = {
             return;
         }
         if (!room.use || room.use.from !== best) {
-            room.use = { from: best, text: '', act: best === shop.heal ? () => this.heal() : () => this.buy(best.slot) };
+            room.use = { from: best, text: '', act: best === shop.heal ? () => this.heal() : best === shop.arms ? () => Loadout.buy() : () => this.buy(best.slot) };
         }
         room.use.text = this.prompt(shop, best);
     },
@@ -460,6 +473,15 @@ const Shop = {
             }
             return key + ': heal ' + Math.round(CONFIG.shop.heal.amount * 100) + '% for ' + price + ' Spores' +
                 (have < price ? '  (you have ' + have + ')' : '');
+        }
+        if (st === shop.arms) {
+            const w = Weapons.get(st.id);
+            if (!w) {
+                return 'You have every weapon there is';
+            }
+            const price = CONFIG.loadout.price;
+            return Loadout.bought[shop.key] ? w.name + ': sold' : key + ': buy ' + w.name + ' (' + w.about.kind.toLowerCase() + ') for ' + price + ' Spores' +
+                (have < price ? '  (you have ' + have + ')' : '') + '\n' + Loadout.line(st.id);
         }
         const def = Items.get(st.id);
         if (this.isSold(shop.key, st.slot)) {

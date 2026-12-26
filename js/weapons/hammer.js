@@ -7,6 +7,7 @@
 Weapons.register('hammer', {
     name: 'Carapace Maul',
     altName: 'Slam',
+    about: { kind: 'Melee', main: 'Wide swings, and you take 30% less damage', alt: 'slam the ground' },
     melee: true,
     noise: 18,
     replayAtSwing: true,

@@ -6,6 +6,7 @@
 Weapons.register('wand', Magic.def({
     name: 'Coilspark Wand',
     altName: 'Blink',
+    about: { kind: 'Magic', main: 'Sparks that jump between enemies', alt: 'blink forward' },
     offset: [0.25, -0.19, -0.54],
     stats: {
         mag: 0, rate: 3, auto: true, damage: 22, pellets: 1, spread: 0, range: 20, drawTime: 0.35,

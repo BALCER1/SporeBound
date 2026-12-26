@@ -19,6 +19,9 @@
 // anyone still on the board (or its inventory) gets `CONFIG.board.coopWait` seconds, then the
 // rarest card is taken for them (turned into Spores if it does not fit).
 //
+// The elite room that gives a weapon (`node.arms`, js/loadout.js) has a page of weapons first (`page`
+// 'arms'): one of them is taken, then the items come as usual.
+//
 // Reroll: the board's Reroll button spends Spores (`CONFIG.spores.reroll`: base, then +step for each
 // reroll this player has made this run) on new cards: `offers(key, slot, n)` with the reroll count
 // `n` in the seed. It goes through `Spores.spend('reroll')`, so a guest's reroll is the host's call.
@@ -33,6 +36,7 @@
 const Board = {
     active: false,
     key: '',
+    page: 'items',          // or 'arms'
     cards: [],
     done: null,
     deadline: 0,
@@ -184,11 +188,13 @@ const Board = {
 
     // The cards for one room and slot: item ids, rolled on their own seeded stream (never the world
     // stream), so they are the same on every client and whatever else was rolled. `n`: rerolls.
-    offers(key, slot, n = 0) {
+    // `who`: the player (items for a weapon they do not have are left out).
+    offers(key, slot, n = 0, who = Players.local.id) {
         const l = Number(String(key).split(':')[0]) || 0;
         const t = Math.max(0, Math.min(1, l / Math.max(1, RunMap.layers.length - 1)));
         const rnd = Rng.make(Rng.hash(Rng.seed + '/pick/' + key + '/' + slot + (n > 0 ? '/r' + n : '')));
-        return Items.roll(rnd, CONFIG.board.cards, t);
+        const own = Loadout.of(who);
+        return Items.roll(rnd, CONFIG.board.cards, t, def => !def.weapon || own.includes(def.weapon));
     },
 
     // ------------------------------------------------------------------ the board
@@ -203,7 +209,12 @@ const Board = {
         this.done = done;
         this.roll = 0;
         this.rolling = false;
-        this.cards = this.offers(this.key, this.slotOf(Players.local.id));
+        const node = Shop.node(this.key);
+        this.page = 'arms';
+        this.cards = node && node.arms && !Loadout.all ? Loadout.offer(this.key) : [];
+        if (!this.cards.length) {
+            this.itemPage();
+        }
         this.deadline = 0;
         // A guest whose party has already moved on gets the countdown at once.
         if (Coop.running && Net.isGuest && Coop.partyKey && Coop.partyKey !== this.key) {
@@ -216,9 +227,49 @@ const Board = {
         }
     },
 
+    itemPage() {
+        this.page = 'items';
+        this.cards = this.offers(this.key, this.slotOf(Players.local.id));
+    },
+
+    // The weapon page's cards.
+    buildArms(box) {
+        this.el.title.textContent = 'New weapon';
+        this.el.lead.textContent = 'Choose one to keep for this run. Your item comes next.';
+        this.cards.forEach((id, k) => {
+            const def = Weapons.get(id);
+            const card = document.createElement('div');
+            card.className = 'bCard bArms';
+            card.style.setProperty('--rar', Loadout.css(id));
+            card.style.animationDelay = (k * 0.06) + 's';
+            const take = document.createElement('button');
+            take.type = 'button';
+            take.className = 'bTake';
+            take.dataset.sfx = 'none';
+            take.innerHTML = '<kbd class="bKey"></kbd><span class="bRar"></span><span class="bArt"><img alt=""></span><b class="bName"></b>' +
+                '<span class="bDesc"></span><span class="bDesc bAlt"><kbd></kbd><span></span></span><span class="bCta">Take</span>';
+            take.querySelector('.bKey').textContent = k + 1;
+            take.querySelector('.bRar').textContent = def.about.kind;
+            take.querySelector('.bArt img').src = Loadout.picture(id);
+            take.querySelector('.bName').textContent = def.name;
+            take.querySelector('.bDesc').textContent = def.about.main;
+            take.querySelector('.bAlt kbd').textContent = Keys.key('alt');
+            take.querySelector('.bAlt span').textContent = def.about.alt;
+            take.addEventListener('click', () => this.take(k));
+            card.appendChild(take);
+            box.appendChild(card);
+        });
+        this.el.timer.hidden = true;
+        this.drawFoot();
+    },
+
     build() {
         const box = this.el.cards;
         box.textContent = '';
+        if (this.page === 'arms') {
+            this.buildArms(box);
+            return;
+        }
         this.el.title.textContent = 'Spoils';
         this.el.lead.textContent = 'Choose one to keep.';
         const order = Object.keys(CONFIG.items.rarities);
@@ -275,6 +326,7 @@ const Board = {
             return;
         }
         const price = this.rerollPrice(Spores.rerolls);
+        this.el.reroll.hidden = this.page === 'arms';
         this.el.spores.textContent = '';
         this.el.spores.appendChild(Spores.icon());
         this.el.spores.appendChild(document.createTextNode(` ${Spores.total} Spores`));
@@ -286,7 +338,7 @@ const Board = {
     },
 
     reroll() {
-        if (!this.active || this.rolling || !this.cards.length || Spores.total < this.rerollPrice(Spores.rerolls)) {
+        if (!this.active || this.page === 'arms' || this.rolling || !this.cards.length || Spores.total < this.rerollPrice(Spores.rerolls)) {
             return;
         }
         const key = this.key;
@@ -317,6 +369,13 @@ const Board = {
             return;
         }
         const id = this.cards[k];
+        if (this.page === 'arms') {
+            Loadout.take(this.key, id);
+            Sfx.play('open');
+            this.itemPage();
+            this.build();
+            return;
+        }
         this.send(k);
         Sfx.play('click');
         const it = Items.give(id)[0];
@@ -409,7 +468,11 @@ const Board = {
         if (this.rolling) {
             return;
         }
-        // The rarest card (the first of them on a tie).
+        // The first weapon, then (next frame) the rarest card (the first of them on a tie).
+        if (this.page === 'arms') {
+            this.take(0);
+            return;
+        }
         const order = Object.keys(CONFIG.items.rarities);
         let best = 0;
         this.cards.forEach((id, k) => {
@@ -436,7 +499,7 @@ const Board = {
         }
         done.add(key);
         const k = msg.k | 0;
-        const cards = this.offers(key, this.slotOf(from), (this.rolls[from] || {})[key] || 0);
+        const cards = this.offers(key, this.slotOf(from), (this.rolls[from] || {})[key] || 0, from);
         if (k >= 0) {
             const id = cards[k];
             if (id) {

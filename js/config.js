@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 37,
+    netVersion: 38,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -301,6 +301,20 @@ const CONFIG = {
         layer: 4,
         plinths: [[-5.5, 0.5], [0, -1.5], [5.5, 0.5]],
         range: 1.8
+    },
+    // Weapons found during the run (js/loadout.js). `layer` is the map layer (0 = first) that is an elite
+    // room on every path and gives a weapon; `stands` are [x, z] in the start room, `shopAt` the shop's
+    // weapon stall ([side, z], as `CONFIG.shop.stalls`).
+    loadout: {
+        choices: 5,         // stands in the start room
+        start: 2,           // how many of them a player takes
+        layer: 6,
+        pick: 3,            // weapons offered after that elite room
+        price: 140,         // Spores, for the weapon in a shop
+        stands: [[-5, 7.4], [-2.5, 6.1], [0, 5.6], [2.5, 6.1], [5, 7.4]],
+        range: 1.5,
+        shopAt: [1, -11],
+        devSpores: 400      // DEV "Weapon run": the wallet on reaching its shop
     },
     // Spores (js/spores.js): one wallet for the whole party, owned by the host, lost when the run
     // ends. Kills pay `drop[type]` (enemies spawned mid-fight pay nothing, except the DEV arena's

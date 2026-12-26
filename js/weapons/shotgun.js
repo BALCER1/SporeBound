@@ -3,6 +3,7 @@ Weapons.register('shotgun', {
     // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
     segScale: { high: 0.7 },
     altName: 'Charge',
+    about: { kind: 'Shotgun', main: 'A wide blast of spores, brutal up close', alt: 'hold to charge a bigger blast' },
     offset: [0.28, -0.19, -0.64],
     stats: {
         mag: 6, rate: 1.25, auto: true, damage: 9, pellets: 9, spread: 0.09, range: 40,

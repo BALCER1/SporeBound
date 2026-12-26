@@ -8,6 +8,7 @@
 Weapons.register('symbols', Magic.def({
     name: 'Emberbrand Hands',
     altName: 'Clap',
+    about: { kind: 'Magic', main: 'Burning symbols that stick to enemies', alt: 'clap to blow them all up' },
     offset: [0, -0.2, -0.5],
     stats: {
         mag: 0, rate: 3, auto: true, damage: 10, pellets: 1, spread: 0, range: 25, hitDelay: 0.07, drawTime: 0.4,

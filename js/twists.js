@@ -550,7 +550,7 @@ const Twists = {
         }
         const W = CONFIG.twists.wash;
         this.washT += dt;
-        const still = Settings.reducedMotion();
+        const still = Settings.stillCards();
         const up = still ? 1 : Math.min(1, this.washT / 0.22);
         const down = still ? 1 : clamp01((this.washT - W.stay) / W.settle);
         const k = down * down * (3 - 2 * down);
@@ -701,7 +701,7 @@ const Twists = {
         // One measurement up front; after that only transforms and opacity change.
         this.cardW = this.won.offsetWidth / 1.3;     // without the glow's padding
         this.slide(0);
-        if (!Settings.reducedMotion()) {
+        if (!Settings.stillCards()) {
             Sfx.clip('twist-rise', null, { gain: 0.5 });
         }
     },
@@ -747,7 +747,7 @@ const Twists = {
 
     // `k`: how far through the slide, 0 to 1. Very fast at first, then a long crawl.
     slide(k) {
-        const still = Settings.reducedMotion();
+        const still = Settings.stillCards();
         const p = still ? CONFIG.twists.run : this.to * (1 - Math.pow(1 - k, CONFIG.twists.ease));
         this.place(p);
         const at = Math.round(p);

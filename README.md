@@ -53,19 +53,20 @@ It's still in development. The enemies, weapons, items and boss are in. Most of 
 
 ## How a run works
 
-1. **Pick a route.** The map branches through combat, elite, shop, treasure, event, cellar and rest rooms. Stage 5 is always a Unique room and stage 12 is always the boss.
-2. **Clear the room.** Old playing cards slide past as you walk in and pick a random rule for the fight, good or bad, like low gravity or a bomb stuck to you. Beating a bad one gets you better items. Combat and elite rooms lock behind you until everything is dead. Clearing one heals you a bit.
-3. **Take an item.** You get a choice of 3. Keep one, turn it into Spores, or pay to reroll.
-4. **Pack it in.** Items have shapes and go in a grid. Touching items that share a tag (Spore, Rot, Shell or Brass) give a set bonus, so where you put them matters.
-5. **Spend your Spores.** Kills pay Spores into one wallet for the whole party. The shop sells items and healing.
-6. **Level up.** Kills give EXP too. Every level is +1% damage and max HP, and every second level makes the grid bigger, from 6x5 up to 8x6.
-7. **Don't hang around.** Enemies get tougher the deeper you go, the longer you've been fighting and the better your items are. The clock in the top right shows how bad it has got, from *Dormant* all the way to *HAHAHAHA*.
+1. **Pick two weapons.** The first room offers you 5 random ones out of 12. You find more on the way.
+2. **Pick a route.** The map branches through combat, elite, shop, treasure, event, cellar and rest rooms. Stage 5 is always a Unique room, stage 7 is always an elite room with a new weapon behind it, and stage 12 is always the boss.
+3. **Clear the room.** Old playing cards slide past as you walk in and pick a random rule for the fight, good or bad, like low gravity or a bomb stuck to you. Beating a bad one gets you better items. Combat and elite rooms lock behind you until everything is dead. Clearing one heals you a bit.
+4. **Take an item.** You get a choice of 3. Keep one, turn it into Spores, or pay to reroll.
+5. **Pack it in.** Items have shapes and go in a grid. Touching items that share a tag (Spore, Rot, Shell or Brass) give a set bonus, so where you put them matters.
+6. **Spend your Spores.** Kills pay Spores into one wallet for the whole party. The shop sells items, healing and one weapon you don't have yet.
+7. **Level up.** Kills give EXP too. Every level is +1% damage and max HP, and every second level makes the grid bigger, from 6x5 up to 8x6.
+8. **Don't hang around.** Enemies get tougher the deeper you go, the longer you've been fighting and the better your items are. The clock in the top right shows how bad it has got, from *Dormant* all the way to *HAHAHAHA*.
 
 There are 19 items so far, from common to legendary, and 3 of them are uniques you can only get in the Unique room. You can play on Easy, Normal or Hard.
 
 ## Weapons
 
-You carry all of them from the start. Every gun is modelled and animated in code, and shows its ammo on the gun itself, like the spore vial on the carbine draining as you shoot. Magic weapons have no ammo: they share one mana bar that fills back up by itself.
+You start a run with 2 of these, picked from 5 random ones. You get another halfway through and can buy more in shops. Every gun is modelled and animated in code, and shows its ammo on the gun itself, like the spore vial on the carbine draining as you shoot. Magic weapons have no ammo: they share one mana bar that fills back up by itself.
 
 <table>
   <tr>
@@ -116,7 +117,7 @@ You carry all of them from the start. Every gun is modelled and animated in code
 ## Co-op
 
 - Up to 4 players. Host a lobby (with a password if you want), or send someone the invite link.
-- Everyone picks their own items. Spores, EXP and levels are shared.
+- Everyone picks their own weapons and items. Spores, EXP and levels are shared.
 - If you go down, a teammate has 30 seconds to reach you and hold E. If you bleed out you lose your items and spectate until someone brings you back at the vending machine in a shop.
 - Hold Tab to see everyone's health, weapon, items and ping.
 - The host's browser runs the enemies and the others connect to it directly over WebRTC, with a relay as backup for awkward networks.
@@ -151,7 +152,7 @@ Everything except Esc can be rebound in Settings. Phones and tablets get basic t
 ### Done
 
 - [x] Full run from the menu to the boss, on a random seeded map
-- [x] 6 finished weapons and 2 early ones
+- [x] 6 finished weapons and 6 early ones, which you find during the run
 - [x] Shellcap, Capling, Spitecap and Hoardmane
 - [x] The Hoard King, a four phase final boss
 - [x] Online co-op for up to 4, with reviving, spectating and respawns
@@ -196,7 +197,7 @@ This plays the real game in headless Chrome and checks what happens. You need No
 
 ### Trying things out
 
-Press the red DEV button in the top left of the main menu. A list appears next to it that takes you straight to a test arena where you summon enemies, a room with every item, the Unique room or the boss.
+Press the red DEV button in the top left of the main menu. A list appears next to it that takes you straight to a test arena where you summon enemies, a room with every item, the Unique room, a short run for finding weapons, or the boss.
 
 ### Where things are
 

@@ -33,6 +33,7 @@
     Weapons.register('pistols', {
         name: 'Chanterelle Eagles',
         altName: 'Throw',
+        about: { kind: 'Revolvers', main: 'Two bladed revolvers, 16 shots', alt: 'throw both, then haul them back' },
         offset: [0, -0.145, -0.45],
         sprintYaw: 0.2,
         // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).

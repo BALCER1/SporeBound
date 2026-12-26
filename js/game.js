@@ -26,6 +26,7 @@ const Game = {
         Levels.init();
         Shop.init();
         UniqueRoom.init();
+        Loadout.init();
         Twists.init();
         DevTwists.init();
         Arsenal.init();
@@ -232,6 +233,8 @@ const Game = {
         Rng.start(seed === undefined || seed === null ? Rng.fresh() : seed);
         RunStats.start(Rng.seed);
         Rng.use('map');
+        // The one-room DEV starts come with every weapon.
+        let all = true;
         if (DevArena.is(Rng.seed)) {
             RunMap.single('devarena');
         } else if (DevArena.isItems(Rng.seed)) {
@@ -243,8 +246,14 @@ const Game = {
         } else if (Events.fromSeed(Rng.seed)) {
             RunMap.single('event');
         } else {
-            RunMap.generate(CONFIG.stages);
+            all = false;
+            if (DevArena.isWeapons(Rng.seed)) {
+                RunMap.line(['start', 'elite', 'shop']);
+            } else {
+                RunMap.generate(CONFIG.stages);
+            }
         }
+        Loadout.reset(all);
         this.openMap();
     },
 
@@ -301,12 +310,14 @@ const Game = {
         const key = node.layer + ':' + node.index;
         Rng.use('room/' + key);
         this.def.build(b, node);
+        b.merge();
         this.room = b;
         this.roomKey = key;
         this.present = true;
         Board.roomBuilt(b, this.def);
         Player.reset(b);
         Life.enteredRoom();
+        Loadout.enter(node);
         Arsenal.reset();
         Magic.fill();
         Twists.enter(key, node.type);
@@ -426,13 +437,19 @@ const Game = {
         }
         door.update(dt);
         if (!this.present || Players.local.down) {
-            this.el.tip.hidden = true;
+            if (!this.el.tip.hidden) {
+                this.el.tip.hidden = true;
+            }
             return;
         }
-        this.el.tip.hidden = door.isOpen || !door.near(Player.pos) || Life.claimsE();
+        const noTip = door.isOpen || !door.near(Player.pos) || Life.claimsE();
+        if (this.el.tip.hidden !== noTip) {
+            this.el.tip.hidden = noTip;
+        }
         // A sealed combat or elite room says how many enemies are left.
         const n = Board.left;
-        const sealed = !door.locked ? '' : this.def.sealed ? `Sealed - ${n} ${n === 1 ? 'enemy' : 'enemies'} left` : 'Sealed';
+        const sealed = !door.locked ? '' : this.def.sealed ? `Sealed - ${n} ${n === 1 ? 'enemy' : 'enemies'} left` :
+            this.def.lockText ? this.def.lockText() : 'Sealed';
         if (!this.el.tip.hidden && sealed !== this.tipSealed) {
             this.tipSealed = sealed;
             this.el.tip.dataset.sealed = sealed;

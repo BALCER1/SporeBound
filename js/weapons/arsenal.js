@@ -35,7 +35,7 @@ const Arsenal = {
         this.cross = document.getElementById('cross');
         this.select(Weapons.order[0]);
 
-        const playing = () => typeof Game !== 'undefined' && Game.state === 'playing' && !(Players.local && Players.local.down) && !BossCam.active;
+        const playing = () => typeof Game !== 'undefined' && Game.state === 'playing' && !(Players.local && Players.local.down) && !BossCam.active && Loadout.armed();
         const press = (id, fn) => Keys.onPress(id, e => {
             if (playing() && !e.repeat) {
                 fn();
@@ -67,16 +67,17 @@ const Arsenal = {
             if (Twists.holdsWeapon()) {
                 return;
             }
-            const i = Weapons.order.indexOf(this.current.id);
-            const n = Weapons.order.length;
-            this.select(Weapons.order[(i + step + n) % n]);
+            // The weapons found this run, in the order they were found (js/loadout.js).
+            const list = Loadout.list();
+            const i = list.indexOf(this.current.id);
+            this.select(list[(i + step + list.length) % list.length]);
         };
         press('nextWeapon', () => cycle(1));
         press('prevWeapon', () => cycle(-1));
         for (let n = 1; n <= 8; n++) {
             press('weapon' + n, () => {
-                if (n <= Weapons.order.length && !Twists.holdsWeapon()) {
-                    this.select(Weapons.order[n - 1]);
+                if (n <= Loadout.list().length && !Twists.holdsWeapon()) {
+                    this.select(Loadout.list()[n - 1]);
                 }
             });
         }
@@ -132,7 +133,8 @@ const Arsenal = {
         this.select(id);
     },
 
-    select(id) {
+    // `quiet`: without the draw sound.
+    select(id, quiet) {
         if (this.current && this.current.id === id) {
             return;
         }
@@ -144,7 +146,9 @@ const Arsenal = {
             this.current.setHands(null);
         }
         this.current = this.weapons[id];
-        Sfx.clip('weapon-draw', null, { gain: CONFIG.sfx.weapons.own * 0.7 });
+        if (!quiet) {
+            Sfx.clip('weapon-draw', null, { gain: CONFIG.sfx.weapons.own * 0.7 });
+        }
         camera.add(this.current.root);
         this.current.setHands(this.hands);
         this.current.equip();
@@ -179,6 +183,7 @@ const Arsenal = {
     },
 
     update(dt) {
+        Loadout.check();
         const speed = Math.hypot(Player.vel.x, Player.vel.z);
         const moving = Keys.held('forward') || Keys.held('back') || Keys.held('left') || Keys.held('right');
         this.current.update(dt, {
@@ -186,7 +191,7 @@ const Arsenal = {
             sprinting: Keys.held('sprint') && moving && speed > CONFIG.walk + 0.5,
             grounded: Player.onGround
         });
-        const m = this.current.def.move ? this.current.def.move(this.current) : null;
+        const m = this.current.def.move && Loadout.armed() ? this.current.def.move(this.current) : null;
         // Run items: move speed and fire rate for the held weapon (1 with no items).
         Player.moveScale = (m ? m.scale : 1) * Items.mod('speed', this.current.id) * Twists.moveScale();
         this.current.rateScale = Items.mod('rate', this.current.id) * Twists.rateScale();
@@ -260,8 +265,12 @@ const Arsenal = {
         }
         renderer.render(scene, camera);
         Perf.pass();
-        if (!Players.local.down && !cine) {
+        if (!Players.local.down && !cine && Loadout.armed()) {
+            // Nothing in the room is on the gun's layer: hidden, the renderer need not walk through it again.
+            const room = Game.room.group;
+            room.visible = false;
             this.view.render(renderer, scene);
+            room.visible = true;
             Perf.pass();
         }
         if (cine) {
@@ -317,11 +326,12 @@ const Arsenal = {
             'letter-spacing:.03em;text-shadow:var(--hud-shadow)';
         const shield = '<svg data-g viewBox="0 0 16 18" style="width:13px;height:15px;vertical-align:-2px;margin-right:5px;display:none">' +
             '<path d="M8 1 L15 4 V9 C15 13 12 16 8 17 C4 16 1 13 1 9 V4 Z" fill="#9fc3d8" fill-opacity=".35" stroke="#cfe6f2" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-        el.innerHTML = '<div data-n style="opacity:.8"></div><div><span data-a style="font-size:1.875rem;font-weight:700"></span> ' + shield + '<span data-m style="opacity:.6"></span></div>' +
+        el.innerHTML = '<div data-w class="wRow"></div><div data-n style="opacity:.8"></div><div><span data-a style="font-size:1.875rem;font-weight:700"></span> ' + shield + '<span data-m style="opacity:.6"></span></div>' +
             '<div style="height:3px;background:#fff3;margin-top:4px"><i data-r style="display:block;height:100%;width:0"></i></div>';
         (hud || document.body).appendChild(el);
         this.hudEl = el;
         this.hud = {
+            row: el.querySelector('[data-w]'),
             name: el.querySelector('[data-n]'),
             ammo: el.querySelector('[data-a]'),
             mag: el.querySelector('[data-m]'),
@@ -343,11 +353,12 @@ const Arsenal = {
                 el.textContent = value;
             }
         };
-        const display = Players.local && Players.local.down ? 'none' : '';
+        const display = (Players.local && Players.local.down) || !Loadout.armed() ? 'none' : '';
         if (h._display !== display) {
             h._display = display;
             this.hudEl.style.display = display;
         }
+        Loadout.drawRow(h.row);
         put('name', h.name, w.name + (w.def.altName ? '  ·  RMB ' + w.def.altName : ''));
         put('ammo', h.ammo, w.noAmmo ? '' : w.endless ? '\u221e' : String(w.ammo));
         put('mag', h.mag, w.noAmmo ? (w.def.status ? w.def.status(w) : '') : '/ ' + w.stats.mag);

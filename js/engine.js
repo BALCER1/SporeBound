@@ -4,7 +4,8 @@ const camera = new THREE.PerspectiveCamera(CONFIG.fov, innerWidth / innerHeight,
 camera.rotation.order = 'YXZ';
 // `let`: replaced by `rebuildRenderer` when antialiasing changes. Code must read `renderer` (and
 // `renderer.domElement`) when it needs it, never keep its own reference.
-let renderer = new THREE.WebGLRenderer({ antialias: DETAIL.antialias });
+// `powerPreference` asks for the faster graphics card of a laptop that has two (a hint: browsers may ignore it).
+let renderer = new THREE.WebGLRenderer({ antialias: DETAIL.antialias, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.prepend(renderer.domElement);
@@ -15,7 +16,7 @@ document.body.prepend(renderer.domElement);
 // connection carry on untouched.
 function rebuildRenderer(antialias) {
     const old = renderer;
-    const next = new THREE.WebGLRenderer({ antialias });
+    const next = new THREE.WebGLRenderer({ antialias, powerPreference: 'high-performance' });
     next.setPixelRatio(old.getPixelRatio());
     next.setSize(innerWidth, innerHeight);
     next.domElement.style.cssText = old.domElement.style.cssText;
@@ -326,6 +327,7 @@ class RoomBuilder {
     deco(x, y, z, w, h, d, color) {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.mat(color));
         mesh.position.set(x, y + h / 2, z);
+        mesh.userData.fixed = true;     // merged by `merge`: a piece that changes later must clear this
         this.group.add(mesh);
         return mesh;
     }
@@ -363,6 +365,70 @@ class RoomBuilder {
             this.solid(x, y, z, w, h, d);
         }
         return mesh;
+    }
+    // Called once the room is built: every fixed piece (`userData.fixed`, flat coloured) is drawn as one
+    // mesh with its colour in the vertices, instead of a draw call each. The pieces themselves go into a
+    // hidden group: the renderer skips it whole, but rays still hit them (three.js ignores `visible`
+    // there), so impacts, floor colours and footprints work as before. They never move again.
+    merge() {
+        const list = [];
+        this.group.updateMatrixWorld(true);
+        this.group.traverse(o => {
+            if (o.isMesh && o.userData.fixed) {
+                list.push(o);
+            }
+        });
+        if (list.length < 2) {
+            return;
+        }
+        // Drawn small to large, so what stands in front of a wall hides that part of the wall.
+        const size = m => m.geometry.parameters.width * m.geometry.parameters.height * m.geometry.parameters.depth;
+        list.sort((a, b) => size(a) - size(b));
+        let verts = 0;
+        let count = 0;
+        for (const m of list) {
+            verts += m.geometry.attributes.position.count;
+            count += m.geometry.index.count;
+        }
+        const pos = new Float32Array(verts * 3);
+        const nor = new Float32Array(verts * 3);
+        const col = new Float32Array(verts * 3);
+        const index = new Uint32Array(count);
+        const v = new THREE.Vector3();
+        const nm = new THREE.Matrix3();
+        let at = 0;
+        let ix = 0;
+        for (const m of list) {
+            const P = m.geometry.attributes.position;
+            const N = m.geometry.attributes.normal;
+            const I = m.geometry.index;
+            const c = m.material.color;
+            nm.getNormalMatrix(m.matrixWorld);
+            for (let i = 0; i < I.count; i++) {
+                index[ix++] = I.getX(i) + at;
+            }
+            for (let i = 0; i < P.count; i++, at++) {
+                v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).toArray(pos, at * 3);
+                v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(nor, at * 3);
+                c.toArray(col, at * 3);
+            }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        geo.setIndex(new THREE.BufferAttribute(index, 1));
+        const all = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+        all.raycast = () => {};
+        all.renderOrder = 1;            // after the enemies in front of it
+        const parts = new THREE.Group();
+        parts.visible = false;
+        this.group.add(parts, all);
+        for (const m of list) {
+            parts.attach(m);
+        }
+        parts.updateMatrixWorld(true);
+        parts.updateMatrixWorld = () => {};
     }
     dispose() {
         scene.remove(this.group);

@@ -13,6 +13,20 @@ export default async function (t) {
         Coop.inventory({ g: [[cards[1], 0, 0, 0]] }, 'G');
         r.push(['a guest keeps the card it picked', Items.party.G.length === 1]);
 
+        const arm = (r, w, d = 1) => Net.handlers.arm({ t: 'arm', r, w, d }, 'G');
+        const offer = Loadout.startOffer('G');
+        const wrong = Weapons.order.find(id => !offer.includes(id));
+        [wrong, offer[0], offer[1], offer[2]].forEach(id => arm('0:0', id));
+        r.push(['a guest gets two weapons of its own offer', Loadout.of('G').join() === offer.slice(0, 2).join()]);
+        const half = RunMap.layers[CONFIG.loadout.layer][0];
+        const [one, two] = Loadout.offer(T.key(half), 'G');
+        arm(T.key(half), one);
+        half.visited = true;
+        arm(T.key(half), one);
+        arm(T.key(half), two);
+        r.push(['and one more from the elite room half way, once it is reached', half.type === 'elite' && Loadout.of('G').join() === [offer[0], offer[1], one].join()]);
+        r.push(['shots with a weapon it does not have do not count', !Loadout.allows('G', two) && Loadout.allows('G', one)]);
+
         G.inRoom = G.spin = true;
         G.spinT = performance.now() / 1000;
         r.push(['enemies stay slowed while a guest has the twist cards up', Twists.enemyClock() < 1]);
