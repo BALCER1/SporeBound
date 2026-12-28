@@ -64,6 +64,14 @@ export default async function (t) {
     }))).then(a => a.filter(Boolean)));
     t.equal('every item picture loads', missing, []);
 
+    t.equal('weapons stick to a few colours', await t.page(() => Weapons.order.filter(id => {
+        const skin = Object.values(Weapons.create(id, {}).b.mats).find(m => m.map);
+        const c = skin && skin.map.image;
+        const all = new Set(c ? new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer) : []);
+        all.delete(0);
+        return all.size < 5 || all.size > 25;
+    })), []);
+
     await t.page(() => {
         Settings.set('fov', 100);
         const s = JSON.parse(localStorage.getItem('sporebound.settings'));

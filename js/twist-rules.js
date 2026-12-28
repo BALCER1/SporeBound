@@ -74,7 +74,12 @@ const TwistKit = {
         if (!this.texs.has(name)) {
             // Straight to the graphics card once it is here, not on the first frame that shows it.
             const t = new THREE.TextureLoader().load(this.path(name), x => renderer.initTexture(x));
-            t.anisotropy = 4;
+            if (name.startsWith('weapons/')) {
+                // Pixel art: the weapons' effects are a few dozen pixels wide.
+                t.magFilter = THREE.NearestFilter;
+            } else {
+                t.anisotropy = 4;
+            }
             this.texs.set(name, t);
         }
         return this.texs.get(name);
@@ -1278,7 +1283,7 @@ class TwistFriendMind extends HiveMind {
             // Shots, not what is in the magazine: reloading early does not put it off.
             s.used += Math.max(0, s.ammo - w.ammo);
             s.ammo = w.ammo;
-            if (!foes || me().down || Game.state !== 'playing' || this.left(s) > 0) {
+            if (!foes || me().down || Game.state !== 'playing' || this.left(s) > 0 || (w.def.busy && w.def.busy(w))) {
                 return;
             }
             // Long enough to see the last one land.

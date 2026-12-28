@@ -1,8 +1,7 @@
-// Coilspark Wand: a crooked wooden wand with a turned handle, wound with copper wire that
-// spits sparks, right hand only.
+// Coilspark Wand: a long two-pronged fork on a short grip that sparks jump across, right hand only.
 //   LMB   held: sparks that bend a little toward an enemy near the crosshair and jump on to two more.
 //   RMB   blink: a short hop along the floor the way you look, through enemies but not through walls.
-// One wire glows as brightly as there is mana left. Mana, sparks, chains and blinks: js/magic.js.
+// The marks on its prongs light up from the bottom, as many as there is mana left. Mana, sparks, chains and blinks: js/magic.js.
 Weapons.register('wand', Magic.def({
     name: 'Coilspark Wand',
     altName: 'Blink',
@@ -25,7 +24,7 @@ Weapons.register('wand', Magic.def({
     altEvery: 1.5,
     altSprint: true,
     noise: 22,
-    color: 0x7cc8ff,
+    color: 0x9dbfcc,
     hands: { right: 'grip' },
     rest: [-0.62, 0.12, 0.06, 0, 0, 0],
     moves: {
@@ -33,82 +32,151 @@ Weapons.register('wand', Magic.def({
         blink: [[0.07, [-0.1, 0.3, 0.5, 0.03, -0.09, 0.08], 'outCubic'], [0.18, [-1.0, -0.1, -0.2, -0.02, 0.03, -0.1]], [0.45, null]]
     },
 
-    // The shaft: its middle line, a little crooked like the twig it was, and its thickness, by height.
-    bend(y) {
-        return [0.0035 * Math.sin(y * 21 - 1.9), 0.003 * Math.sin(y * 27 - 2.6)];
-    },
-    thick(y) {
-        return 0.0108 - 0.0068 * (y - 0.09) / 0.28;
-    },
+    // The prongs: how far from the middle, half as thick, from what height to what height, pixels (metres).
+    FORK: { x: 0.0385, r: 0.01125, y0: 0.142, y1: 0.395, tip: 0.372, px: 0.0045 },
+    // The marks up each prong, three pixels wide and five tall (rows from the top), one pair per step of mana.
+    MARKS: ['..x.x.x...x.x..', 'x..x..xxx..x..x', '.x..x.x.x.x..x.', 'x.x.x..x..x..x.', '.x.x.x.x.x...x.', 'x...x...x.x.x..'],
+    // Their light: the core's colour and the halo's, pixels the halo reaches past a mark.
+    NEON: { core: 0xd2f8ff, halo: 0x0a7dff, reach: 4 },
 
-    // A crooked walnut wand with a carved handle and a bone pommel, bound in copper wire. One of the wires
-    // is live. Pictures: media/weapons/skin/wand.png.
+    // Two long square prongs of dark silver with slanted ends, on a dark iron yoke with a pair of horns curling down
+    // over a short leather grip and a round pommel. A little copper coil round its neck. The marks on the prongs are
+    // live: neon blue, as many as there is mana left.
     build(b) {
-        const low = b.lod === 'potato';
-        const skin = b.skin();
-        const m = { skin, glow: b.glow('glow', 0x8fd4ff, 0.8, { emissive: 0x2f9bff }) };
+        const F = this.FORK;
+        const T = F.px;
+        const px = new PixelSkin(b, {
+            texel: T,
+            mats: {
+                silver: { ramp: [0x1c242b, 0x2c373f, 0x414e57, 0x5d6b73, 0x828f94], pat: 'steel' },
+                iron: { ramp: [0x25282c, 0x393e43, 0x51585c, 0x6d7576, 0x8d9593] },
+                copper: { ramp: [0x4d342b, 0x6e4c3e, 0x906755, 0xad8572, 0xc6a695] },
+                leather: { ramp: [0x2c1f1d, 0x432e2a, 0x5b403a, 0x74564e, 0x8e6f65], pat: 'wrap' }
+            }
+        });
+        const m = { skin: px.skin(), glow: b.glow('glow', 0x10303a, 1, { emissive: this.NEON.core }) };
         const model = b.part(b.group());
-        const turned = (pts, band, u, seg = 12) => b.paint(b.lathe(pts, skin, model, null, null, { seg }), band, { swap: true, u: [0, u], fold: 2 });
-        // ---- handle: carved in vines, between a bone knob and a copper collar
-        turned([[0.0005, -0.127], [0.008, -0.124], [0.0145, -0.114], [0.0135, -0.103], [0.0092, -0.094]], 'bone', 0.2, 10);
-        turned([[0.0092, -0.094], [0.0142, -0.084], [0.0172, -0.05], [0.0172, -0.012], [0.0152, 0.03], [0.0112, 0.056]], 'carved', 0.9, 14);
-        turned([[0.0112, 0.055], [0.0178, 0.06], [0.0178, 0.069], [0.0125, 0.0725], [0.0158, 0.078], [0.0158, 0.086], [0.0105, 0.092]], 'copper', 0.2, 12);
-        // ---- shaft, with knots where twigs once were
-        const line = [];
-        for (let i = 0; i <= 9; i++) {
-            const y = 0.085 + 0.287 * i / 9;
-            const [x, z] = this.bend(y);
-            const r = this.thick(y);
-            line.push([x, y, z, r, r]);
+        const up = [0, 1, 0];
+        // ---- pommel: a thick disc with a copper middle, a nub under it
+        const oct = { cut: 0.58, ends: true };
+        px.prism([[0, -0.117, 0.0085, 0.0205, 0.0205], [0, -0.117, -0.0085, 0.0205, 0.0205]], 'iron', model, oct);
+        px.prism([[0, -0.117, 0.011, 0.0105, 0.0105], [0, -0.117, -0.011, 0.0105, 0.0105]], 'copper', model, oct);
+        px.prism([[0, -0.134, 0, 0.0085, 0.0075], [0, -0.148, 0, 0.0045, 0.0045]], 'iron', model, { cut: 0.4, axis: [0, -1, 0], ends: true });
+        // ---- grip
+        px.prism([[0, -0.098, 0, 0.011, 0.011], [0, -0.05, 0, 0.0155, 0.0155], [0, 0.0, 0, 0.0155, 0.0155], [0, 0.045, 0, 0.0115, 0.0115]], 'leather', model, { cut: 0.5 });
+        for (const y of [-0.097, 0.043]) {
+            px.prism([[0, y, 0, 0.0155, 0.0145], [0, y + 0.011, 0, 0.0155, 0.0145]], 'iron', model, { cut: 0.5, axis: up, ends: true });
         }
-        b.loft(line, 'walnut', model, { rows: 11, radial: 8, ends: true });
-        for (const [y, a] of [[0.165, 0.7], [0.235, 3.6], [0.3, 1.9]]) {
-            const [x, z] = this.bend(y);
-            const r = this.thick(y);
-            b.root([[x, y - 0.012, z], [x + Math.cos(a) * r, y, z + Math.sin(a) * r], [x + Math.cos(a) * r * 2.3, y + 0.013, z + Math.sin(a) * r * 2.3]], r * 0.8, r * 0.42, model, { band: 'walnut', seg: 4, radial: 5 });
+        // ---- neck with the coil, horns, yoke
+        px.prism([[0, 0.05, 0, 0.0085, 0.0085], [0, 0.112, 0, 0.0085, 0.0085]], 'iron', model, { cut: 0.4, base: -1 });
+        for (let i = 0; i < 3; i++) {
+            const y = 0.0595 + i * 0.0085;
+            px.prism([[0, y, 0, 0.0145, 0.0145], [0, y + 0.0055, 0, 0.0145, 0.0145]], 'copper', model, { cut: 0.58, axis: up, ends: true, base: i % 2 });
         }
-        // ---- wire: `turns` round the shaft from one height to another, lying on the wood
-        const wind = (y0, y1, turns, off, r, live, ends = []) => {
-            const pts = [];
-            const n = Math.ceil(turns * 8);
-            for (let i = 0; i <= n; i++) {
-                const y = y0 + (y1 - y0) * i / n;
-                const a = off + i / 8 * Math.PI * 2;
-                const [x, z] = this.bend(y);
-                const R = this.thick(y) + r * 0.7;
-                pts.push([x + Math.cos(a) * R, y, z + Math.sin(a) * R]);
-            }
-            // The same number of pieces a turn at every quality, or it would cut through the wood.
-            const seg = (turns + ends.length * 0.5) * (low ? 5 : 8) * 1000 / b.n(1000);
-            if (live) {
-                delete b.tube(pts.concat(ends), r, r, m.glow, model, { seg, radial: 4 }).userData.tube;
-            } else {
-                b.root(pts.concat(ends), r, r, model, { band: 'copper', seg, radial: 4 });
-            }
-        };
-        // A tight binding above the collar is a painted sleeve; the same wire goes on up the shaft.
-        const [bx, bz] = this.bend(0.112);
-        b.loft([[bx, 0.095, bz, 0.0118, 0.0118], [bx, 0.098, bz, 0.014, 0.014], [bx, 0.126, bz, 0.0132, 0.0132], [bx, 0.129, bz, 0.011, 0.011]], 'copper', model, { rows: 4, radial: 10, u: 0.35 });
-        wind(0.128, 0.335, 5.5, 0, 0.0021, false);
-        wind(0.335, 0.356, low ? 2 : 3.5, Math.PI, 0.0021, false, [[-0.014, 0.366, 0.004], [-0.02, 0.382, 0.002]]);
-        wind(0.13, 0.334, 5.5, Math.PI, 0.0016, true);                       // the live one: as bright as there is mana
-        b.root([[0.0125, 0.1, 0], [0.026, 0.088, 0.006], [0.031, 0.068, 0.002], [0.025, 0.055, -0.004]], 0.0024, 0.0018, model, { band: 'copper', seg: 7, radial: 4 });
-        // ---- a charm on a thread
-        const charm = b.part(b.group(model, [0, 0.057, 0.0135]));
-        b.bit('charm', 0.02, charm, null, [0, 0.35, 0], { hang: true });
-        const [tx, tz] = this.bend(0.372);
-        const tip = b.group(model, [tx, 0.372, tz]);
+        for (const s of [1, -1]) {
+            px.bar([[s * 0.004, 0.092, 0], [s * 0.03, 0.1, 0.002], [s * 0.052, 0.088, 0.003], [s * 0.063, 0.064, 0.003], [s * 0.062, 0.036, 0.002]], 0.0078, 0.0012, 'iron', model, { sides: 4, ends: [false, true] });
+            px.bar([[0, 0.106, 0], [s * 0.02, 0.107, 0], [s * 0.04, 0.119, 0], [s * F.x, 0.137, 0]], 0.0095, 0.0085, 'iron', model, { sides: 6 });
+            px.prism([[s * F.x, 0.131, 0, 0.0155, 0.0155], [s * F.x, 0.147, 0, 0.0155, 0.0155]], 'copper', model, { cut: 0.3, axis: up, ends: true });
+            // ---- the prong, its end cut on a slant; the marks' dark beds are drawn on it
+            const bed = c => c.side === 1 || c.side === 3 ? this.mark(c.side === 1 ? 4 - c.y : c.y, c.x) ? { step: 0 } : 0 : 0;
+            px.prism([[s * F.x, F.y0, 0, F.r, F.r], [s * F.x, F.y1 - 0.016, 0, F.r, F.r], [s * (F.x + F.r * 0.9), F.y1, 0, F.r * 0.1, F.r]], 'silver', model, { axis: up, ends: true, draw: bed });
+        }
+        px.prism([[0, 0.112, 0, 0.0085, 0.0075], [0, 0.126, 0, 0.006, 0.006], [0, 0.145, 0, 0.0008, 0.0008]], 'iron', model, { cut: 0.3, axis: up, base: 1 });
+        // ---- the lit marks, a pair per step
+        const lit = this.MARKS.map((x, n) => b.part(b.mesh(this.marks(n), m.glow, model)));
+        const tip = b.group(model, [0, F.tip, 0]);
         b.grip('grip', model, [0, -0.015, 0], { fingers: [-0.15, 0.55, -0.82], back: [1, 0.1, -0.1], around: 0.016, curl: 1 });
-        b.bake(model, low ? 0.6 : 1);
-        return { model, tip, charm, muzzle: tip, m };
+        px.finish(model);
+        return { model, tip, muzzle: tip, lit, m };
     },
 
-    // Pictures: a flicker of light on the tip and arcs that jump off the wire (`arcs`).
+    // Whether the pixel in column `i` (0-4 across a prong) and row `j` (up from its foot) belongs to a mark.
+    mark(i, j) {
+        const n = Math.floor((j - 3) / 8);
+        const row = 4 - (j - 3 - n * 8);
+        return i > 0 && i < 4 && n >= 0 && n < this.MARKS.length && row >= 0 && this.MARKS[n][row * 3 + i - 1] === 'x';
+    },
+
+    // Mark `n` as squares lying just on both flats of both prongs.
+    marks(n) {
+        const F = this.FORK;
+        const T = F.px;
+        const pos = [];
+        for (let j = 3 + n * 8; j < 8 + n * 8; j++) {
+            for (let i = 1; i < 4; i++) {
+                if (this.mark(i, j)) {
+                    for (const s of [1, -1]) {
+                        const [x0, y0] = [s * F.x - F.r + i * T, F.y0 + j * T];
+                        for (const z of [F.r + 0.0006, -F.r - 0.0006]) {
+                            const q = [[x0, y0, z], [x0 + T, y0, z], [x0 + T, y0 + T, z], [x0, y0 + T, z]];
+                            for (const k of z > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
+                                pos.push(...q[k]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        return g;
+    },
+
+    // The halo round every mark: one soft picture of them all, kept for the session, and a square of it over each mark.
+    // The squares are in the marks' order, so `pose` can draw as many as are lit.
+    halo() {
+        const F = this.FORK;
+        const E = this.NEON.reach;
+        const [cw, ch, n] = [3 + 2 * E, 5 + 2 * E, this.MARKS.length];
+        if (!this._halo) {
+            const canvas = document.createElement('canvas');
+            canvas.width = cw * n;
+            canvas.height = ch;
+            const ctx = canvas.getContext('2d');
+            for (let x = 0; x < cw * n; x++) {
+                for (let y = 0; y < ch; y++) {
+                    let sum = 0;
+                    [...this.MARKS[Math.floor(x / cw)]].forEach((q, i) => {
+                        const d = Math.hypot(x % cw - E - i % 3, y - E - Math.floor(i / 3));
+                        sum += q === 'x' ? 0.3 * Math.pow(Math.max(0, 1 - d / (E + 0.6)), 2) : 0;
+                    });
+                    const v = Math.round(255 * Math.min(1, sum));
+                    ctx.fillStyle = `rgb(${v},${v},${v})`;
+                    ctx.fillRect(x, y, 1, 1);
+                }
+            }
+            this._halo = new THREE.CanvasTexture(canvas);
+            this._halo.magFilter = THREE.NearestFilter;
+            this._halo.minFilter = THREE.LinearFilter;
+            this._halo.generateMipmaps = false;
+        }
+        const [pos, uv] = [[], []];
+        for (let k = 0; k < n; k++) {
+            const y = F.y0 + (5.5 + k * 8) * F.px;
+            const [w, h] = [cw * F.px / 2, ch * F.px / 2];
+            for (const s of [1, -1]) {
+                for (const z of [1, -1]) {
+                    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+                        pos.push(s * F.x + a * w * z, y + b * h, z * (F.r + 0.0014));
+                        uv.push((k + (a * z + 1) / 2) / n, (b + 1) / 2);
+                    }
+                }
+            }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this._halo, color: this.NEON.halo, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    },
+
+    // Pictures: a flicker of light between the ends and arcs that jump across the fork (`arcs`).
     dress(w) {
         const P = w.parts;
         P.star = TwistKit.pic('weapons/fx/spark', 'add', 'face');
         P.arcs = [0, 1, 2, 3].map(() => TwistKit.pic('weapons/fx/bolt', 'add', 'face'));
-        P.model.add(P.star, ...P.arcs);
+        P.halo = this.halo();
+        P.model.add(P.star, ...P.arcs, P.halo);
     },
 
     initExtra(w) {
@@ -175,8 +243,17 @@ Weapons.register('wand', Magic.def({
         Magic.lay(w, Magic.poseAt(w, this.rest, this.moves[w.lastMode], w.fireT, w.data.pose));
         const k = this.charge(w);
         const flick = 0.9 + 0.1 * Math.sin(w.time * 31) * Math.sin(w.time * 17);
-        w.parts.m.glow.emissiveIntensity = (0.05 + 0.75 * k) * flick + 1.2 * Math.max(0, 1 - w.fireT / 0.15);
-        w.parts.m.glow.color.setHex(0x8fd4ff).multiplyScalar(0.2 + 0.6 * k);
+        const P = w.parts;
+        const burst = Math.max(0, 1 - w.fireT / 0.15);
+        P.m.glow.emissiveIntensity = flick + 0.5 * burst;
+        let lit = 0;
+        P.lit.forEach((o, i) => {
+            o.visible = k > (i + 0.25) / P.lit.length;
+            lit += o.visible ? 1 : 0;
+        });
+        P.halo.visible = lit > 0;
+        P.halo.geometry.setDrawRange(0, lit * 24);
+        P.halo.material.opacity = Math.min(1, 0.8 * flick + 0.3 * burst);
         this.arcs(w, k);
     },
 
@@ -185,7 +262,8 @@ Weapons.register('wand', Magic.def({
         return w.remote ? 0.7 : Magic.free() ? 1 : Magic.mana / CONFIG.magic.mana;
     },
 
-    // Short arcs that jump off the wire and are gone again, more of them with more mana and after a cast.
+    // Short arcs that jump from prong to prong and are gone again, the last one off the ends. More of them with more
+    // mana and after a cast.
     // They lie in the model's space and turn their flat side to the camera.
     arcs(w, k) {
         const K = WeaponKit;
@@ -198,12 +276,18 @@ Weapons.register('wand', Magic.def({
             if (w.time > q.next) {
                 q.end = w.time + K.rand(0.05, 0.12);
                 q.next = q.end + K.rand(0.05, 0.6) * (1 - 0.85 * hot) / (0.3 + k);
-                const y = i ? K.rand(0.13, 0.37) : 0.372;
-                const [x, z] = this.bend(y);
-                q.a.set(x, y, z);
-                q.b.copy(K.sphereDir()).multiplyScalar(K.rand(0.05, 0.11) * (1 + 0.6 * hot));
-                q.b.y = Math.abs(q.b.y);
-                q.b.add(q.a);
+                const F = this.FORK;
+                const side = i % 2 ? 1 : -1;
+                if (i < 3) {
+                    const y = K.rand(0.18, F.y1 - 0.02);
+                    q.a.set(side * (F.x - F.r), y, 0);
+                    q.b.set(-side * (F.x - F.r), K.clamp(y + K.rand(-0.04, 0.05), 0.16, F.y1), 0);
+                } else {
+                    q.a.set(side * F.x, F.y1, 0);
+                    q.b.copy(K.sphereDir()).multiplyScalar(K.rand(0.05, 0.11) * (1 + 0.6 * hot));
+                    q.b.y = Math.abs(q.b.y);
+                    q.b.add(q.a);
+                }
                 q.wide = K.rand(0.02, 0.034);
             }
             const o = P.arcs[i];
@@ -232,7 +316,7 @@ Weapons.register('wand', Magic.def({
 
     effects(w, dt) {
         const K = WeaponKit;
-        // Sparks fly off the tip and the wire, and fall.
+        // Sparks fly off the ends and out of the gap, and fall.
         const n = w.fx.rate('idle', w.fireT < 0.15 ? 150 : 10 + 14 * this.charge(w), dt);
         for (let i = 0; i < n; i++) {
             const up = Math.random() < 0.6 ? 0 : K.rand(0, 0.24);

@@ -5,16 +5,14 @@
 // body passes within `throwCfg.hook` of the path is snagged, not only one the tip touches.
 Weapons.register('spear', {
     name: 'Rootbound Spear',
-    // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
-    segScale: { medium: 1.2, potato: 1.3 },
     altName: 'Throw',
-    about: { kind: 'Melee', main: 'A long, quick poke', alt: 'charge and throw it, and it heals you' },
+    about: { kind: 'Melee', main: 'A quick poke with a very long reach', alt: 'charge and throw it, and it heals you' },
     melee: true,
     noise: 9,
     offset: [0.29, -0.2, -0.2],
     sprintYaw: 0.3,
     stats: {
-        mag: 0, rate: 1.6, auto: true, damage: 55, pellets: 1, spread: 0, range: 4.2,
+        mag: 0, rate: 1.6, auto: true, damage: 55, pellets: 1, spread: 0, range: 5.6,
         hitDelay: 0.1, drawTime: 0.5,
         kick: { back: 0, up: 0.01, roll: 0.012 }
     },
@@ -37,8 +35,7 @@ Weapons.register('spear', {
     },
     // hits: lifesteal pokes a regrown spear carries, heal: HP per hit.
     lifesteal: { hits: 3, heal: 5 },
-    color: 0xff8f84,
-    inspect: { time: 3.6 },
+    color: 0xc68e82,
     hands: { left: 'front', right: 'rear' },
     // Left hand pointing ahead while the right hand throws, then pulled down and in as the throw
     // goes (rig space).
@@ -50,9 +47,13 @@ Weapons.register('spear', {
     FOLLOW: [-0.13, -0.15, -0.4, -0.38, 0.24, 0.12],
 
     R: 0.0155,
-    BLADE: [[0.011, 0], [0.017, 0.013], [0.038, 0.054], [0.05, 0.1], [0.048, 0.14], [0.037, 0.19], [0.021, 0.245], [0.0004, 0.3]],
-    BLADE_Z: -0.79,
+    // Half width of the blade by distance from its base, where its base is, how long and how flat it is.
+    BLADE: [[0.02, 0], [0.042, 0.03], [0.059, 0.08], [0.058, 0.13], [0.048, 0.23], [0.036, 0.34], [0.023, 0.45], [0.011, 0.55], [0.0004, 0.64]],
+    BLADE_Z: -0.99,
+    BLADE_LEN: 0.64,
     BLADE_FLAT: 0.2,
+    // Where the roots of the shaft swell into the knot that holds the head.
+    NECK: -0.84,
 
     // Blade half width at a distance `d` from its base, from the lathe profile.
     bladeR(d) {
@@ -66,92 +67,108 @@ Weapons.register('spear', {
         return 0;
     },
 
-    // Bleached driftwood in fringed hide, a knapped flint blade bound on with roots, feathers and beads
-    // under the coral cap that guards it. Pictures: media/weapons/skin/spear.png.
-    // Bleached driftwood in fringed hide, a knapped flint blade bound on with roots, feathers and beads
-    // under the coral cap that guards it. Pictures: media/weapons/skin/spear.png.
+    // A winged spear: three thick roots twisted into a long shaft, hide where the hands go. At the top they split open
+    // and grip a long flint point and a flint wing on each side of it (what makes it this spear), and a coral vein
+    // grows on from them up the middle.
     build(b) {
         const K = WeaponKit;
         const R = this.R;
         const low = b.lod === 'potato';
-        const skin = b.skin();
+        const CORAL = 0xa85a4c;
+        const px = new PixelSkin(b, {
+            texel: 0.005,
+            mats: {
+                root: { ramp: [0x3d342d, 0x5a4e43, 0x796b5c, 0x978876, 0xb3a591], pat: 'wood' },
+                flint: { ramp: [0x262c30, 0x3a4348, 0x525c60, 0x6f797b, 0x909897], pat: 'steel' },
+                hide: { ramp: [0x2f2622, 0x463933, 0x5f4e46, 0x7a675d, 0x958278], pat: 'wrap' },
+                coral: { ramp: [0x5f3632, 0x83504a, 0xa56d64, 0xbf8d82, 0xd4ada2] }
+            }
+        });
         const m = {
-            skin,
-            wood: b.skin('wood', 0xff6f63),
-            tendril: b.glow('tendril', 0xff5f52, 0.8, { color: 0xc04a3e, roughness: 0.5 }),
-            web: b.glow('web', 0xff6a5d, 0.5, { color: 0xb0473c, roughness: 0.6 }),
-            claw: b.glow('claw', 0xff6a5d, 0.25, { color: 0xf1e2d4, roughness: 0.35, metalness: 0.2 }),
-            halo: new THREE.MeshBasicMaterial({ color: 0xff5a4c, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })
+            skin: px.skin(),
+            wood: px.skin('wood', 0x7a3a30),
+            tendril: b.glow('tendril', 0x6b3029, 0.8, { color: 0x9a5247, roughness: 0.9 }),
+            web: b.glow('web', 0x5a2822, 0.5, { color: 0x8d4b41, roughness: 0.9 }),
+            claw: px.skin('claw', CORAL),
+            halo: new THREE.MeshBasicMaterial({ color: 0xa8493d, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })
         };
         m.hair = m.tendril;
+        m.claw.emissiveIntensity = 0;
         // Emissive the claws keep on the thrown copy (`flyingMesh` resets the rest to 0).
-        m.claw.userData.flyGlow = 0.6;
+        m.claw.userData.flyGlow = 0.25;
         const model = b.part(b.group(null, null, [0.066, 0.096, 0.45]));
         // `body` is the spear itself (cloned when thrown, filled in when it regrows); `veins` holds
         // the lifesteal tendrils.
         const body = b.part(b.group(model));
         const veins = b.part(b.group(model));
-        // Tubes that never grow can be merged by MeshBatch (it skips meshes with userData.tube).
-        const fixed = mesh => {
-            delete mesh.userData.tube;
-            return mesh;
-        };
+        const ahead = [0, 0, -1];
 
-        // ---- shaft: a branch with a few knots, a cap on its end
-        const shaft = b.loft([[0, 0, 0.36, R * 0.95, R * 0.95], [0.001, 0, 0.27, R * 1.12, R * 1.08], [0, 0, 0.17, R * 0.96, R * 0.96], [0, 0, -0.17, R, R], [0, 0, -0.35, R * 0.98, R * 0.98], [-0.001, 0.0005, -0.44, R * 1.2, R * 1.12], [0, 0, -0.52, R * 0.97, R * 0.97], [0, 0, -0.7, R * 1.05, R * 1.05]],
-            'drift', body, { rows: 14, radial: 9, u: 3.2 });
-        shaft.material = m.wood;
-        b.toadcap(0.026, 0.019, body, [0, 0, 0.352], [Math.PI / 2, 0, 0], { seg: 14, u: 0.7 });
-
-        // ---- hide where the hands go
-        for (const [z0, z1] of [[0.16, 0], [-0.16, -0.34]]) {
-            b.loft([[0, 0, z0, R + 0.001, R + 0.001], [0, 0, z0 - 0.006, R + 0.0055, R + 0.0055], [0, 0, z0 - 0.03, R + 0.0042, R + 0.0042], [0, 0, z1 + 0.03, R + 0.0042, R + 0.0042], [0, 0, z1 + 0.006, R + 0.0055, R + 0.0055], [0, 0, z1, R + 0.001, R + 0.001]],
-                'hide', body, { rows: 9, radial: 10, u: 1 });
-        }
-        b.bit('rootlets', 0.1, body, [0, -R * 0.7, 0.215], [0, Math.PI / 2, 0], { hang: true, h: 0.03 });
-
-        // ---- socket bound in roots, two of them creeping back down the shaft
-        b.loft([[0, 0, -0.625, R, R], [0, 0, -0.64, 0.0215, 0.0215], [0, 0, -0.72, 0.0225, 0.0225], [0, 0, -0.775, 0.017, 0.0145], [0, 0, -0.81, 0.013, 0.007]],
-            'hide', body, { rows: 6, radial: 10, u: 0.8, tint: 0xd8c0b0 });
-        for (let k = 0; k < 2; k++) {
+        // ---- the shaft: roots wound round each other, thicker toward the head, their cut ends at the back
+        for (let k = 0; k < 3; k++) {
             const pts = [];
-            for (let i = 0; i <= 14; i++) {
-                const a = k * Math.PI + i * 1.15;
-                pts.push([Math.cos(a) * 0.0225, Math.sin(a) * 0.0225, -0.632 - i * 0.0068]);
+            for (let i = 0; i <= 20; i++) {
+                const t = i / 20;
+                const a = k * 2.094 + t * Math.PI * 2 * 2.9;
+                const r = 0.0085 + 0.0045 * Math.max(0, t - 0.75) * 4 + 0.0012 * Math.sin(i * 2.3 + k * 2);
+                pts.push([Math.cos(a) * r, Math.sin(a) * r, 0.385 - 0.02 * k - t * (1.295 - 0.02 * k)]);
             }
-            for (let i = 1; i <= 3; i++) {
-                pts.unshift([Math.cos(k * Math.PI - i * 0.35) * (R + 0.002), Math.sin(k * Math.PI - i * 0.35) * (R + 0.002), -0.632 + i * (0.05 + k * 0.02)]);
+            px.bar(pts, 0.0095, 0.0125, 'root', body, { ends: true, mat: m.wood, base: k === 1 ? -1 : k === 2 ? 1 : 0 });
+        }
+        for (const [z0, z1] of [[0.16, 0], [-0.16, -0.34]]) {
+            px.prism([[0, 0, z0, R + 0.005, R + 0.005], [0, 0, z1, R + 0.005, R + 0.005]], 'hide', body, { cut: 0.58, ends: true });
+        }
+
+        // ---- the head: a knot, and the roots that come out of it, round the blade's sides and back onto its flat
+        const guard = b.part(b.group(body, [0, 0, this.BLADE_Z + 0.07]));
+        px.prism([[0, 0, 0.07, 0.019, 0.019], [0, 0, 0.03, 0.031, 0.028], [0, 0, -0.03, 0.034, 0.028], [0, 0, -0.075, 0.026, 0.02]], 'root', guard, { cut: 0.58, ends: true, base: -1, draw: c => c.side !== 'end' && (c.x + c.y * 2) % 7 < 2 ? -1 : 0 });
+        const claw = (sx, sy, len, r, base) => {
+            const pts = [[0.014 * sx, 0.012 * sy, 0.05], [0.03 * sx, 0.018 * sy, 0]];
+            for (let i = 0; i <= 4; i++) {
+                const d = (i / 4) * len;
+                const w = this.bladeR(d);
+                // Along the blade's side, then the tip hooks in over the flat.
+                const x = i < 4 ? w * 0.92 + 0.003 : w * 0.66;
+                pts.push([x * sx, sy * (0.004 + w * this.BLADE_FLAT * (i < 4 ? 0.35 : 0.6) + r * 0.45), -0.07 - d]);
             }
-            b.root(pts, 0.0018, 0.0042, body, { band: 'root', seg: 46, radial: 5 });
-        }
-        const guard = b.part(b.toadcap(0.04, 0.018, body, [0, 0, -0.735], [-Math.PI / 2, 0, 0], { seg: 18, flat: 0.55 }));
-        b.toadcap(0.024, 0.012, body, [0.003, 0.002, -0.752], [-Math.PI / 2 + 0.15, 0, 0.1], { seg: 12, flat: 0.55, gills: false, from: 0.3, u: 0.6 });
-
-        // ---- the blade: two chipped faces, sharp down both sides
-        const blade = b.part(b.group(body, [0, 0, this.BLADE_Z]));
-        const rows = [];
-        const n = low ? 7 : 13;
-        for (let i = 0; i <= n; i++) {
-            const d = 0.3 * i / n;
-            const r = Math.max(0.0004, this.bladeR(d));
-            // Flakes knocked out of the edges, never the same on both sides.
-            const chip = s => (i > 1 && i < n - 1 && (i + s) % 3 === 0 ? 0.88 : 1);
-            rows.push([d, -r * chip(0), r * chip(1), r * this.BLADE_FLAT + 0.001]);
-        }
-        b.blade(rows, 'flint', blade, { double: true, metres: 0.32, rot: [-Math.PI / 2, 0, 0] });
-
-        // ---- feathers and beads tied on below the cap
-        const ties = [];
-        const hang = (name, w, p, yaw) => {
-            const g = b.part(b.group(body, p));
-            b.bit(name, w, g, null, [0, yaw, 0], { hang: true });
-            ties.push(g);
+            px.bar(pts, r, r * 0.4, 'root', guard, { ends: true, base });
         };
-        hang('feathers', 0.075, [0.012, -0.017, -0.655], 1.2);
-        if (!low) {
-            hang('feathers', 0.06, [-0.014, -0.016, -0.68], -1.0);
+        claw(1, 1, 0.19, 0.0145, 1);
+        claw(-1, 1, 0.13, 0.0135, 0);
+        claw(1, -1, 0.12, 0.013, -1);
+        claw(-1, -1, 0.2, 0.0135, 0);
+        // The wings: flat like the blade, swept forward to a point, a root grown out along the back of each.
+        for (const s of [1, -1]) {
+            const wing = b.group(guard, [0, 0, -0.015]);
+            // Its length runs out to the side, its edge faces ahead.
+            wing.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(s, 0, 0), new THREE.Vector3(0, -s, 0)));
+            px.blade([
+                [0.015, -0.03, 0.036, 0.011, 0.008], [0.055, -0.024, 0.036, 0.0095, 0.01], [0.095, -0.006, 0.043, 0.0075, 0.02],
+                [0.13, 0.024, 0.06, 0.0055, 0.042], [0.158, 0.06, 0.082, 0.0035, 0.071], [0.176, 0.108, 0.109, 0.001, 0.1085]
+            ], 'flint', wing, { base: 1, draw: c => c.part === 'edge' && c.edge < 1 ? 1 : 0 });
+            px.bar([[0.012 * s, 0, 0.045], [0.04 * s, 0.002, 0.026], [0.082 * s, 0.002, 0.004], [0.117 * s, 0.001, -0.022]], 0.0135, 0.0045, 'root', guard, { ends: true, base: s > 0 ? 0 : 1 });
         }
-        hang('beads', 0.026, [-0.012, -0.016, -0.63], 0.5);
+
+        // ---- the blade: knapped flint, sharp down both sides, the coral vein along its ridge with short branches
+        const blade = b.part(b.group(body, [0, 0, this.BLADE_Z]));
+        const notch = { 2: 1.03, 3: 0.98, 4: 1.04, 5: 0.96 };
+        px.prism(this.BLADE.map(([r, d], i) => [0, 0, -d, Math.max(0.0006, r * (notch[i] || 1)), r * this.BLADE_FLAT + 0.0015]), 'flint', blade, {
+            diamond: true, axis: ahead, base: 1,
+            draw: c => {
+                const in_ = c.wide - c.edge;
+                const v = c.x % 14;
+                if (c.x > 2 && c.x < 100 && (in_ < 2.2 || (v < 7 && in_ < 7 && Math.abs(Math.floor(in_) - v - 1) < 1))) {
+                    return { mat: 'coral', step: in_ < 2.2 ? 3 : 2 };
+                }
+                return c.edge < 1 ? 1 : c.edge < 3 && (c.edge === 1 || c.r(Math.floor(c.x / 3), 0, 9) > 0.45) ? 0 : -1;
+            }
+        });
+
+        // ---- two loose rootlets that hang and swing below the head
+        const ties = [[0.012, this.NECK, 0.075], [-0.01, this.NECK + 0.045, 0.055]].map(([x, z, len]) => {
+            const t = b.part(b.group(body, [x, -0.016, z]));
+            px.bar([[0, 0.004, 0], [0.004, -len * 0.5, 0.006], [-0.003, -len, 0]], 0.0045, 0.0015, 'root', t, { sides: 4, ghost: true, ends: [false, true] });
+            return t;
+        });
 
         // Lifesteal tendrils: three glowing spirals from just ahead of the front hand to the socket,
         // two carrying on along the blade's ridges, each with a halo, beads and hairs.
@@ -159,27 +176,27 @@ Weapons.register('spear', {
         const nodes = [];
         const hairs = [];
         const z0 = -0.36;
-        const z1 = -0.79;
+        const z1 = this.BLADE_Z - 0.02;
         const nodeGeo = new THREE.OctahedronGeometry(1, 0);
         for (let k = 0; k < 3; k++) {
             const pts = [];
-            const steps = 44;
+            const steps = 56;
             for (let i = 0; i <= steps; i++) {
                 const t = i / steps;
                 const z = K.lerp(z0, z1, t);
-                const a = k * 2.094 + t * Math.PI * 2 * 3.2;
-                const r = (z < -0.62 ? 0.0265 : R + 0.004) + Math.sin(t * 31 + k) * 0.0009;
+                const a = k * 2.094 + t * Math.PI * 2 * 4.2;
+                const r = (z < this.NECK ? 0.036 : R + 0.006) + Math.sin(t * 31 + k) * 0.0009;
                 pts.push([Math.cos(a) * r, Math.sin(a) * r, z]);
             }
             if (k < 2) {
                 const s = k ? -1 : 1;
                 for (let i = 1; i <= 8; i++) {
-                    const d = (i / 8) * 0.25;
+                    const d = (i / 8) * 0.55;
                     const y = s * (this.bladeR(d) * this.BLADE_FLAT + 0.0032);
                     pts.push([Math.sin(i * 1.7 + k) * 0.002, y, this.BLADE_Z - d]);
                 }
             }
-            const t = b.tube(pts, 0.0052, k < 2 ? 0.0018 : 0.0028, m.tendril, veins, { seg: 96, radial: 5, seed: k * 7 });
+            const t = b.tube(pts, 0.0052, k < 2 ? 0.0018 : 0.0028, m.tendril, veins, { seg: 80, radial: 4, seed: k * 7 });
             const halo = b.tube(pts, 0.011, k < 2 ? 0.004 : 0.006, m.halo, veins, { seg: 76, radial: 4 });
             t.userData.halo = halo;
             t.visible = halo.visible = false;
@@ -216,16 +233,14 @@ Weapons.register('spear', {
         }
 
         const web = this.buildWeb(b, model, m.web);
-        const { hook, tines } = this.buildHook(b, model, m, fixed);
+        const { hook, tines } = this.buildHook(b, model, m, px);
 
-        const tip = b.group(model, [0, 0, this.BLADE_Z - 0.3]);
+        const tip = b.group(model, [0, 0, this.BLADE_Z - this.BLADE_LEN]);
         const muzzle = b.group(model, [0, 0, this.BLADE_Z - 0.2]);
         const rear = b.grip('rear', model, [0, 0, 0.08], { fingers: [-1, 0.25, 0], back: [0.25, 1, 0], around: R + 0.002, curl: 0.95 });
         const front = b.part(b.grip('front', model, [0, 0, -0.25], { fingers: [1, 0.3, 0], back: [0.3, -1, 0], around: R + 0.002, curl: 0.85 }));
         b.grip('reach', model, [0, 0, -0.53], { fingers: [1, 0.3, 0], back: [0.3, -1, 0], around: R + 0.002, curl: 0.8 });
-        // Open hand on the root binding below the socket, for the inspect.
-        b.grip('stroke', model, [0, 0, -0.6], { fingers: [1, 0.3, 0], back: [0.3, -1, 0], around: R + 0.006, curl: 0.3 });
-        b.bake(body, low ? 0.6 : 1);
+        px.finish(model);
         return { model, body, veins, web, hook, tines, blade, guard, tip, muzzle, rear, front, ties, tendrils, nodes, hairs, m };
     },
 
@@ -233,23 +248,20 @@ Weapons.register('spear', {
     // a root sheath and a forward barb) and six short thorns between them, angled forward. Each
     // sits on a hinge; `userData.tine` holds its swing (rotation.y) folded, open and clamped on a
     // hit. In the hand it grows out and opens while a throw charges; the thrown copy leaves open.
-    buildHook(b, model, m, fixed) {
+    buildHook(b, model, m, px) {
         const hook = b.group(model, [0, 0, this.BLADE_Z - 0.004]);
         hook.visible = false;
         b.part(hook);
         const tines = [];
         const n = 6;
+        const o = { sides: 4, ghost: true, bare: true, mat: m.claw };
         for (let i = 0; i < n; i++) {
             const a = ((i + 0.5) / n) * Math.PI * 2;
             const hinge = b.group(hook, [Math.cos(a) * 0.014, Math.sin(a) * 0.014, 0], [0, 0, a]);
             const claw = b.part(b.group(hinge));
             claw.userData.tine = { fold: -1.25, open: 0, grab: -0.45 };
-            const s = (i % 2 ? 1 : -1) * 0.007;
-            const L = p => p.map(v => v * 1.25);
-            const pts = [[0, 0, 0.012], [0.03, s * 0.3, -0.022], [0.07, s, -0.034], [0.11, s * 0.8, -0.016], [0.135, s * 0.3, 0.025], [0.14, 0, 0.06], [0.132, 0, 0.082]].map(L);
-            fixed(b.tube(pts, 0.0095, 0.0008, m.claw, claw, { seg: 11, radial: 5 }));
-            b.root(pts.slice(0, 3), 0.0125, 0.0075, claw, { band: 'root', seg: 4, radial: 5 });
-            fixed(b.tube([[0.07, s, -0.034], [0.085, s, -0.058], [0.093, s, -0.076]].map(L), 0.0055, 0.0005, m.claw, claw, { seg: 3, radial: 4 }));
+            px.bar([[0, 0, 0.015], [0.05, 0, -0.036], [0.112, 0, -0.036], [0.16, 0, 0.016], [0.172, 0, 0.1]], 0.0125, 0.001, 'coral', claw, Object.assign({ draw: c => c.x > 24 ? { mat: 'root', step: c.side % 2 ? 4 : 3 } : 0 }, o));
+            px.bar([[0.1, 0, -0.036], [0.116, 0, -0.095]], 0.0075, 0.0008, 'root', claw, Object.assign({ base: 1 }, o));
             tines.push(claw);
         }
         for (let i = 0; i < n; i++) {
@@ -257,10 +269,9 @@ Weapons.register('spear', {
             const hinge = b.group(hook, [Math.cos(a) * 0.012, Math.sin(a) * 0.012, -0.01], [0, 0, a]);
             const thorn = b.part(b.group(hinge));
             thorn.userData.tine = { fold: -1.0, open: 0, grab: 0.12 };
-            fixed(b.tube([[0, 0, 0], [0.036, 0, -0.036], [0.068, 0, -0.08]], 0.0068, 0.0005, m.claw, thorn, { seg: 4, radial: 4 }));
+            px.bar([[0, 0, 0], [0.068, 0, -0.08]], 0.0085, 0.0008, 'root', thorn, Object.assign({ base: 1 }, o));
             tines.push(thorn);
         }
-        b.paint(b.ring(0.017, 0.006, b.skin(), hook, [0, 0, 0.004], null, { ts: 12, rs: 5 }), 'root', { u: [0, 0.6] });
         return { hook, tines };
     },
 
@@ -268,7 +279,7 @@ Weapons.register('spear', {
     handleR(z) {
         const R = this.R;
         const inWrap = (z <= 0.16 && z >= 0) || (z <= -0.16 && z >= -0.34);
-        return z < -0.62 ? 0.026 : inWrap ? 0.0215 : R + 0.003;
+        return z < this.NECK ? 0.034 : inWrap ? 0.0215 : R + 0.005;
     },
 
     // Mycelium sheath over the whole handle, from behind the back hand to the socket. Grows with a
@@ -279,7 +290,7 @@ Weapons.register('spear', {
         const web = b.group(parent);
         web.visible = false;
         const zA = 0.14;
-        const zB = -0.7;
+        const zB = this.BLADE_Z + 0.07;
         const span = zA - zB;
         const u = z => (zA - z) / span;
         const rnd = K.rng(77);
@@ -341,19 +352,7 @@ Weapons.register('spear', {
             const T = this.throwCfg;
             return K.seg(w.actT, 0, 0.7) * (1 - K.e('inOutSine', w.actT, T.regrow - 0.45, T.regrow));
         }
-        if (w.state === 'inspect') {
-            // The sheath follows the hand up the shaft, then withers.
-            return K.e('outCubic', w.actT, 0.75, 1.6) * (1 - K.e('inOutSine', w.actT, 1.85, 2.4));
-        }
         return 0;
-    },
-
-    // Inspect: raise the spear in front, run the free hand up the shaft (the mycelium sheath grows
-    // after it and the wood glows), turn the blade to the light (a glint runs up the edge), then
-    // spin it in the hands, flinging spores off it, and lower it.
-    inspectRoll(it) {
-        const K = WeaponKit;
-        return 1.3 * K.e('inOutCubic', it, 1.9, 2.3) + (Math.PI * 2 - 1.3) * K.e('inOutCubic', it, 2.6, 3.1);
     },
 
     init(w) {
@@ -604,7 +603,7 @@ Weapons.register('spear', {
                 if (!mats.has(o.material)) {
                     const c = o.material.clone();
                     if (c.emissive) {
-                        c.emissive.set(0xff6f63);
+                        c.emissive.set(0xa85a4c);
                         c.emissiveIntensity = c.userData.flyGlow || 0;
                     }
                     mats.set(o.material, c);
@@ -775,7 +774,7 @@ Weapons.register('spear', {
         }
         mesh.quaternion.setFromUnitVectors(_ev.set(0, 0, -1), f.dir);
         mesh.scale.setScalar(s);
-        mesh.position.copy(f.pos).addScaledVector(f.dir, -(0.3 - this.BLADE_Z) * s);
+        mesh.position.copy(f.pos).addScaledVector(f.dir, -(this.BLADE_LEN - this.BLADE_Z) * s);
     },
 
     flyHit(w, f, hit) {
@@ -857,7 +856,7 @@ Weapons.register('spear', {
             }
         }
         if (k > 0) {
-            const mid = (0.3 - this.BLADE_Z) * 0.5;
+            const mid = (this.BLADE_LEN - this.BLADE_Z) * 0.5;
             f.mesh.updateMatrixWorld(true);
             const centre = f.mesh.localToWorld(_ev.set(0, 0, -mid)).clone();
             f.mesh.scale.multiplyScalar(Math.max(0.001, 1 - K.ease.inQuad(k)));
@@ -959,7 +958,7 @@ Weapons.register('spear', {
 
     // Across the band: soft pink edges, a hot white core.
     trailTexture() {
-        const W = 64;
+        const W = 11;
         const cv = document.createElement('canvas');
         cv.width = W;
         cv.height = 2;
@@ -968,8 +967,8 @@ Weapons.register('spear', {
         const c = new THREE.Color(this.color);
         for (let x = 0; x < W; x++) {
             const u = Math.abs((x + 0.5) / W * 2 - 1);
-            const body = Math.pow(1 - u, 1.6);
-            const hot = Math.exp(-Math.pow(u / 0.22, 2)) * 0.85;
+            const body = Math.ceil((1 - u) * 3) / 3 * (1 - u);
+            const hot = (u < 0.2 ? 0.8 : 0);
             for (let y = 0; y < 2; y++) {
                 const i = (y * W + x) * 4;
                 img.data[i] = Math.min(255, (c.r * body + hot) * 255);
@@ -979,7 +978,9 @@ Weapons.register('spear', {
             }
         }
         ctx.putImageData(img, 0, 0);
-        return new THREE.CanvasTexture(cv);
+        const t = new THREE.CanvasTexture(cv);
+        t.magFilter = THREE.NearestFilter;
+        return t;
     },
 
     trailPoint(p, dir, s, age, out) {
@@ -1208,7 +1209,7 @@ Weapons.register('spear', {
         const pulse = 0.3 * Math.sin(w.time * 5);
         P.m.tendril.emissiveIntensity = 0.8 + pulse + flash + regrowing;
 
-        P.m.halo.opacity = 0.3 + 0.08 * Math.sin(w.time * 5) + flash * 0.15 + regrowing * 0.15;
+        P.m.halo.opacity = 0.2 + 0.08 * Math.sin(w.time * 5) + flash * 0.15 + regrowing * 0.15;
         P.m.wood.emissiveIntensity = 0;
 
         const wg = this.webGrowth(w);
@@ -1323,35 +1324,14 @@ Weapons.register('spear', {
         if (f < 0.6 && w.state === 'ready') {
             const back = K.e('outQuad', f, 0, 0.06) * (1 - K.e('inQuad', f, 0.06, 0.1));
             const out = K.e('outCubic', f, 0.055, 0.15) * (1 - K.e('inOutCubic', f, 0.25, 0.58));
-            M.position.addScaledVector(d.axis, out * 0.62 - back * 0.06);
+            M.position.addScaledVector(d.axis, out * 0.8 - back * 0.06);
             M.rotation.z += K.hump(f, 0.05, 0.3) * 0.06;
-            P.front.position.z += out * 0.62 * 0.35;
+            P.front.position.z += out * 0.08;
             if (d.lastHit && f > 0.1 && f < 0.24) {
                 M.position.x += Math.sin(w.time * 90) * 0.0025;
             }
         }
 
-        const it = w.inspectT;
-        if (it >= 0) {
-            const IT = this.inspect.time;
-            const up = K.e('inOutCubic', it, 0, 0.55) * (1 - K.e('inOutCubic', it, IT - 0.5, IT));
-            const check = K.hump(it, 1.85, 2.6);
-            M.rotation.x += up * 0.6 - check * 0.12;
-            M.rotation.y += up * 0.22 + check * 0.3;
-            M.rotation.z -= up * 0.1;
-            M.position.x -= up * 0.12;
-            M.position.y -= up * 0.05;
-            M.position.z -= up * 0.05;
-            // The spear turns in the hands (the grips stay put): blade to the light, then a full spin.
-            const roll = this.inspectRoll(it);
-            P.body.rotation.z += roll;
-            P.veins.rotation.z += roll;
-            M.position.y += K.hump(it, 2.6, 3.1) * 0.015;
-            P.m.wood.emissiveIntensity = Math.max(P.m.wood.emissiveIntensity, 0.75 * K.hump(it, 0.7, 1.9));
-            if (w.atAct(0.55) || w.atAct(3.1)) {
-                d.jiggle.kick(9);
-            }
-        }
     },
 
     handPose(w, H) {
@@ -1376,13 +1356,6 @@ Weapons.register('spear', {
         if (f < 0.6 && w.state === 'ready') {
             H.left.squeeze(-0.25 * K.hump(f, 0.06, 0.4));
         }
-        const it = w.inspectT;
-        if (it >= 0) {
-            // The free hand opens and slides up the shaft to the roots, then back to its grip.
-            H.left.track(it, [[0.65, 1.55, 'stroke'], [1.75, 2.2, 'front']]);
-            H.left.squeeze(-0.55 * K.hump(it, 0.6, 1.9));
-            H.right.squeeze(0.15 * K.hump(it, 2.55, 3.15));
-        }
     },
 
     effects(w, dt) {
@@ -1400,7 +1373,7 @@ Weapons.register('spear', {
             const n = fx.rate('web', 10 + 50 * wg * (w.state === 'charge' ? w.data.charge : 1), dt);
             for (let i = 0; i < n; i++) {
                 const front = w.state === 'regrow' && wg < 1 && Math.random() < 0.6;
-                const z = 0.14 - 0.84 * (front ? wg * 0.9 : Math.random() * wg);
+                const z = 0.14 - (0.07 - this.BLADE_Z) * (front ? wg * 0.9 : Math.random() * wg);
                 const a = Math.random() * Math.PI * 2;
                 const r = this.handleR(z) + 0.002;
                 const p = w.localPos(P.model, [Math.cos(a) * r, Math.sin(a) * r, z]);
@@ -1468,7 +1441,7 @@ Weapons.register('spear', {
             if (t > 0.4 && t < 1.1) {
                 const n = fx.rate('fill', 40, dt);
                 for (let i = 0; i < n; i++) {
-                    const z = -K.seg(t, 0.4, 1.1) * 0.75 * Math.random();
+                    const z = K.seg(t, 0.4, 1.1) * this.BLADE_Z * Math.random();
                     const p = w.localPos(P.body, [K.rand(-0.02, 0.02), K.rand(-0.02, 0.02), z]);
                     fx.emit({ pos: p, vel: K.sphereDir().multiplyScalar(0.05).add(new THREE.Vector3(0, 0.04, 0)), life: 0.5, size: 0.004, sizeEnd: 0.008, color: 0xf2c4bc, additive: false, opacity: 0.6, drag: 2 });
                 }
@@ -1490,42 +1463,6 @@ Weapons.register('spear', {
             const back = w.localPos(P.muzzle).sub(tip).normalize();
             for (let i = 0; i < 5; i++) {
                 fx.emit({ pos: tip, vel: back.clone().multiplyScalar(K.rand(0.4, 0.9)).add(K.sphereDir().multiplyScalar(0.1)), life: 0.18, size: 0.002, sizeEnd: 0, color: 0xffffff, opacity: 0.6, drag: 3, stretch: 0.05 });
-            }
-        }
-        const it = w.inspectT;
-        if (it >= 0) {
-            // Motes trailing the stroking hand.
-            if (it > 0.7 && it < 1.6) {
-                const z = K.lerp(-0.25, -0.6, K.e('inOutCubic', it, 0.65, 1.55));
-                const p = w.localPos(P.model, [0, 0, z]);
-                const n = fx.rate('stroke', 45, dt);
-                for (let i = 0; i < n; i++) {
-                    fx.emit({ pos: p.clone().add(K.sphereDir().multiplyScalar(0.02)), vel: K.sphereDir().multiplyScalar(0.03).add(new THREE.Vector3(0, 0.03, 0)), life: K.rand(0.4, 0.8), size: K.rand(0.002, 0.004), sizeEnd: 0.001, color: Math.random() < 0.7 ? glow : 0xffffff, drag: 2, fadeIn: 0.05 });
-                }
-            }
-            // A glint running up the turned blade's edge.
-            if (it > 2.0 && it < 2.4) {
-                const d2 = K.seg(it, 2.0, 2.4) * 0.28 + 0.02;
-                const s = Math.sin(it * 40) > 0 ? 1 : -1;
-                const p = w.localPos(P.blade, [s * this.bladeR(d2), 0, -d2]);
-                const n = fx.rate('glint', 70, dt);
-                for (let i = 0; i < n; i++) {
-                    fx.emit({ pos: p, vel: K.sphereDir().multiplyScalar(0.02), life: 0.18, size: 0.006, sizeEnd: 0, color: 0xffffff, drag: 4 });
-                }
-            }
-            // The spin flings spores off the feathers.
-            if (it > 2.75 && it < 3.05) {
-                const n = fx.rate('fling', 60, dt);
-                for (let i = 0; i < n; i++) {
-                    const sh = P.ties[(Math.random() * P.ties.length) | 0];
-                    const p = w.localPos(sh, [0, 0.01, 0]);
-                    const out = p.clone().sub(w.localPos(P.model, [0, 0, -0.4])).setZ(0);
-                    if (out.lengthSq() < 1e-8) {
-                        out.set(0, 1, 0);
-                    }
-                    out.normalize().multiplyScalar(K.rand(0.1, 0.25));
-                    fx.emit({ pos: p, vel: out.add(K.sphereDir().multiplyScalar(0.03)), life: K.rand(0.5, 0.9), size: 0.003, sizeEnd: 0.008, color: i % 3 ? 0xf2c4bc : glow, additive: i % 3 === 0, opacity: 0.55, drag: 2.5 });
-                }
             }
         }
     }

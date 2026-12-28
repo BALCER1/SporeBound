@@ -217,7 +217,7 @@ const GroundFX = {
         g.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, 256, 256);
-        return new THREE.CanvasTexture(c);
+        return this.pixels(c, 48, 6);
     },
 
     // Radial cracks around a scorched centre, drawn once.
@@ -271,9 +271,25 @@ const GroundFX = {
             }
         }
         ctx.stroke();
-        const tex = new THREE.CanvasTexture(c);
-        tex.anisotropy = 4;
-        return tex;
+        return this.pixels(c, 72, 5);
+    },
+
+    // A drawing made small, in `n` pixels and `steps` strengths, to go with the weapons' pixels.
+    pixels(from, n, steps) {
+        const c = document.createElement('canvas');
+        c.width = c.height = n;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(from, 0, 0, n, n);
+        const img = ctx.getImageData(0, 0, n, n);
+        for (let i = 0; i < img.data.length; i += 4) {
+            img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+            img.data[i + 3] = Math.round(img.data[i + 3] / 255 * steps) / steps * 255;
+        }
+        ctx.putImageData(img, 0, 0);
+        const t = new THREE.CanvasTexture(c);
+        t.magFilter = THREE.NearestFilter;
+        return t;
     },
 
     // ------------------------------------------------------------------ floor queries

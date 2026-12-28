@@ -18,7 +18,6 @@ const Players = {
             aim: new THREE.Vector3(0, 0, -1),
             eye: new THREE.Vector3(),
             reloading: false,
-            zoom: 0,
             weapon: '',
             hpF: 1,
             sprinting: false,
@@ -74,7 +73,6 @@ const Players = {
         P.pitch = Player.pitch;
         P.onGround = Player.onGround;
         P.reloading = !!(w && w.reloading);
-        P.zoom = w ? w.zoom : 0;
         P.weapon = w && Loadout.armed() ? w.id : '';
         P.hpF = Vitals.hp / Vitals.max;
         P.god = Settings.god();

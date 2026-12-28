@@ -29,7 +29,7 @@ Weapons.register('symbols', Magic.def({
     clap: { hit: 0.16, time: 0.5 },
     altEvery: 0.5,
     noise: 18,
-    color: 0x3f9bff,
+    color: 0x7d9cc4,
     sprintYaw: 0,
     // Where the hands are when nothing else is asked of them (`hold` and its mirror image).
     hands: {
@@ -50,27 +50,23 @@ Weapons.register('symbols', Magic.def({
     build(b) {
         const model = b.part(b.group());
         const palms = [-1, 1].map(s => b.group(model, [0.17 * s, 0, 0]));
-        // Worn on the wrists (`onHands`), in the hand's space: linen strips, a string of beads, paper charms.
-        // Pictures: media/weapons/skin/symbols.png.
-        const low = b.lod === 'potato';
+        // Worn on the wrists (`onHands`), in the hand's space: linen strips, a dark blue cord and one paper charm.
+        const px = new PixelSkin(b, {
+            texel: 0.0042,
+            mats: {
+                linen: { ramp: [0x5a5349, 0x7c7365, 0x9d9384, 0xb8ae9e, 0xcfc6b7], pat: 'wrap' },
+                cord: { ramp: [0x262d40, 0x38435b, 0x4f5d78, 0x6d7b95, 0x909cb2] }
+            }
+        });
         const cuffs = [-1, 1].map(s => {
             const g = b.group(model);
-            b.loft([[0, 0.0022, 0.036, 0.0272, 0.0195], [0, 0.0024, 0.0385, 0.0315, 0.0238], [0, 0.0025, 0.056, 0.0355, 0.0272], [0, 0.0025, 0.088, 0.0375, 0.0305], [0, 0.0025, 0.118, 0.041, 0.034], [0, 0.0025, 0.123, 0.037, 0.03]],
-                'linen', g, { rows: 9, radial: 16, u: 0.8, from: s * 0.2, ends: true, endTint: 0x4a4038 });
-            b.loft([[0, 0.0025, 0.046, 0.033, 0.0252], [0, 0.0025, 0.0475, 0.0372, 0.0294], [0, 0.0025, 0.0545, 0.0378, 0.03], [0, 0.0025, 0.056, 0.034, 0.0262]],
-                'cord', g, { rows: 3, radial: 16, u: 0.3 });
-            const n = low ? 8 : 13;
-            const bead = new THREE.SphereGeometry(0.0062, b.n(6, 4), b.n(4, 3));
-            for (let i = 0; i < n; i++) {
-                const a = i / n * Math.PI * 2;
-                b.paint(b.mesh(bead, b.skin(), g, [Math.cos(a) * 0.0405, 0.0025 + Math.sin(a) * 0.0325, 0.066], [0, 0, a]), 'bead', { u: [i * 0.13, i * 0.13 + 0.12] });
-            }
-            b.bit('charm1', 0.019, g, [s * 0.012, 0.0355, 0.066], [1.35, s * 0.12, 0], { hang: true });
-            b.bit('charm2', 0.017, g, [-s * 0.016, 0.034, 0.068], [1.2, -s * 0.2, 0], { hang: true });
-            b.bit('ends', 0.034, g, [s * 0.036, 0.006, 0.09], [0, s * Math.PI / 2, 0], { hang: true });
-            b.bake(g, low ? 0.4 : 0.7);
+            const back = [0, 0, 1];
+            px.prism([[0, 0.0024, 0.038, 0.032, 0.0245], [0, 0.0025, 0.056, 0.036, 0.028], [0, 0.0025, 0.12, 0.0405, 0.0335]], 'linen', g, { cut: 0.5, axis: back, ends: true, endMat: 'cord', base: 1 });
+            px.prism([[0, 0.0025, 0.0465, 0.0385, 0.0305], [0, 0.0025, 0.06, 0.0395, 0.0315]], 'cord', g, { cut: 0.5, axis: back, ends: true, draw: c => c.side !== 'end' && c.y % 3 === 0 ? -1 : 0 });
+            px.box(0.021, 0.0035, 0.04, 'linen', g, [s * 0.006, 0.0375, 0.078], [0.12, s * 0.15, 0], { base: 1, draw: c => c.wide > 3 && c.x > 1 && c.x < 7 && (c.y === 1 || c.y === 3 || c.x === 4) ? { mat: 'cord', step: 1 } : { step: 3 } });
             return g;
         });
+        px.finish(model);
         return { model, palms, cuffs, muzzle: palms[1] };
     },
 
@@ -121,7 +117,7 @@ Weapons.register('symbols', Magic.def({
                 'void main() { vec4 t = texture2D(map, vUv); float d = (vUv.y - head) * 4.5; float g = base + wave * exp(-d * d);' +
                 'float y = vUv.y + 0.025 * sin(vUv.x * 47.0) + 0.02 * sin(vUv.x * 19.0 + 2.0); float e = ink * 1.12 - 0.05;' +
                 'float on = 1.0 - smoothstep(e - 0.03, e + 0.03, y); g += 0.9 * exp(-60.0 * (y - e) * (y - e));' +
-                'vec3 c = mix(vec3(0.02, 0.16, 0.85), t.rgb, clamp(0.25 + g, 0.0, 1.0)); gl_FragColor = vec4(mix(c, vec3(0.9, 0.98, 1.0), clamp(g - 1.0, 0.0, 0.8)), clamp(t.a * (0.55 + 1.1 * g), 0.0, 1.0) * on); }',
+                'vec3 c = mix(vec3(0.18, 0.25, 0.41), t.rgb, clamp(0.25 + g, 0.0, 1.0)); gl_FragColor = vec4(mix(c, vec3(0.89, 0.92, 0.9), clamp(g - 1.0, 0.0, 0.8)), clamp(t.a * (0.55 + 1.1 * g), 0.0, 1.0) * on); }',
             transparent: true, depthWrite: false,
             polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4
         });

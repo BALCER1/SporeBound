@@ -18,7 +18,6 @@ const Arsenal = {
         this.view = new WeaponView(camera, { fov: 55 });
         this.view.shareLights(scene);
         this.view.addLights();
-        this.scope = new ScopeOverlay();
         this.hands = new Hands();
         const look = Player.look.bind(Player);
         Player.look = (dx, dy) => {
@@ -26,8 +25,7 @@ const Arsenal = {
             if (Turrets.wheelLook(dx, dy)) {
                 return;
             }
-            const k = this.scope.sensitivity(this.current);
-            look(dx * k, dy * k);
+            look(dx, dy);
         };
         this.buildWeapons();
         this.setupMuzzleLights();
@@ -82,14 +80,11 @@ const Arsenal = {
             });
         }
         press('reload', () => this.current.reload());
-        press('inspect', () => this.current.inspect());
         document.addEventListener('pointerlockchange', () => {
             if (!document.pointerLockElement) {
                 this.firing = false;
                 this.current.setTrigger(false);
                 this.current.setAlt(false);
-                this.current.zoom = 0;
-                this.scope.update(this.current, camera, CONFIG.fov);
             }
         });
     },
@@ -178,7 +173,7 @@ const Arsenal = {
         w.setAlt(false);
         w.clearEffects();
         w.equip();
-        this.scope.update(w, camera, CONFIG.fov);
+        this.setFov(CONFIG.fov);
         this.updateHud();
     },
 
@@ -197,10 +192,10 @@ const Arsenal = {
         this.current.rateScale = Items.mod('rate', this.current.id) * Twists.rateScale();
         this.current.endless = Twists.is('endless');
         Player.noJump = !!(m && m.noJump);
-        const z = this.scope.update(this.current, camera, CONFIG.fov + Magic.stretch());
+        this.setFov(CONFIG.fov + Magic.stretch());
         const cross = this.cross;
         if (cross) {
-            const hide = z > 0.6 || Players.local.down;
+            const hide = Players.local.down;
             if (cross.hidden !== hide) {
                 cross.hidden = hide;
             }
@@ -209,8 +204,15 @@ const Arsenal = {
         this.updateHud();
     },
 
+    setFov(fov) {
+        if (Math.abs(camera.fov - fov) > 0.01) {
+            camera.fov = fov;
+            camera.updateProjectionMatrix();
+        }
+    },
+
     // Muzzle flash lights. A fixed number of point lights stays on the camera whatever gun is held
-    // (pistols have two flashes, the spear and hammer none), so switching guns or scoping in never
+    // (pistols have two flashes, the spear and hammer none), so switching guns never
     // changes the scene's light count. Each frame they copy the held gun's flash lights. Only with
     // Lighting on High, as before.
     setupMuzzleLights() {
@@ -238,7 +240,6 @@ const Arsenal = {
     syncMuzzleLights() {
         const w = this.current;
         const flashes = w.parts.flashes || [];
-        // Hidden gun (scoped in): no flash light, as when the light lived inside the gun.
         const shown = w.root.visible && w.root.parent === camera;
         for (let i = 0; i < this.muzzleLights.length; i++) {
             const slot = this.muzzleLights[i];

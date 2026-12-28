@@ -2359,9 +2359,6 @@ class ShellcapMind extends HiveMind {
                 if (e.intent === 'search') {
                     e.thinkT = 0;
                 }
-                if (P.zoom > 0.5 && this.aimedAt(e, 0.996) && e.cool('dodge') && e.onGround && !e.action && Rng.ai() < 0.35) {
-                    this.dodge(e, 'scope on me - dodging');
-                }
             } else {
                 const gain = e.alertFloor > 0 ? 1.8 : 1;
                 e.alert = Math.min(1, e.alert + s * this.cfg.senseEvery * 4 * gain);
@@ -2769,8 +2766,7 @@ class ShellcapMind extends HiveMind {
                 e.intent = 'rush';
                 e.thought = dP < cfg.directRange ? (mood === 'bloodlust' ? 'BLOODLUST - tearing in' : 'in range - going straight for you')
                     : mood === 'bloodlust' ? 'BLOODLUST - surrounding you'
-                        : P.zoom > 0.5 ? 'you are scoped - weaving in'
-                            : `circling in from the ${e.side > 0 ? 'left' : 'right'}`;
+                        : `circling in from the ${e.side > 0 ? 'left' : 'right'}`;
         }
     }
 

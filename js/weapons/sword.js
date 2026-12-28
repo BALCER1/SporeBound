@@ -30,16 +30,16 @@ Weapons.register('sword', MeleeKit.def({
     wave: { damage: 60, cooldown: 4, range: 18, speed: 26, width: 3, tall: 0.9, maxTargets: 24, recover: 0.4, buffer: 0.4, drop: 0.2, tilt: 0.55, lean: 0.8 },
     // Highest damage per mode, also used by the co-op host to clamp guest shots.
     modeDamage: { wave: 60 },
-    color: 0xcfe6ff,
+    color: 0xcdd3ca,
     trailLen: 0.32,
     // Poses of the right blade on top of its place in the hand: [rot x, y, z, pos x, y, z, twist]
-    // (order YXZ). Twist rolls the blade about its own length: 0 has the edge lead a cut, 1.12 is exactly
-    // edge-on from the player's eye at rest, a little more shows some of the blade.
+    // (order YXZ). Twist rolls the blade about its own length: 0 has the edge lead a cut. At rest it is rolled over, so
+    // the edge points away from the player (-1.57 straight ahead, -3.14 straight out to the side).
     // The left blade mirrors them. A hand's cuts take turns: `wind` -> `end` from `cuts`, falling then
     // rising. `aside` is added while the other hand cuts, and the X goes `crossFrom` -> `crossTo` with
     // both at once.
     arcs: {
-        rest: [-0.25, 0.1, 0.08, 0.02, -0.01, -0.03, 1.24],
+        rest: [-0.46, 0.1, 0.08, 0.02, -0.01, -0.03, -2.72],
         aside: [0.3, -0.3, -0.25, 0.09, -0.07, 0.1, 0],
         crossFrom: [0.35, -0.6, -1.0, 0.08, 0.2, 0.08, 0],
         crossTo: [-1.9, 1.0, 0.7, -0.16, -0.08, -0.22, 0]
@@ -53,11 +53,18 @@ Weapons.register('sword', MeleeKit.def({
     streak: { width: 1.8, at: [0, 0.05, -0.55], tilt: 0.48, sweep: 0.75, time: 0.2 },
     hands: { left: 'gripL', right: 'gripR' },
 
-    // The forelegs of a giant mantis: jade blades with a wavy tempered edge, claw marks inlaid on every side and a
-    // row of spines, growing out of its head (the guard), with grips of cord crossed over ray skin. Pictures: media/weapons/skin/sword.png.
+    // A pair of slim sabres: one clean curve of pale chitin each, the dull red edge on the outside of it, a small
+    // guard and a red cord grip. Mirrored, so that each hand's cut leads with its edge.
     build(b) {
-        const low = b.lod === 'potato';
-        const skin = b.skin();
+        const px = new PixelSkin(b, {
+            texel: 0.0045,
+            mats: {
+                chitin: { ramp: [0x3d4643, 0x59645f, 0x77847c, 0x98a498, 0xbcc4b4], pat: 'steel' },
+                edge: { ramp: [0x4e2a2c, 0x743c3b, 0x9a5450, 0xb87a70, 0xd2a496], base: 1 },
+                horn: { ramp: [0x2f2a28, 0x473f3a, 0x62574c, 0x82766a, 0xa39785] },
+                cord: { ramp: [0x351f22, 0x4e2c2d, 0x693c3a, 0x82514b, 0x9a6a60], pat: 'wrap' }
+            }
+        });
         const model = b.part(b.group());
         const blades = [];
         const turns = [];
@@ -65,42 +72,32 @@ Weapons.register('sword', MeleeKit.def({
         for (const side of [1, -1]) {
             const hold = b.part(b.group(model, [0.27 * side, 0, 0]));
             const g = b.part(b.group(hold));
-            // ---- grip and the claw at its end
-            b.loft([[0, -0.082, 0, 0.0125, 0.0135], [0, -0.055, 0, 0.0155, 0.017], [0, -0.01, 0, 0.0145, 0.0165], [0, 0.036, 0, 0.0155, 0.017], [0, 0.05, 0, 0.0125, 0.0135]],
-                'braid', g, { rows: 6, radial: 10, u: 0.75 });
-            b.loft([[0, -0.076, 0, 0.0145, 0.0155], [0, -0.09, 0, 0.0185, 0.0195], [0.002, -0.104, 0, 0.013, 0.014], [0.008, -0.124, 0, 0.0055, 0.006], [0.017, -0.138, 0, 0.0008, 0.0008]],
-                'joint', g, { rows: 7, radial: 9, u: 0.35 });
-            // ---- the joint the blade folds out of
-            b.loft([[0, 0.044, 0, 0.0145, 0.0145], [0, 0.056, 0, 0.023, 0.019], [-0.002, 0.072, 0, 0.025, 0.0175], [-0.004, 0.094, 0, 0.018, 0.011]],
-                'joint', g, { rows: 6, radial: 12, u: 0.5 });
-            for (const s of [-1, 1]) {
-                b.root([[0.014 * s, 0.06, 0], [0.034 * s, 0.066, 0], [0.047 * s, 0.084, 0], [0.05 * s, 0.1, 0]], 0.0085, 0.0008, g, { band: 'joint', seg: 6, radial: 6 });
+            // Everything below has its edge toward +x: the left blade as it is, the right one turned round.
+            const f = b.group(g, null, [0, side > 0 ? Math.PI : 0, 0]);
+            // ---- grip, a pommel that hooks toward the edge
+            px.prism([[0, -0.085, 0, 0.0135, 0.0155], [0, 0.05, 0, 0.0135, 0.0155]], 'cord', f, { cut: 0.4 });
+            px.prism([[0, -0.08, 0, 0.015, 0.017], [0.003, -0.1, 0, 0.0165, 0.0175], [0.012, -0.116, 0, 0.012, 0.014]], 'horn', f, { cut: 0.4, axis: [0, -1, 0], ends: true });
+            // ---- guard: a small plate and a collar the blade sits in
+            px.prism([[0.002, 0.048, 0, 0.033, 0.024], [0.002, 0.06, 0, 0.033, 0.024]], 'horn', f, { cut: 0.5, ends: true, base: 1 });
+            px.prism([[0, 0.06, 0, 0.0185, 0.0125], [0, 0.082, 0, 0.0175, 0.011]], 'horn', f, { cut: 0.4, ends: true, base: -1 });
+            // ---- blade: a groove along the back, the edge ground to a bevel
+            const rows = [];
+            for (let i = 0; i <= 10; i++) {
+                const t = i / 10;
+                const mid = 0.085 * t - 0.16 * t * t;
+                const half = t < 0.7 ? 0.0155 + 0.005 * t : 0.019 * Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.7) / 0.3, 2)));
+                // The point is on the back's line.
+                const back = mid - 0.0155 - 0.005 * Math.min(t, 0.7);
+                rows.push([0.07 + 0.44 * t, back, back + Math.max(0.0008, half * 2), 0.0085 - 0.0055 * t * t, back + half * 1.15]);
             }
-            // Its eyes, one on either side, and a collar of horn where the blade comes out.
-            for (const s of [-1, 1]) {
-                b.paint(b.mesh(new THREE.SphereGeometry(0.0125, 10 - (low ? 4 : 0), low ? 4 : 7), skin, g, [-0.007, 0.075, s * 0.0135], [s * 1.25, 0, 0.35], [0.95, 0.85, 1.3]), 'eye', { u: [0, 1], v: [1, 0] });
-            }
-            b.loft([[-0.003, 0.09, 0, 0.0195, 0.0115, 2.6], [-0.002, 0.095, 0, 0.0225, 0.0125, 2.8], [-0.001, 0.104, 0, 0.0225, 0.0115, 2.8], [-0.001, 0.108, 0, 0.0205, 0.009, 2.6]],
-                'bone', g, { rows: 3, radial: 10, u: 0.3, ends: true });
-            for (const y of low ? [] : [-0.074, 0.043]) {
-                b.loft([[0, y - 0.004, 0, 0.0145, 0.0155], [0, y - 0.002, 0, 0.0172, 0.0185], [0, y + 0.002, 0, 0.0172, 0.0185], [0, y + 0.004, 0, 0.0145, 0.0155]], 'bone', g, { rows: 3, radial: 10, u: 0.3 });
-            }
-            // ---- blade: broad at the belly, hooked at the tip
-            const row = [[0.066, -0.014, 0.012, 0.0065], [0.1, -0.019, 0.019, 0.0075], [0.15, -0.021, 0.0235, 0.0072], [0.21, -0.0205, 0.0255, 0.0066], [0.27, -0.0185, 0.0255, 0.006], [0.325, -0.0145, 0.0245, 0.0052], [0.375, -0.0065, 0.0225, 0.0044], [0.415, 0.004, 0.0205, 0.0032], [0.45, 0.0165, 0.0195, 0.0008]];
-            b.blade(low ? row.filter((r, i) => i % 2 === 0) : row, 'leaf', g, { metres: 0.4, from: side > 0 ? 0 : 0.37, spine: [0.04, 0.33] });
-            // Spines down the back, the size of the hand that would catch on them.
-            for (let i = 0; i < (low ? 3 : 6); i++) {
-                const y = low ? 0.13 + i * 0.09 : 0.115 + i * 0.046;
-                const x = -0.0195 + Math.max(0, y - 0.3) * 0.14;
-                b.paint(b.mesh(new THREE.ConeGeometry(0.0055, 0.026 - i * 0.0018, 4), skin, g, [x - 0.007, y, 0], [0, 0, 1.15], [1, 1, 0.75]), 'bone', { u: [0, 0.3] });
-            }
-            tips.push(b.group(g, [0, 0.45, 0]));
+            px.blade(rows, 'chitin', f, { draw: c => c.part === 'edge' && c.edge < 2 ? { mat: 'edge', step: c.edge ? 1 : 3 } : c.part === 'back' && c.edge === 2 && c.x > 4 && c.x < 62 ? -2 : 0 });
+            tips.push(b.group(f, [-0.075, 0.49, 0]));
             b.grip(side > 0 ? 'gripR' : 'gripL', hold, [0, -0.01, 0], { fingers: [0, 0, -1], back: [side, 0, 0], around: 0.018, curl: 0.97 });
             blades.push(hold);
             turns.push(g);
         }
-        b.bake(model, low ? 0.5 : 0.8);
-        return { model, blades, turns, tips, muzzle: tips[0], m: { skin } };
+        px.finish(model);
+        return { model, blades, turns, tips, muzzle: tips[0], m: { skin: px.skin() } };
     },
 
     // One streak per hand, hidden until it cuts.

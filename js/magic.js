@@ -29,10 +29,10 @@ const Magic = {
     tickT: 0,
     kickT: 9,           // seconds since the local player's last blink
     noT: -9,            // when the bar last flashed red
-    color: new THREE.Color(0x7cc8ff),
-    thorn: new THREE.Color(0xb58cff),
-    ember: new THREE.Color(0x2f8cff),
-    spore: new THREE.Color(0xa8cf3a),
+    color: new THREE.Color(0x94b6c3),
+    thorn: new THREE.Color(0xa98dac),
+    ember: new THREE.Color(0x6b8dba),
+    spore: new THREE.Color(0x969c5c),
     el: null,
 
     init() {
@@ -76,6 +76,8 @@ const Magic = {
                 this.kit['symbol' + i] = b('symbol-' + i, 'soft', 'face', 96);
             }
             this.kit.barFill.mesh.renderOrder = 2;
+            // What rises off the golems, and the pools they stand in.
+            this.shade = new Shade(this.group, 30 * CONFIG.maxPlayers, RagKit.TEXEL);
         }
         return this.kit;
     },
@@ -1057,10 +1059,10 @@ const Magic = {
         Sfx.clip('magic-blast', at, { gain: 0.45 + 0.1 * R, gap: 0.04, rate: 0.94 + 0.12 * Math.random() });
     },
 
-    // The puppet is crushed: clay flies, and its needles shoot out along `dirs` (vectors, or the message's numbers).
+    // The puppet is crushed: bits of it fly, and its needles shoot out along `dirs` (vectors, or the message's numbers).
     crushed(at, R, dirs = []) {
         const C = CONFIG.magic.puppet;
-        const clay = new THREE.Color(RagKit.CLAY);
+        const dark = new THREE.Color(RagKit.DUST);
         const list = dirs.length && dirs[0].isVector3 ? dirs : Array.from({ length: Math.min(40, Math.floor(dirs.length / 3)) }, (x, i) => new THREE.Vector3().fromArray(dirs, i * 3));
         list.forEach((d, i) => {
             // The second half follows a moment later.
@@ -1069,8 +1071,8 @@ const Magic = {
         for (let i = 0; i < 9; i++) {
             const v = WeaponKit.sphereDir().multiplyScalar(2.5 + 2.5 * Math.random());
             v.y = Math.abs(v.y) + 1;
-            GroundFX.spawnChunk(at, v, 0.05 + 0.08 * Math.random(), clay, 0);
-            GroundFX.spawnDust(at, v.multiplyScalar(0.5), clay, 0.2, 0.9, 0.7, 0.5);
+            GroundFX.spawnChunk(at, v, 0.05 + 0.08 * Math.random(), dark, 0);
+            GroundFX.spawnDust(at, v.multiplyScalar(0.5), dark, 0.2, 0.9, 0.7, 0.5);
         }
         Enemies.fx.burst(at, 16, this.spore, 3.5, 0.5, { up: 0.6, grav: 2, drag: 2 });
         Enemies.shake(0.35, at);
@@ -1364,6 +1366,7 @@ const Magic = {
             }
             this.bolts = this.bolts.filter(b => b.t < b.dur);
             this.draw();
+            this.shade.update(dt, Puppets.pools());
         }
         this.drawHud();
     },
@@ -1472,6 +1475,7 @@ const Magic = {
         this.rings = [];
         Puppets.reset();
         if (this.kit) {
+            this.shade.clear();
             for (const key in this.kit) {
                 this.kit[key].mesh.visible = false;
             }

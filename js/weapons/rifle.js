@@ -2,292 +2,147 @@ Weapons.register('rifle', {
     name: 'Morel Carbine',
     altName: 'Burst',
     about: { kind: 'Rifle', main: 'Fast automatic fire at any range', alt: 'a burst that hits harder' },
-    // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
-    segScale: { high: 0.5, medium: 0.66, potato: 0.6 },
     offset: [0.27, -0.17, -0.58],
     stats: {
         mag: 24, rate: 8.5, auto: true, damage: 18, pellets: 1, spread: 0.014, range: 120,
         reloadTime: 2.6, drawTime: 0.45,
         kick: { back: 0.028, up: 0.04, roll: 0.02 }
     },
-    color: 0xffc44a,
+    color: 0xc9ab70,
     projectile: {
-        speed: 80, color: 0xffb020, core: 0xfff3c8, maxDist: 60,
+        speed: 80, color: 0xb0935a, core: 0xf0e8d2, maxDist: 60,
         radius: 0.02, length: 0.22, tail: 2.2,
         impact: { sparks: 3, size: 0.012 }
     },
     burstProjectile: {
-        speed: 95, color: 0xffc940, core: 0xffffff, maxDist: 70,
+        speed: 95, color: 0xc2a469, core: 0xf6f1e2, maxDist: 70,
         radius: 0.022, length: 0.28, tail: 2.8,
         impact: { sparks: 4, size: 0.014 }
     },
-    inspect: { time: 3.3 },
     hands: { left: 'handguard', right: 'grip' },
 
-    // Painted (see WeaponSkin): bark, stem and brass from the shared surfaces picture, with cut-out moss, threads and
-    // mushrooms growing on it. The grips and moving parts are where the poses below expect them.
+    // Olive wood and dull iron round one big pitted morel, which is the magazine (what makes it this gun). Dusty ochre
+    // for the few parts that matter: muzzle, vents, hatch, bolt.
     build(b) {
-        const GOLD = 0xffc44a;
-        const low = b.lod === 'potato';
-        const high = b.lod === 'high';
+        const GOLD = 0x5c4620;
+        const px = new PixelSkin(b, {
+            texel: 0.0055,
+            mats: {
+                wood: { ramp: [0x2f2b23, 0x464034, 0x5f5745, 0x7a7059, 0x958b72], pat: 'wood' },
+                iron: { ramp: [0x242829, 0x373c3c, 0x4e5452, 0x696f6a, 0x878c83], pat: 'steel' },
+                morel: { ramp: [0x3a3027, 0x54473a, 0x736351, 0x92816b, 0xad9c84], pat: 'pits', base: 3 },
+                gold: { ramp: [0x55411f, 0x765c2e, 0x97793f, 0xb3965b, 0xccb47f] }
+            }
+        });
         const m = {
-            skin: b.skin(),
-            glass: b.glass('glass', 0xfff4dd, 0.26),
-            liquid: b.glow('liquid', GOLD, 1.1),
-            gills: b.skin('gillGlow', GOLD),
-            hatchGlow: b.glow('hatchGlow', GOLD, 0.6),
-            pip: b.glow('pip', GOLD, 1.6)
+            skin: px.skin(),
+            liquid: b.glow('liquid', GOLD, 1.1, { color: 0x7d6330, roughness: 0.9 }),
+            gills: px.skin('gillGlow', GOLD),
+            hatchGlow: b.glow('hatchGlow', GOLD, 0.6, { color: 0x7d6330, roughness: 0.9 })
         };
-        // On low every light shares one material: fewer draw calls.
-        if (low) {
-            m.hatchGlow = m.pip = m.liquid;
-        }
-        const skin = m.skin;
+        m.pip = m.hatchGlow;
         const model = b.group();
-        const brass = (mesh, u = 0.4, tint) => b.paint(mesh, 'brass', { u: [0, u], tint });
+        const ahead = [0, 0, -1];
 
-        // ---- barrel: a knotted stem, bound with twine, opening into a chanterelle bell
-        b.loft([
-            [0, 0.012, -0.15, 0.021, 0.021], [0, 0.012, -0.3, 0.019, 0.019], [0, 0.013, -0.4, 0.0165, 0.0165],
-            [0, 0.0115, -0.475, 0.0185, 0.018], [0, 0.0125, -0.53, 0.0155, 0.0155], [0, 0.012, -0.62, 0.0172, 0.0168], [0, 0.012, -0.705, 0.0145, 0.0145]
-        ], 'stem', model, { rows: 22, radial: 14 });
-        for (const [z, len, r] of [[-0.415, 0.034, 0.0195], [-0.56, 0.026, 0.0188], [-0.675, 0.016, 0.0182]]) {
-            b.loft([[0, 0.012, z, r * 0.9, r * 0.9], [0, 0.012, z - len * 0.15, r, r], [0, 0.012, z - len * 0.85, r, r], [0, 0.012, z - len, r * 0.88, r * 0.88]],
-                'twine', model, { rows: 6, radial: 14, u: len / 0.11, from: z });
-        }
-        const bell = geo => {
-            const p = geo.attributes.position;
-            for (let i = 0; i < p.count; i++) {
-                const x = p.getX(i);
-                const z = p.getZ(i);
-                const out = Math.max(0, (Math.hypot(x, z) - 0.02) / 0.018);
-                const a = Math.atan2(z, x);
-                p.setXYZ(i, x * (1 + 0.07 * out * Math.sin(a * 5 + 1)), p.getY(i) + 0.0045 * out * Math.sin(a * 5), z * (1 + 0.07 * out * Math.sin(a * 5 + 1)));
-            }
-            geo.computeVertexNormals();
-            b.weld(geo);
-        };
-        const mouth = [0, 0.012, -0.7];
-        const ahead = [-Math.PI / 2, 0, 0];
-        const outer = b.lathe([[0.0145, 0], [0.016, 0.014], [0.0185, 0.028], [0.0235, 0.041], [0.031, 0.051], [0.0385, 0.056]], skin, model, mouth, ahead, { seg: 26 });
-        bell(outer.geometry);
-        b.paint(outer, 'shelf', { u: [0, 0.8] });
-        const inner = b.lathe([[0.0385, 0.0562], [0.03, 0.0535], [0.022, 0.045], [0.0155, 0.032], [0.0115, 0.016]], skin, model, mouth, ahead, { seg: 26 });
-        bell(inner.geometry);
-        b.paint(inner, 'gill', { u: [0, 0.75], v: [1, 0] }).material = m.gills;
-        b.paint(b.disc(0.0125, skin, model, [0, 0.012, -0.717], [0, Math.PI, 0]), 'bark', { tint: 0x2a1c14 });
-        b.part(b.toadcap(0.011, 0.009, model, [0, 0.0455, -0.645], null, { seg: 12, flat: 0.8 }));
-        b.loft([[0, 0.027, -0.645, 0.0036, 0.0036], [0, 0.046, -0.645, 0.0026, 0.0026]], 'stem', model, { rows: 1, radial: 6, tint: 0xf0e0c0 });
+        // ---- barrel, opening into a gilled mouth that lights up with every shot
+        px.prism([[0, 0.012, -0.15, 0.019, 0.019], [0, 0.012, -0.7, 0.0165, 0.0165]], 'iron', model, { cut: 0.58 });
+        px.prism([[0, 0.012, -0.44, 0.024, 0.024], [0, 0.012, -0.475, 0.024, 0.024]], 'iron', model, { cut: 0.58, ends: true, base: -1 });
+        px.prism([[0, 0.012, -0.685, 0.021, 0.021], [0, 0.012, -0.715, 0.022, 0.022], [0, 0.012, -0.75, 0.036, 0.036], [0, 0.012, -0.7505, 0.028, 0.028], [0, 0.012, -0.72, 0.012, 0.012]],
+            'gold', model, { cut: 0.58, axis: ahead, ends: [true, false], mat: m.gills, draw: c => c.end < 5 ? -2 : c.x > 5 && c.y % 3 === 1 ? -1 : 0 });
+        px.prism([[0, 0.012, -0.7205, 0.013, 0.013], [0, 0.012, -0.721, 0.013, 0.013]], 'iron', model, { axis: ahead, ends: [false, true], draw: () => ({ step: 0 }) });
+        px.box(0.007, 0.022, 0.014, 'iron', model, [0, 0.038, -0.655], null, { base: -1 });
 
-        // ---- handguard: a split log, leather where the hand goes, shelf fungus growing out of both sides
-        b.loft([[0, 0.008, -0.158, 0.0285, 0.0285, 2.6], [0, 0.008, -0.2, 0.0305, 0.03, 2.6], [0, 0.008, -0.33, 0.0275, 0.0275, 2.5], [0, 0.009, -0.385, 0.0235, 0.0235, 2.2]],
-            'bark', model, { rows: 10, radial: 16, fold: 2, ends: true, endTint: 0x8a7868 });
-        b.loft([[0, 0.007, -0.212, 0.031, 0.0305, 2.5], [0, 0.007, -0.22, 0.0322, 0.0315, 2.5], [0, 0.007, -0.29, 0.0308, 0.0302, 2.5], [0, 0.007, -0.298, 0.029, 0.029, 2.5]],
-            'leather', model, { rows: 6, radial: 16, u: 0.75 });
-        b.loft([[0, 0.009, -0.362, 0.0245, 0.0245], [0, 0.009, -0.366, 0.0265, 0.0265], [0, 0.009, -0.376, 0.0265, 0.0265], [0, 0.009, -0.381, 0.024, 0.024]],
-            'brass', model, { rows: 4, radial: 16, u: 0.4 });
-        const brackets = [];
+        // ---- handguard: one block with two grooves
+        px.prism([[0, 0.008, -0.16, 0.031, 0.0305], [0, 0.008, -0.34, 0.0285, 0.028], [0, 0.009, -0.39, 0.0235, 0.0235]], 'wood', model, { cut: 0.45, ends: true, draw: c => c.side !== 'end' && (c.x === 29 || c.x === 34) ? -2 : 0 });
+
+        // ---- receiver, a vent down each side
+        px.prism([[0, 0, -0.17, 0.028, 0.03], [0, -0.002, -0.145, 0.0325, 0.036], [0, -0.002, 0.115, 0.0325, 0.035], [0, 0, 0.145, 0.026, 0.028]], 'iron', model, { cut: 0.3, ends: true });
         for (const side of [-1, 1]) {
-            [[-0.196, 0.031, 0.036, 0.0245], [-0.262, 0.026, 0.03, 0.0255], [-0.322, 0.03, 0.026, 0.022]].forEach(([z, y, r, x], i) => {
-                const g = b.group(model, [side * x, y, z], [0, side > 0 ? 0 : Math.PI, 0]);
-                b.shelf(r, g, null, [0, 0, 0.12], { seed: 3 + i + (side > 0 ? 7 : 0) });
-                if (!low) {
-                    b.shelf(r * 0.62, g, [0.002, -r * 0.42, r * 0.35], [0, 0, 0.05], { seed: 23 + i, seg: 12, tint: 0xf2d8b8 });
-                }
-                brackets.push(b.part(g));
-            });
+            px.box(0.005, 0.0275, 0.132, 'gold', model, [side * 0.0325, 0, -0.045], null, { mat: m.gills, draw: c => c.side === 'end' || c.x % 4 === 3 || c.a < 1 || c.b < 1 ? { mat: 'iron', step: 0 } : 0 });
         }
 
-        // ---- receiver: a carved block with tarnished side plates and glowing gill slits
-        b.loft([[0, 0, -0.168, 0.026, 0.028, 3], [0, -0.001, -0.15, 0.0305, 0.034, 3.6], [0, -0.003, 0, 0.0315, 0.035, 3.8], [0, -0.002, 0.11, 0.0305, 0.0325, 3.4], [0, 0, 0.145, 0.025, 0.027, 2.8]],
-            'bark', model, { rows: 14, radial: 20, fold: 2, ends: true });
-        for (const side of [-1, 1]) {
-            const plate = b.rbox(0.005, 0.038, 0.222, 0.004, skin, model, [side * 0.0322, -0.002, -0.022]);
-            b.paint(plate, 'brass', { planar: [2, 1, 0.3], tint: 0xe6d6c4 });
-            if (!low) {
-                for (const [y, z] of [[0.012, -0.124], [-0.016, -0.124], [0.012, 0.081], [-0.016, 0.081]]) {
-                    brass(b.sphere(0.0032, skin, model, [side * 0.0345, y, z], [0.6, 1, 1], { ws: 8, hs: 5 }), 0.1, 0xffe2b0);
-                }
-            }
-            for (let i = 0; i < 6; i++) {
-                const slit = low ? b.mesh(new THREE.PlaneGeometry(0.0125, 0.025), skin, model, [side * 0.0358, -0.002, -0.104 + i * 0.024], [0, side * Math.PI / 2, 0]) :
-                    b.box(0.004, 0.025, 0.0125, skin, model, [side * 0.0338, -0.002, -0.104 + i * 0.024], [side * 0.05, 0, 0]);
-                b.paint(slit, 'gill', { u: [0.1 * i, 0.1 * i + 0.06] }).material = m.gills;
-            }
+        // ---- the morel, strapped down
+        const cap = [[0.108, 0.018], [0.082, 0.037], [0.035, 0.0505], [-0.02, 0.053], [-0.075, 0.0465], [-0.12, 0.031], [-0.146, 0.01]];
+        const morel = px.prism(cap.map(([z, r]) => [0, 0.036, z, r, r]), 'morel', model, { cut: 0.58, ends: true });
+        for (const [z, r] of [[0.052, 0.049], [-0.092, 0.0445]]) {
+            px.prism([[0, 0.036, z + 0.009, r, r], [0, 0.036, z - 0.009, r, r]], 'wood', model, { cut: 0.58, ends: true, base: -1 });
         }
 
-        // ---- the morel: magazine, held down by roots
-        const L = 0.26;
-        const steps = low ? 9 : 18;
-        const fat = z => 0.052 * Math.pow(Math.sin(Math.PI * Math.min(0.999, Math.max(0.001, (0.11 - z) / L))), 0.62);
-        const pts = [];
-        for (let i = 0; i <= steps; i++) {
-            const y = (i / steps) * L;
-            pts.push([Math.max(0.0008, fat(0.11 - y)), y]);
-        }
-        const morel = b.lathe(pts, skin, model, [0, 0.036, 0.11], ahead, { seg: 30 });
-        const mp = morel.geometry.attributes.position;
-        for (let i = 0; i < mp.count; i++) {
-            const a = Math.atan2(mp.getZ(i), mp.getX(i));
-            const k = 1 + 0.035 * Math.sin(a * 6 + mp.getY(i) * 22) - 0.02 * Math.sin(mp.getY(i) * 95 + a);
-            mp.setXYZ(i, mp.getX(i) * k, mp.getY(i), mp.getZ(i) * k);
-        }
-        morel.geometry.computeVertexNormals();
-        b.weld(morel.geometry);
-        b.paint(morel, 'morel', { u: [0, 1], fold: 3 });
-        const claw = (side, z, reach, bend, r) => {
-            const line = [[side * 0.026, -0.006, z + 0.01]];
-            for (let i = 0; i <= 5; i++) {
-                const a = -0.42 + (reach + 0.42) * i / 5;
-                const at = z + bend * i / 5 + Math.sin(i * 1.9 + z * 40) * 0.004;
-                const R = fat(at) * (1 + 0.01 * i) + 0.0035 * (1 - i / 6);
-                line.push([side * Math.cos(a) * R, 0.036 + Math.sin(a) * R, at]);
-            }
-            b.root(line, r, 0.0011, model, { seg: 14, radial: 7, from: z * 3, band: 'stem', tint: 0xd8b48c });
-        };
-        for (const side of [-1, 1]) {
-            claw(side, 0.066, 1.05, 0.016, 0.0064);
-            claw(side, -0.1, 1.0, -0.014, 0.0058);
-            if (!low) {
-                claw(side, 0.018, 0.62, 0.02, 0.0046);
-                claw(side, -0.055, 0.5, 0.012, 0.0042);
-            }
-        }
-
-        // ---- loading hatch
+        // ---- loading hatch on top of it: a dark rim round glowing spores, and its lid
         const hz = -0.035;
         const hy = 0.087;
-        b.paint(b.disc(0.022, skin, model, [0, hy + 0.0005, hz], [-Math.PI / 2, 0, 0]), 'bark', { tint: 0x2a1c14 });
-        brass(b.ring(0.0265, 0.0042, skin, model, [0, hy - 0.002, hz], [Math.PI / 2, 0, 0], { ts: 22, rs: 6 }), 0.5);
-        const hatchRim = b.ring(0.0232, 0.0024, m.hatchGlow, model, [0, hy + 0.002, hz], [Math.PI / 2, 0, 0], { ts: 20, rs: 5 });
-        const hatch = b.part(b.group(model, [0, hy, hz + 0.028]));
-        b.toadcap(0.031, 0.0145, hatch, [0, 0.0035, -0.028], null, { seg: 24, u: 1, flat: 0.55 });
-        brass(b.sphere(0.0048, skin, hatch, [0, 0.0185, -0.028], [1, 0.8, 1], { ws: 10, hs: 6 }), 0.1);
+        const up = [0, 1, 0];
+        px.prism([[0, hy - 0.014, hz, 0.029, 0.029], [0, hy + 0.004, hz, 0.029, 0.029], [0, hy + 0.0045, hz, 0.022, 0.022], [0, hy - 0.004, hz, 0.022, 0.022]], 'iron', model, { cut: 0.58, axis: up });
+        const hatchRim = b.mesh(new THREE.CircleGeometry(0.0225, 8), m.hatchGlow, model, [0, hy - 0.002, hz], [-Math.PI / 2, 0, Math.PI / 8]);
+        const hatch = b.part(b.group(model, [0, hy + 0.004, hz + 0.028]));
+        px.prism([[0, 0, -0.028, 0.031, 0.031], [0, 0.008, -0.028, 0.031, 0.031], [0, 0.017, -0.028, 0.018, 0.018]], 'gold', hatch, { cut: 0.58, axis: up, ends: true, ghost: true, bare: true, base: -1 });
 
-        // ---- spore jar
+        // ---- spore jar: a caged column that empties with the magazine
         const vial = b.part(b.group(model, [0, -0.07, -0.085], [0.22, 0, 0]));
-        if (!low) {
-            b.mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.1, b.n(18, 6), 1, true), m.glass, vial);
-            b.sphere(0.021, m.glass, vial, [0, -0.05, 0], null, { t0: Math.PI / 2, tl: Math.PI / 2, ws: 18, hs: 6 });
+        px.box(0.046, 0.034, 0.046, 'iron', vial, [0, 0.035, 0]);
+        px.box(0.046, 0.016, 0.046, 'iron', vial, [0, -0.06, 0]);
+        for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+            px.box(0.007, 0.08, 0.007, 'iron', vial, [x * 0.0195, -0.015, z * 0.0195], null, { base: -1 });
         }
-        const liqGeo = new THREE.CylinderGeometry(0.0165, 0.0165, 0.1, b.n(16, 6));
-        liqGeo.translate(0, 0.05, 0);
+        const liqGeo = new THREE.BoxGeometry(0.03, 0.07, 0.03);
+        liqGeo.translate(0, 0.035, 0);
         const liquid = b.part(b.mesh(liqGeo, m.liquid, vial, [0, -0.052, 0]));
-        b.sphere(0.0165, m.liquid, vial, [0, -0.052, 0], null, { t0: Math.PI / 2, tl: Math.PI / 2, ws: 14, hs: 6 });
-        b.paint(b.lathe([[0.0225, 0.022], [0.0245, 0.026], [0.0235, 0.034], [0.0255, 0.038], [0.0245, 0.052], [0.012, 0.056]], skin, vial, null, null, { seg: 18 }), 'brass', { u: [0, 0.5] });
-        b.paint(b.lathe([[0.001, -0.0755], [0.009, -0.0745], [0.0175, -0.067], [0.0222, -0.056], [0.0236, -0.052], [0.0215, -0.049]], skin, vial, null, null, { seg: 18 }), 'brass', { u: [0, 0.5], tint: 0xe0cdb8 });
-        for (let i = 0; i < 3; i++) {
-            const a = (i / 3) * Math.PI * 2 + 0.5;
-            const at = (t, y, r) => [Math.cos(a + t) * r, y, Math.sin(a + t) * r];
-            b.root([at(0, 0.046, 0.0245), at(0.25, 0.015, 0.0232), at(0.1, -0.02, 0.0232), at(0.45, -0.056, 0.0228)], 0.0034, 0.0019, vial, { seg: 9, radial: 5, from: i * 0.3 });
-        }
-        if (!low) {
-            b.bit('label', 0.036, vial, [0, -0.012, 0], [0, -Math.PI / 2, 0], { bend: 0.0216 });
-        }
-        const bubbles = [];
-        for (let i = 0; i < 5; i++) {
-            const a = i * 2.4;
-            bubbles.push(b.part(b.sphere(0.002 + (i % 2) * 0.001, m.hatchGlow, vial, [Math.cos(a) * 0.0165, -0.04, Math.sin(a) * 0.0165], null, { ws: 6, hs: 4 })));
-        }
 
         // ---- fire selector and its three lights
-        const selector = b.part(b.group(model, [-0.036, -0.004, 0.045]));
-        brass(b.mesh(new THREE.CylinderGeometry(0.0022, 0.003, 0.018, b.n(8, 5)), skin, selector, [0, 0.009, 0]), 0.1);
-        brass(b.sphere(0.0042, skin, selector, [0, 0.018, 0], null, { ws: 8, hs: 5 }), 0.1, 0xffe2b0);
-        brass(b.sphere(0.005, skin, selector, null, [0.7, 1, 1], { ws: 8, hs: 5 }), 0.1);
+        const selector = b.part(b.group(model, [-0.036, -0.02, 0.045]));
+        px.box(0.007, 0.024, 0.009, 'gold', selector, [0, 0.007, 0]);
         const pips = [];
         for (let i = 0; i < 3; i++) {
-            const at = [-0.0352, 0.004, 0.056 + i * 0.0095];
-            if (!low) {
-                b.paint(b.sphere(0.0036, skin, model, at, [0.6, 1, 1], { ws: 8, hs: 5 }), 'brass', { u: [0, 0.1], tint: 0x6b4a2a });
-            }
-            pips.push(b.part(b.sphere(0.0031, m.pip, model, [at[0] - 0.0012, at[1], at[2]], [0.7, 1, 1], { ws: 8, hs: 5 })));
+            pips.push(b.part(b.box(0.005, 0.0075, 0.0075, m.pip, model, [-0.0335, 0.014, 0.05 + i * 0.014])));
         }
 
-        // ---- sights
-        b.loft([[0, 0.078, 0.071, 0.0042, 0.0042], [0, 0.09, 0.07, 0.0028, 0.0028], [0, 0.105, 0.07, 0.0026, 0.0026]], 'brass', model, { rows: 3, radial: 8, u: 0.15 });
-        brass(b.ring(0.0078, 0.0021, skin, model, [0, 0.1125, 0.07], null, { ts: 16, rs: 6 }), 0.3);
-
-        // ---- sling
-        brass(b.ring(0.0062, 0.0017, skin, model, [0, -0.025, -0.3], [0, Math.PI / 2, 0], { ts: 12, rs: 5 }), 0.2);
-        brass(b.ring(0.0062, 0.0017, skin, model, [0, -0.062, 0.285], [0, Math.PI / 2, 0], { ts: 12, rs: 5 }), 0.2);
-        const sling = b.part(b.group(model, [0, -0.03, 0]));
-        b.loft([[0, 0, -0.3, 0.0045, 0.0014, 4], [0.004, -0.06, -0.16, 0.0065, 0.0014, 4], [0.006, -0.1, 0, 0.0065, 0.0014, 4], [0.004, -0.09, 0.16, 0.0065, 0.0014, 4], [0, -0.036, 0.285, 0.0045, 0.0014, 4]],
-            'cloth', sling, { rows: 22, radial: 6, u: 5, tint: 0xa87850 });
+        // ---- rear sight
+        px.box(0.026, 0.012, 0.012, 'iron', model, [0, 0.081, 0.07]);
+        for (const x of [-0.0095, 0.0095]) {
+            px.box(0.007, 0.022, 0.012, 'iron', model, [x, 0.097, 0.07]);
+        }
 
         // ---- bolt
         const bolt = b.part(b.group(model, [0.03, 0.012, 0.02]));
-        brass(b.mesh(new THREE.CylinderGeometry(0.0046, 0.006, 0.03, b.n(10, 5)), skin, bolt, [0.015, 0, 0], [0, 0, Math.PI / 2]), 0.2);
-        b.toadcap(0.0145, 0.013, bolt, [0.028, 0, 0], [0, 0, -Math.PI / 2], { seg: 16, flat: 0.8 });
+        px.box(0.026, 0.011, 0.011, 'iron', bolt, [0.013, 0, 0], null, { ghost: true });
+        px.box(0.017, 0.023, 0.023, 'gold', bolt, [0.03, 0, 0], null, { ghost: true });
 
         // ---- grip, guard and trigger
-        b.loft([[0, -0.018, 0.068, 0.0165, 0.02, 2.6], [0, -0.05, 0.08, 0.0165, 0.0195, 2.4], [0, -0.095, 0.0985, 0.0172, 0.0205, 2.4], [0, -0.128, 0.114, 0.0185, 0.0225, 2.4]],
-            'leather', model, { rows: 10, radial: 14, u: 1.1 });
-        b.loft([[0, -0.124, 0.112, 0.0195, 0.0235, 2.4], [0, -0.131, 0.1155, 0.0215, 0.026, 2.4], [0, -0.139, 0.1195, 0.0205, 0.025, 2.4], [0, -0.1445, 0.1225, 0.012, 0.015, 2.2]],
-            'bark', model, { rows: 5, radial: 14, ends: true });
-        brass(b.ring(0.023, 0.0033, skin, model, [0, -0.031, 0.03], [0, Math.PI / 2, 0], { arc: Math.PI, rs: 6, ts: 22 }).rotateX(Math.PI), 0.4);
-        b.loft([[0, -0.03, 0.04, 0.003, 0.0042], [0, -0.041, 0.038, 0.0028, 0.0032], [0, -0.05, 0.0325, 0.0024, 0.0022]], 'brass', model, { rows: 4, radial: 6, u: 0.15 });
+        px.prism([[0, -0.015, 0.066, 0.0175, 0.021], [0, -0.07, 0.088, 0.0175, 0.0205], [0, -0.142, 0.118, 0.0195, 0.024]], 'wood', model, { cut: 0.35, ends: true, base: -1 });
+        px.bar([[0, -0.03, 0.008], [0, -0.056, 0.014], [0, -0.059, 0.05], [0, -0.046, 0.074]], 0.0045, 0.0045, 'iron', model, { sides: 4, base: -1 });
+        px.box(0.006, 0.024, 0.008, 'gold', model, [0, -0.04, 0.036], [0.3, 0, 0]);
 
-        // ---- stock: two limbs of one root, a stitched pad at the shoulder
-        b.loft([[0, 0.002, 0.125, 0.0235, 0.029, 2.8], [0, 0.006, 0.165, 0.0215, 0.0235, 2.8], [0, 0.0035, 0.225, 0.021, 0.0225, 2.8], [0, -0.004, 0.303, 0.0205, 0.0285, 2.8]],
-            'bark', model, { rows: 12, radial: 18, fold: 2 });
-        b.loft([[0, -0.018, 0.13, 0.013, 0.014, 2.4], [0, -0.041, 0.175, 0.0115, 0.0105, 2.2], [0, -0.056, 0.235, 0.0125, 0.0115, 2.2], [0, -0.068, 0.303, 0.0165, 0.017, 2.4]],
-            'stem', model, { rows: 10, radial: 12 });
-        b.loft([[0, 0.03, 0.309, 0.0175, 0.0115, 2.6], [0, 0.023, 0.311, 0.022, 0.0145, 3], [0, -0.03, 0.315, 0.023, 0.0145, 3], [0, -0.082, 0.309, 0.022, 0.0145, 3], [0, -0.093, 0.3065, 0.016, 0.01, 2.6]],
-            'leather', model, { rows: 10, radial: 14, u: 0.9, ends: true });
-        for (const [z, len, w, h, y] of [[0.137, 0.024, 0.0265, 0.031, 0.002], [0.262, 0.018, 0.0225, 0.0265, 0]]) {
-            b.loft([[0, y, z, w * 0.92, h * 0.92, 2.8], [0, y, z + len * 0.12, w, h, 2.8], [0, y, z + len * 0.88, w, h, 2.8], [0, y, z + len, w * 0.92, h * 0.92, 2.8]],
-                'twine', model, { rows: 3, radial: 20, u: len / 0.11 });
-        }
-        b.shelf(0.024, model, [-0.0185, 0.014, 0.196], [0, Math.PI, 0], { seed: 41, seg: 26 });
-        b.shelf(0.017, model, [-0.0195, -0.002, 0.222], [0, Math.PI, 0], { seed: 44, seg: 22 });
-
-        // ---- threads hanging from it, and its tag
-        b.bit('threads', 0.13, model, [0, 0.003, -0.52], [0, Math.PI / 2, 0], { hang: true });
-        b.bit('threads', 0.15, model, [-0.0305, -0.026, -0.06], [0, Math.PI / 2, 0.08], { hang: true, h: 0.04 });
-        b.bit('threads', 0.15, model, [0.0305, -0.026, -0.06], [0, Math.PI / 2, -0.08], { hang: true, h: 0.04 });
-        if (!low) {
-            b.bit('tag', 0.036, sling, [-0.004, -0.006, -0.292], [0, Math.PI / 2 - 0.35, 0], { hang: true });
-        }
+        // ---- stock: a beam, a strut under it, an iron plate at the shoulder
+        px.prism([[0, 0.002, 0.13, 0.0245, 0.027], [0, 0.004, 0.18, 0.0215, 0.0225], [0, -0.004, 0.306, 0.0215, 0.028]], 'wood', model, { cut: 0.35 });
+        px.prism([[0, -0.02, 0.13, 0.0125, 0.013], [0, -0.05, 0.2, 0.0125, 0.011], [0, -0.07, 0.306, 0.0145, 0.016]], 'wood', model, { cut: 0.35, base: -1 });
+        px.box(0.048, 0.122, 0.022, 'iron', model, [0, -0.031, 0.314], null, { base: -1 });
 
         const muzzle = b.group(model, [0, 0.012, -0.77]);
         const flash = b.flash(muzzle, null, GOLD, 0.05, 2.5);
 
-        // ---- the sack of spores it is reloaded from
-        const pouch = b.group();
+        // ---- the sack of spores it is reloaded from. It waits away from the gun, so neither shades the other.
+        const pouch = b.group(null, [0, 1, 0]);
         pouch.visible = false;
         b.part(pouch);
-        const sack = b.lathe([[0.001, 0], [0.024, 0.008], [0.036, 0.03], [0.033, 0.055], [0.016, 0.075], [0.011, 0.082], [0.015, 0.09], [0.013, 0.094]], skin, pouch, null, null, { seg: 20 });
-        b.wobble(sack.geometry, 0.003, 50);
-        sack.geometry.computeVertexNormals();
-        b.weld(sack.geometry);
-        b.paint(sack, 'cloth', { u: [0, 1.6] });
-        b.paint(b.ring(0.0125, 0.0032, skin, pouch, [0, 0.079, 0], [Math.PI / 2, 0, 0], { ts: 18, rs: 6 }), 'twine', { u: [0, 0.6] });
-        b.disc(0.012, m.hatchGlow, pouch, [0, 0.092, 0], [-Math.PI / 2, 0, 0]);
-        b.root([[0.012, 0.08, 0], [0.03, 0.07, 0.01], [0.034, 0.05, 0.02]], 0.0022, 0.0015, pouch, { band: 'twine', seg: 8, radial: 5, dense: 8 });
-        if (!low) {
-            b.bit('mark', 0.03, pouch, [-0.0375, 0.038, 0], [0, -Math.PI / 2, 0], { mid: true });
-        }
+        px.prism([[0, 0, 0, 0.024, 0.024], [0, 0.012, 0, 0.035, 0.035], [0, 0.05, 0, 0.035, 0.035], [0, 0.074, 0, 0.015, 0.015], [0, 0.081, 0, 0.012, 0.012], [0, 0.094, 0, 0.0175, 0.0175]], 'wood', pouch,
+            { cut: 0.5, axis: up, ends: true, base: 1, draw: c => c.end === 4 || c.end === 3 ? { mat: 'gold', step: c.end - 2 } : 0 });
+        b.disc(0.0135, m.hatchGlow, pouch, [0, 0.0945, 0], [-Math.PI / 2, 0, 0], { seg: 8 });
         const pouchMouth = b.group(pouch, [0, 0.095, 0]);
         b.part(model);
-        b.bake(model, low ? 0.6 : 1);
-        b.bake(pouch, 0.6);
+        px.finish(model);
 
         const steady = b.group();
         b.grip('grip', steady, [0, -0.08, 0.095], { fingers: [0.65, -0.27, -0.65], back: [0.75, 0.1, 0.6], around: 0.018, curl: 0.9 });
         b.grip('handguard', steady, [0, 0.008, -0.255], { fingers: [0.8, -0.6, 0], back: [-0.6, -0.8, 0], around: 0.03, curl: 0.8 });
         b.grip('hatch', hatch, [-0.036, 0.008, -0.042], { fingers: [0.2, 0.3, -1], back: [-1, 0.4, 0], curl: 0.4 });
         b.grip('bolt', bolt, [0.028, 0, 0], { fingers: [0, -0.3, -1], back: [1, 0.3, 0], around: 0.014, curl: 0.75 });
-        b.grip('hatchR', hatch, [0.036, 0.008, -0.042], { fingers: [-0.2, 0.3, -1], back: [1, 0.4, 0], curl: 0.4 });
-        b.grip('vial', vial, [0.09, 0, 0], { fingers: [-1, 0, 0], back: [0, 1, 0], curl: 0.15 });
         b.grip('pouch', pouch, [0, 0.04, 0], { fingers: [0, 0.3, -1], back: [-1, -0.2, 0], around: 0.034, curl: 0.75 });
 
-        return { model, morel, hatch, hatchRim, vial, liquid, bubbles, bolt, brackets, selector, pips, sling, muzzle, flashes: [flash], pouch, pouchMouth, steady, rigExtras: [pouch, steady], m };
+        return { model, morel, hatch, hatchRim, vial, liquid, bolt, selector, pips, muzzle, flashes: [flash], pouch, pouchMouth, steady, rigExtras: [pouch, steady], m };
     },
 
     init(w) {
         w.data.slosh = new Spring(120, 5);
-        w.data.slingSpring = new Spring(40, 2.2);
         w.data.target = new THREE.Vector3();
         w.data.burst = 0;
         w.data.burstLeft = 0;
@@ -296,7 +151,6 @@ Weapons.register('rifle', {
 
     onFire(w, side, o) {
         w.data.slosh.kick(2 + Math.random() * 2);
-        w.data.slingSpring.kick(o && o.mode === 'burst' ? 1.5 : 0.6);
     },
 
     altPress(w) {
@@ -353,44 +207,12 @@ Weapons.register('rifle', {
         P.m.liquid.emissiveIntensity = 0.7 + fill * 0.6 + Math.sin(w.time * 4) * 0.1;
         P.m.gills.emissiveIntensity = 0.45 + Math.exp(-f * 14) * 2.6 + (r >= 0 ? K.hump(r, 0.9, 1.9) * 0.9 : 0);
         P.bolt.position.z += K.hump(f, 0, 0.07) * 0.018;
-        P.brackets.forEach((g, i) => {
-            g.rotation.x += w.data.slosh.x * 0.02 * (i % 3 - 1);
-        });
-
-        P.sling.rotation.z += w.dangle(w.data.slingSpring, dt, 1.4) * 0.6;
-        P.sling.rotation.x += w.data.slingSpring.v * 0.01;
-        P.bubbles.forEach((bub, i) => {
-            const ph = (w.time * (0.25 + i * 0.07) + i * 0.37) % 1;
-            bub.position.y = -0.045 + ph * 0.095 * Math.max(0.05, fill);
-            bub.position.x += Math.sin(w.time * 3 + i) * 0.002;
-            bub.visible = fill > 0.05;
-        });
         const burstOn = w.data.burst > 0 || (w.lastMode === 'burst' && f < 0.35);
         w.data.sel = K.lerp(w.data.sel, burstOn ? 1 : 0, Math.min(1, dt * 18));
         P.selector.rotation.x -= w.data.sel * 1.1;
         P.pips.forEach((lamp, i) => {
             lamp.visible = burstOn && i < w.data.burstLeft;
         });
-
-        const it = w.inspectT;
-        if (it >= 0) {
-            const env = K.e('inOutCubic', it, 0, 0.5) * (1 - K.e('inOutCubic', it, 2.75, 3.3));
-            P.model.rotation.y -= env * 1.05;
-            P.model.rotation.x += env * 0.12;
-            P.model.rotation.z -= env * 0.15;
-            P.model.position.x -= env * 0.2;
-            P.model.position.y += env * 0.07;
-            P.model.position.z += env * 0.06;
-            P.vial.rotation.z += K.hump(it, 0.85, 1.0) * 0.25;
-            P.liquid.rotation.z += K.hump(it, 0.85, 1.3) * 0.15 * Math.sin(it * 30);
-            if (w.atAct(0.9)) {
-                w.data.slosh.kick(8);
-            }
-            P.hatch.rotation.x += K.hump(it, 1.25, 1.75) * 0.9;
-            w.data.roll = K.e('inOutCubic', it, 1.9, 2.65) * Math.PI * 2;
-            P.model.rotation.z += w.data.roll;
-            P.bolt.position.z += K.hump(it, 2.75, 3.0) * 0.03;
-        }
 
         if (r < 0) {
             return;
@@ -439,18 +261,8 @@ Weapons.register('rifle', {
     handPose(w, H) {
         const K = WeaponKit;
         const P = w.parts;
-        const it = w.inspectT;
         P.steady.position.copy(P.model.position);
         P.steady.rotation.copy(P.model.rotation);
-        P.steady.rotation.z -= it >= 0 ? w.data.roll : 0;
-        if (it >= 0) {
-            H.left.track(it, [[0.55, 0.8, 'vial'], [1.05, 1.25, 'hatchR'], [1.55, 1.8, 'handguard']]);
-            const loose = K.hump(it, 1.8, 2.75);
-            H.left.squeeze(-0.6 * loose);
-            H.right.squeeze(-0.5 * loose);
-            H.left.nudge(0, 0, -0.016 * K.hump(it, 0.82, 0.96));
-            H.right.track(it, [[2.58, 2.74, 'bolt'], [3.02, 3.22, 'grip']]);
-        }
         const r = w.reloadT;
         if (r < 0) {
             return;
@@ -465,12 +277,6 @@ Weapons.register('rifle', {
         const K = WeaponKit;
         const gold = this.color;
 
-        if (w.inspectT >= 0 && w.atAct(0.92)) {
-            const p = w.localPos(P.vial, [0, 0.0, 0]);
-            for (let i = 0; i < 10; i++) {
-                fx.emit({ pos: p, vel: K.sphereDir().multiplyScalar(0.06), attract: p, pull: 0.5, swirl: 4, life: 0.8, size: 0.003, color: gold, drag: 1, fadeIn: 0.05 });
-            }
-        }
         if (w.atFire(0) && w.lastMode === 'burst') {
             const o = w.worldPos(P.muzzle);
             const d = w.worldDir(P.muzzle);

@@ -1,7 +1,5 @@
 Weapons.register('shotgun', {
     name: 'Puffcap Blunderbuss',
-    // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
-    segScale: { high: 0.85, medium: 1.15 },
     altName: 'Charge',
     about: { kind: 'Shotgun', main: 'A wide blast of spores, brutal up close', alt: 'hold to charge a bigger blast' },
     offset: [0.28, -0.19, -0.64],
@@ -10,167 +8,106 @@ Weapons.register('shotgun', {
         reloadTime: 2.35, drawTime: 0.5,
         kick: { back: 0.12, up: 0.22, roll: 0.05 }
     },
-    color: 0xb8ff4d,
+    color: 0xaab070,
     projectile: {
-        speed: 55, color: 0x9dff2e, core: 0xf4ffd6, maxDist: 28,
+        speed: 55, color: 0x949b57, core: 0xe9ead0, maxDist: 28,
         radius: 0.02, length: 0.1, tail: 2.6, trailWidth: 0.05,
         impact: { sparks: 1, size: 0.012 }
     },
     chargedProjectile: {
-        speed: 75, color: 0xc6ff4a, core: 0xffffff, maxDist: 34,
+        speed: 75, color: 0xa9b069, core: 0xf2f1e0, maxDist: 34,
         radius: 0.026, length: 0.14, tail: 3.4, trailWidth: 0.065,
         impact: { sparks: 2, size: 0.014, ring: 0.18 }
     },
-    inspect: { time: 3.4 },
     hands: { left: 'pump', right: 'grip' },
 
-    // Two fluted gunmetal barrels with trumpet mouths, a puffball full of spore pods held in a brass cage between
-    // them, laced leather round the pump, twin cocking hammers and a walnut stock with a checkered grip. Pictures: media/weapons/skin/shotgun.png.
+    // Twin barrels in worn slate steel, a block of faded wood for a pump and stock, and a puffball full of spore pods
+    // sitting on top (what makes it this gun). Colours and patterns: `mats`.
     build(b) {
-        const GLOW = 0xb8ff4d;
-        const low = b.lod === 'potato';
-        const skin = b.skin();
-        const m = {
-            skin,
-            glow: b.glow('glow', GLOW, 1.2),
-            inner: b.glow('inner', 0x6fae1e, 0.5),
-            bell: b.skin('bell', GLOW)
-        };
+        const GLOW = 0x7d8c45;
+        const px = new PixelSkin(b, {
+            texel: 0.006,
+            mats: {
+                steel: { ramp: [0x23272e, 0x353b44, 0x4b535c, 0x656f76, 0x87918f], pat: 'steel' },
+                wood: { ramp: [0x2e2523, 0x453731, 0x5f4c42, 0x7a6554, 0x96816b], pat: 'wood' },
+                puff: { ramp: [0x5a5347, 0x807767, 0x9b927e, 0xb3aa93, 0xc6bea7], pat: 'warts' },
+                moss: { ramp: [0x35392a, 0x4d523a, 0x686d4c, 0x858962, 0xa3a57f] }
+            }
+        });
+        const m = { skin: px.skin(), glow: b.glow('glow', GLOW, 1, { color: 0x4f5a30, roughness: 0.9 }), inner: px.skin('inner', 0x59643a), bell: px.skin('bell', GLOW) };
         const model = b.group();
         const by = 0.045;
-        const ahead = [-Math.PI / 2, 0, 0];
-        // A round brass rivet head.
-        const stud = (parent, pos, r) => b.paint(b.mesh(new THREE.SphereGeometry(r, 6, 4), skin, parent, pos), 'brass', { u: [0, 0.1], tint: 0xffe9b8 });
+        const ahead = [0, 0, -1];
+        const gem = (r, parent, pos, scale) => b.mesh(new THREE.OctahedronGeometry(r, 0), m.glow, parent, pos, null, scale);
 
-        // ---- barrels
+        // ---- barrels, each opening into a stubby mossy mouth that lights up with the charge
         for (const x of [-0.031, 0.031]) {
-            b.loft([[x, by, -0.075, 0.03, 0.03], [x, by, -0.24, 0.0275, 0.028], [x, by, -0.37, 0.0285, 0.028], [x, by, -0.5, 0.0255, 0.0255], [x, by, -0.603, 0.0265, 0.0265]],
-                'steel', model, { rows: 7, radial: 12, from: x * 9 });
-            b.paint(b.lathe([[0.0265, 0], [0.028, 0.018], [0.0335, 0.036], [0.046, 0.05]], skin, model, [x, by, -0.6], ahead, { seg: 16 }), 'frill', { u: [0, 0.6] });
-            b.paint(b.lathe([[0.046, 0.05], [0.03, 0.041], [0.021, 0.02], [0.0205, 0.005]], skin, model, [x, by, -0.6], ahead, { seg: 16 }), 'frill', { u: [0, 0.6], v: [1, 0] }).material = m.bell;
-            b.paint(b.disc(0.0215, skin, model, [x, by, -0.606], [0, Math.PI, 0]), 'brass', { tint: 0x332c28 });
+            px.prism([[x, by, -0.075, 0.029, 0.029], [x, by, -0.6, 0.027, 0.027]], 'steel', model, { cut: 0.58 });
+            px.prism([[x, by, -0.598, 0.0305, 0.0305], [x, by, -0.625, 0.0305, 0.0305], [x, by, -0.65, 0.04, 0.04], [x, by, -0.6505, 0.032, 0.032], [x, by, -0.615, 0.019, 0.019]],
+                'moss', model, { cut: 0.58, axis: ahead, ends: [true, false], mat: m.bell, draw: c => c.end < 3 ? { mat: 'steel', step: 0 } : c.end < 6 ? -1 : 0 });
+            px.prism([[x, by, -0.616, 0.02, 0.02], [x, by, -0.6165, 0.02, 0.02]], 'steel', model, { cut: 0.58, axis: ahead, ends: [false, true], draw: () => ({ step: 0 }) });
         }
-        // Brass straps round both.
-        for (const [z, len] of [[-0.128, 0.02], [-0.478, 0.016]]) {
-            b.hoop(z, len, 0.0625, 'brass', model, { h: 0.0325, y: by, square: 2.8, radial: 20, u: 0.1 });
-            if (!low) {
-                for (const x of [-0.034, 0.034]) {
-                    stud(model, [x, by + 0.032, z - len / 2], 0.0055);
-                }
-            }
-        }
-        // A sighting rib in the valley between them, with a glowing bead.
-        b.loft([[0, by + 0.017, -0.13, 0.0065, 0.011, 3], [0, by + 0.0165, -0.585, 0.005, 0.0095, 3]], 'steel', model, { rows: 1, radial: 6, ends: true, u: 0.7, from: 0.06, tint: 0xb9c4cc });
-        b.mesh(new THREE.OctahedronGeometry(0.0065, low ? 0 : 1), m.glow, model, [0, by + 0.031, -0.57]);
+        // One strap round both, and a bead to aim with.
+        px.prism([[0, by, -0.47, 0.063, 0.033], [0, by, -0.5, 0.063, 0.033]], 'steel', model, { cut: 0.4, ends: true, base: -1 });
+        px.box(0.01, 0.014, 0.03, 'steel', model, [0, by + 0.036, -0.485], null, { base: -1 });
+        gem(0.008, model, [0, by + 0.049, -0.485]);
 
-        // ---- pump: a leather sleeve with a walnut ring at either end
+        // ---- pump: one block with three grooves
         const pump = b.part(b.group(model, [0, 0, -0.38]));
-        const py = by - 0.006;
-        b.loft([[0, py, 0.044, 0.062, 0.062], [0, py, 0.036, 0.067, 0.067], [0, py, 0, 0.0655, 0.0655], [0, py, -0.036, 0.067, 0.067], [0, py, -0.044, 0.062, 0.062]],
-            'hide', pump, { rows: 5, radial: 18, fold: 2, u: 0.24 });
-        for (const z of [0.053, -0.043]) {
-            b.hoop(z, 0.011, 0.0665, 'walnut', pump, { y: py, radial: 18, u: 0.1, tint: 0xd8b48c });
-        }
+        px.prism([[0, by - 0.006, 0.055, 0.0665, 0.0615], [0, by - 0.006, -0.055, 0.0665, 0.0615]], 'wood', pump,
+            { cut: 0.45, ends: true, ghost: true, draw: c => c.side !== 'end' && [4, 9, 14].includes(c.x) ? -2 : 0 });
 
-        // ---- receiver and the five charge lights in its side
-        b.loft([[0, 0.02, -0.105, 0.03, 0.026, 3], [0, 0.02, -0.085, 0.037, 0.034, 3.4], [0, 0.02, 0.05, 0.037, 0.036, 3.4], [0, 0.018, 0.085, 0.031, 0.031, 2.8]],
-            'walnut', model, { rows: 6, radial: 14, fold: 2, ends: true });
-        b.bit('plate', 0.14, model, [-0.0382, 0.02, -0.03], [0, -Math.PI / 2, 0], { mid: true });
-        b.bit('crest', 0.072, model, [0.0382, 0.02, -0.03], [0, Math.PI / 2, 0], { mid: true });
+        // ---- receiver, with the five charge lights in its side
+        px.prism([[0, 0.02, 0.085, 0.033, 0.034], [0, 0.02, 0.05, 0.038, 0.037], [0, 0.02, -0.1, 0.038, 0.037]], 'steel', model,
+            { cut: 0.28, ends: true, draw: c => c.side === 4 && c.x > 9 && c.x < 30 && c.b > 1 && c.a > 1 ? { step: c.a === 2 ? 0 : 1 } : 0 });
         const gauge = [];
         for (let i = 0; i < 5; i++) {
-            gauge.push(b.part(b.mesh(new THREE.OctahedronGeometry(0.0065, low ? 0 : 1), m.glow, model, [-0.0405, 0.02, -0.08 + i * 0.025], null, [0.6, 1, 1])));
+            gauge.push(b.part(gem(0.0075, model, [-0.0385, 0.02, -0.08 + i * 0.025], [0.6, 1, 1])));
         }
 
         // ---- the puffball: opens at the top, glows inside
         const R = 0.085;
         const cut = 0.86;
         const chamber = b.part(b.group(model, [0, 0.068, -0.02], null, [1, 0.86, 1.18]));
-        const ball = { ws: 20, hs: 10, wobble: 0.003, freq: 70 };
-        const round = (mesh, v) => {
-            mesh.geometry.computeVertexNormals();
-            b.weld(mesh.geometry);
-            // The picture's rows run from the top of the ball down.
-            b.paint(mesh, 'puff', { u: [0, 1], v: [v[1], v[0]] });
-        };
-        round(b.sphere(R, skin, chamber, null, null, Object.assign({}, ball, { t0: cut, tl: Math.PI - cut })), [0.05, 1]);
         const cy = R * Math.cos(cut);
         const cr = R * Math.sin(cut);
-        b.disc(cr * 0.98, m.inner, chamber, [0, cy - 0.006, 0], [-Math.PI / 2, 0, 0]);
+        const ring = (a, dy = 0) => [0, R * Math.cos(a) - dy, 0, R * Math.sin(a), R * Math.sin(a)];
+        const down = [0, -1, 0];
+        px.prism([[0, cy, 0, cr * 0.86, cr * 0.86], ring(cut), ring(1.25), ring(1.75), ring(2.3)], 'puff', chamber, { round: true, cut: 0.58, axis: down, base: 1 });
+        // The bowl the pods lie in.
+        px.prism([[0, cy - 0.03, 0, cr * 0.7, cr * 0.7], [0, cy, 0, cr * 0.86, cr * 0.86]], 'moss', chamber, { round: true, cut: 0.58, axis: down, ends: [true, false], mat: m.inner });
         const pods = [];
         for (let i = 0; i < 6; i++) {
             const a = (i / 6) * Math.PI * 2 + 0.5;
-            pods.push(b.part(b.sphere(0.014, m.glow, chamber, [Math.cos(a) * cr * 0.58, cy, Math.sin(a) * cr * 0.58], [1, 0.85, 1], { ws: 8, hs: 5 })));
+            pods.push(b.part(b.mesh(new THREE.IcosahedronGeometry(0.0145, 0), m.glow, chamber, [Math.cos(a) * cr * 0.46, cy - 0.016, Math.sin(a) * cr * 0.46], null, [1, 0.85, 1])));
         }
         const lid = b.part(b.group(chamber, [0, cy, cr]));
-        round(b.sphere(R, skin, lid, [0, -cy, -cr], null, Object.assign({}, ball, { hs: 6, tl: cut })), [0.3, 0.9]);
-        b.paint(b.ring(R * 1.0, 0.0055, skin, chamber, [0, -0.012, 0], [Math.PI / 2, 0, 0], { ts: 24, rs: 5 }), 'brass', { u: [0, 1.2] });
-        // The brass cage: ribs over the lid that open with it, meeting under a knob, and on down the sides.
-        const rib = (parent, a, from, to, down) => {
-            const pts = [];
-            for (let i = 0; i <= 4; i++) {
-                const t = from + (to - from) * i / 4;
-                pts.push([Math.sin(t) * Math.cos(a) * R * 1.012, Math.cos(t) * R * 1.012 - (down ? cy : 0), Math.sin(t) * Math.sin(a) * R * 1.012 - (down ? cr : 0)]);
-            }
-            b.root(pts, 0.0042, 0.0036, parent, { band: 'brass', seg: low ? 3 : 7, radial: low ? 3 : 5, dense: 2 });
-        };
-        for (let i = 0; i < 4; i++) {
-            const a = (i + 0.5) * Math.PI / 2;
-            rib(lid, a, 0.04, cut - 0.02, true);
-            rib(chamber, a, cut + 0.04, 1.7);
-            if (!low) {
-                stud(chamber, [Math.cos(a) * R * 1.03, -0.012, Math.sin(a) * R * 1.03], 0.0075);
-            }
-        }
-        b.paint(b.lathe([[0.017, 0], [0.018, 0.004], [0.009, 0.008], [0.011, 0.014], [0.0004, 0.021]], skin, lid, [0, R - cy - 0.001, -cr], null, { seg: 9 }), 'brass', { u: [0, 0.3] });
+        const shell = px.prism([ring(0.28, cy), ring(cut, cy)], 'puff', lid, { round: true, cut: 0.58, ends: [true, false], base: 1, ghost: true });
+        // Its lining, seen when it is open.
+        const low = R * Math.cos(0.4) - cy - 0.008;
+        const lining = px.prism([ring(cut, cy), [0, 0, 0, cr * 0.86, cr * 0.86], [0, low, 0, R * 0.36, R * 0.36]], 'moss', lid,
+            { round: true, cut: 0.58, axis: down, ends: [false, true], ghost: true, draw: c => c.side !== 'end' && c.x < 2 ? { mat: 'puff', step: 3 } : c.side === 'end' ? -1 : 0 });
+        shell.position.z = lining.position.z = -cr;
         const vents = [];
         for (const [th, ph] of [[1.75, 0.35], [2.05, -0.15], [1.55, -0.55], [2.2, 0.6]]) {
             const n = new THREE.Vector3(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
             const g = b.group(chamber);
             g.position.copy(n).multiplyScalar(R * 0.985);
             g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
-            if (!low) {
-                b.paint(b.mesh(new THREE.ConeGeometry(0.009, 0.008, 6, 1, true), skin, g, [0, 0.002, 0]), 'puff', { u: [0, 0.05], v: [0.4, 0.5], tint: 0x8a7850 });
-            }
             vents.push(g);
         }
 
         // ---- grip, guard, trigger and stock
-        b.loft([[0, 0.0, 0.043, 0.02, 0.023, 2.6], [0, -0.055, 0.062, 0.0195, 0.0215, 2.4], [0, -0.108, 0.086, 0.021, 0.024, 2.4], [0, -0.124, 0.093, 0.014, 0.016, 2.2]],
-            'checker', model, { rows: 6, radial: 10, ends: true, endTint: 0x8a6a50 });
-        b.paint(b.ring(0.024, 0.0035, skin, model, [0, -0.012, 0.0], [0, Math.PI / 2, 0], { arc: Math.PI, rs: 5, ts: 16 }).rotateX(Math.PI), 'brass', { u: [0, 0.4] });
-        b.paint(b.box(0.005, 0.022, 0.008, skin, model, [0, -0.02, 0.005], [0.3, 0, 0]), 'brass', { u: [0, 0.1] });
-        b.loft([[0, 0.02, 0.075, 0.03, 0.031, 2.8], [0, 0.004, 0.17, 0.0285, 0.03, 2.6], [0, -0.028, 0.262, 0.033, 0.042, 2.6], [0, -0.06, 0.335, 0.034, 0.052, 2.8]],
-            'walnut', model, { rows: 9, radial: 14, fold: 2 });
-        b.loft([[0, -0.0585, 0.33, 0.0345, 0.053, 2.8], [0, -0.06, 0.336, 0.038, 0.057, 3], [0, -0.066, 0.354, 0.038, 0.057, 3], [0, -0.068, 0.36, 0.03, 0.05, 2.8]],
-            'brass', model, { rows: 3, radial: 14, u: 0.12, ends: true });
-        b.bit('inlay', 0.078, model, [-0.0335, -0.021, 0.243], [0, -Math.PI / 2 - 0.03, -0.31], { mid: true });
-        // ---- twin hammers, one behind each barrel, curling forward to a beak
-        for (const s of [-1, 1]) {
-            b.root([[s * 0.019, 0.04, 0.082], [s * 0.024, 0.062, 0.1], [s * 0.025, 0.083, 0.099], [s * 0.024, 0.094, 0.082]], 0.0075, 0.0042, model, { band: 'brass', seg: low ? 4 : 8, radial: low ? 4 : 6, dense: 2 });
-            b.root([[s * 0.025, 0.083, 0.099], [s * 0.026, 0.091, 0.111], [s * 0.028, 0.091, 0.121]], 0.0048, 0.0014, model, { band: 'brass', seg: low ? 2 : 4, radial: low ? 3 : 5, dense: 2 });
-            if (!low) {
-                stud(model, [s * 0.029, 0.041, 0.083], 0.0075);
-            }
-        }
-        b.loft([[0, 0.0135, 0.115, 0.0305, 0.032, 2.7], [0, 0.0125, 0.12, 0.033, 0.0345, 2.7], [0, 0.0035, 0.16, 0.032, 0.0335, 2.7], [0, 0.002, 0.165, 0.0295, 0.031, 2.7]],
-            'hide', model, { rows: 3, radial: 14, fold: 2, u: 0.16, from: 0.3 });
-        // Three spare pods held on the right side.
-        for (let i = 0; i < 3; i++) {
-            const z = 0.198 + i * 0.03;
-            const y = -0.006 - (z - 0.198) * 0.36;
-            b.sphere(0.011, m.glow, model, [0.0345 + i * 0.0016, y, z], [0.8, 1, 1], { ws: 8, hs: 5 });
-            if (!low) {
-                b.paint(b.ring(0.0115, 0.0026, skin, model, [0.0335 + i * 0.0016, y, z], [0, Math.PI / 2, 0], { ts: 10, rs: 4 }), 'brass', { u: [0, 0.2] });
-            }
-        }
-        const charm = b.part(b.group(model, [0, -0.045, 0.2]));
-        b.bit('skull', 0.045, charm, null, [0, 0.9, 0], { hang: true });
+        px.prism([[0, 0.0, 0.043, 0.019, 0.024], [0, -0.06, 0.064, 0.0195, 0.022], [0, -0.124, 0.092, 0.0205, 0.025]], 'wood', model, { cut: 0.35, ends: true, base: -1 });
+        px.prism([[0, -0.014, -0.045, 0.004, 0.0035], [0, -0.042, -0.036, 0.004, 0.0035], [0, -0.046, 0.0, 0.004, 0.0035], [0, -0.03, 0.045, 0.004, 0.0035]], 'steel', model, { base: -1 });
+        px.box(0.005, 0.024, 0.008, 'steel', model, [0, -0.024, 0.002], [0.3, 0, 0], { base: 1 });
+        px.prism([[0, 0.02, 0.08, 0.029, 0.03], [0, 0.004, 0.17, 0.028, 0.03], [0, -0.03, 0.262, 0.031, 0.042], [0, -0.06, 0.335, 0.032, 0.054]], 'wood', model, { cut: 0.35 });
+        px.prism([[0, -0.06, 0.332, 0.035, 0.058], [0, -0.066, 0.356, 0.035, 0.058]], 'steel', model, { cut: 0.35, ends: true, axis: [0, -0.24, 0.97], base: -1 });
 
         const muzzle = b.group(model, [0, by, -0.66]);
         const flash = b.flash(muzzle, [0, 0, -0.02], GLOW, 0.09, 4);
         b.part(model);
-        b.bake(model, low ? 0.6 : 1);
+        px.finish(model);
 
         const bells = [-0.031, 0.031].map(x => b.group(model, [x, by, -0.64]));
 
@@ -183,12 +120,11 @@ Weapons.register('shotgun', {
             [0.045, -0.031, -0.029],
             [0.012, -0.03, -0.03], [-0.006, -0.03, -0.034], [0.012, -0.03, -0.012], [-0.008, -0.031, -0.016], [0.002, -0.032, 0.002]
         ].map(p => new THREE.Vector3(...p).applyQuaternion(flick.quaternion).add(flick.position));
-        return { model, chamber, lid, pump, pods, muzzle, flashes: [flash], gauge, vents, charm, bells, podSlots, rigExtras: [flick], m };
+        return { model, chamber, lid, pump, pods, muzzle, flashes: [flash], gauge, vents, bells, podSlots, rigExtras: [flick], m };
     },
 
     init(w) {
         w.data.jiggle = new Spring(160, 6);
-        w.data.charmSpring = new Spring(60, 2.5);
         w.data.charge = 0;
         w.data.lastCharge = 0;
         w.data.bellPos = [new THREE.Vector3(), new THREE.Vector3()];
@@ -200,7 +136,6 @@ Weapons.register('shotgun', {
 
     onFire(w, side, o) {
         w.data.jiggle.kick(o && o.mode === 'charged' ? 14 : 9);
-        w.data.charmSpring.kick(o && o.mode === 'charged' ? 5 : 3);
     },
 
     altPress(w) {
@@ -274,9 +209,6 @@ Weapons.register('shotgun', {
         P.m.inner.emissiveIntensity = 0.35 + 0.15 * Math.sin(w.time * 2.1);
 
         w.data.jiggle.update(dt);
-        const sw = w.dangle(w.data.charmSpring, dt);
-        P.charm.rotation.z += sw * 0.9;
-        P.charm.rotation.x += Math.sin(w.time * 1.7) * 0.05 + w.data.charmSpring.v * 0.02;
 
         const charging = w.state === 'charge';
         const c = charging ? w.data.charge : 0;
@@ -296,24 +228,6 @@ Weapons.register('shotgun', {
             P.model.rotation.x += ce * 0.05;
             P.model.rotation.z += Math.sin(w.time * 41) * tremble * 0.8;
             P.model.position.x += Math.sin(w.time * 53) * tremble * 0.2;
-        }
-
-        const it = w.inspectT;
-        if (it >= 0) {
-            const env = K.e('inOutCubic', it, 0, 0.5) * (1 - K.e('inOutCubic', it, 2.8, 3.4));
-            const yaw = 0.95 * K.e('inOutCubic', it, 0, 0.55) - 1.75 * K.e('inOutCubic', it, 1.45, 2.3);
-            P.model.rotation.y += yaw * (1 - K.e('inOutCubic', it, 2.8, 3.4));
-            P.model.rotation.x += env * 0.18;
-            P.model.rotation.z += env * 0.12 + K.hump(it, 1.45, 2.3) * 0.3;
-            P.model.position.x -= env * 0.13;
-            P.model.position.y += env * 0.05;
-            P.model.position.z += env * 0.12;
-            P.chamber.scale.multiplyScalar(1 + Math.sin(it * 5) * 0.025 * env);
-            P.lid.rotation.x += K.hump(it, 0.85, 1.4) * 0.7;
-            P.pump.position.z += K.hump(it, 2.35, 2.75) * 0.045;
-            if (w.atAct(1.12)) {
-                w.data.jiggle.kick(6);
-            }
         }
 
         if (f < 0.7) {
@@ -342,7 +256,7 @@ Weapons.register('shotgun', {
             P.model.position.y += tilt * 0.01;
 
             const open = K.e('outBack', r, 0.12, 0.38) * (1 - K.e('inCubic', r, 1.48, 1.6));
-            P.lid.rotation.x += open * 1.95;
+            P.lid.rotation.x += open * 2.55;
             const slam = K.hump(r, 1.6, 1.78);
             P.chamber.scale.y *= 1 - slam * 0.12;
             P.chamber.scale.x *= 1 + slam * 0.06;
@@ -396,10 +310,6 @@ Weapons.register('shotgun', {
         if (w.state === 'charge') {
             H.left.squeeze(w.data.charge * 0.25);
         }
-        const it = w.inspectT;
-        if (it >= 0) {
-            H.left.track(it, [[0.6, 0.85, 'lidL'], [1.35, 1.65, 'pump']]);
-        }
         const r = w.reloadT;
         if (r < 0) {
             return;
@@ -447,13 +357,6 @@ Weapons.register('shotgun', {
                     const p = w.localPos(P.chamber, K.sphereDir().multiplyScalar(0.09).toArray());
                     fx.emit({ pos: p, vel: K.sphereDir().multiplyScalar(0.5), life: 0.15, size: 0.003, color: 0xffffff, drag: 4, stretch: 0.03 });
                 }
-            }
-        }
-        const it = w.inspectT;
-        if (it >= 0 && w.atAct(1.0)) {
-            const p = w.localPos(P.chamber, [0, 0.08, 0.02]);
-            for (let i = 0; i < 12; i++) {
-                fx.emit({ pos: p, vel: K.sphereDir().multiplyScalar(0.12).add(new THREE.Vector3(0, 0.18, 0)), life: 0.9, size: 0.004, sizeEnd: 0.016, color: i % 3 ? 0xdfe8c0 : glow, additive: i % 3 === 0, opacity: 0.5, drag: 2 });
             }
         }
 

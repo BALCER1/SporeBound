@@ -1,5 +1,5 @@
 // Carapace Maul: a living beetle-shell hammer. Overlapping chitin plates over a glowing flesh core
-// that breathe, flare and clamp with the swing; mandibles, feelers and little legs twitch.
+// that breathe, flare and clamp with the swing; the mandibles twitch.
 //   Held (after the draw): the player takes `guard.reduce` less damage (see Players.applyLocal).
 //   LMB: wide side swipe hitting every enemy in an arc, alternating forehand / backhand.
 //   RMB: ground slam (shockwave, launch, floor debris). In the air it becomes a plunging slam that
@@ -41,10 +41,9 @@ Weapons.register('hammer', {
     // bonus k = (drop - minDrop) / (fullDrop - minDrop) in 0..1, and at k = 1: damage +50%,
     // radius +2.5 m, launch +40%, stagger +0.3 s. timeout: longest plunge.
     air: { hang: 0.3, speed: 24, minDrop: 0.5, fullDrop: 3.5, damage: 0.5, radius: 2.5, launch: 0.4, stun: 0.3, timeout: 1.5, move: 0.15 },
-    color: 0xff6f9a,
+    color: 0xb87f88,
     // Shockwave, radius flash, sparks and crack glow.
-    slamColor: 0xa64dff,
-    inspect: { time: 3.2 },
+    slamColor: 0x8a6a9c,
     hands: { left: 'upper', right: 'lower' },
 
     // Poses, in the weapon root's space (camera space minus `offset`). At rest it is held like any
@@ -71,156 +70,83 @@ Weapons.register('hammer', {
 
     // ------------------------------------------------------------------ model
 
-    // A living beetle on a jointed limb: iridescent wing cases over raw flesh, a horn anvil for a face.
-    // Pictures: media/weapons/skin/hammer.png.
+    // A beetle for a head: ink-blue wing cases that lift off dull pink flesh (what makes it this hammer), a horn anvil
+    // for a face, two mandibles behind.
     build(b) {
-        const K = WeaponKit;
         const R = this.R;
-        const low = b.lod === 'potato';
-        const skin = b.skin();
-        const m = {
-            skin,
-            flesh: b.skin('flesh', 0xff3d6e),
-            eye: b.glow('eye', 0xffa84a, 1.1, { color: 0xffc27a, roughness: 0.2 })
-        };
+        const px = new PixelSkin(b, {
+            texel: 0.0055,
+            mats: {
+                shell: { ramp: [0x212833, 0x323d4b, 0x475462, 0x627080, 0x849099], pat: 'steel' },
+                horn: { ramp: [0x4b4238, 0x6b5f50, 0x8c7e6b, 0xa99b86, 0xc2b6a1], pat: 'steel' },
+                flesh: { ramp: [0x553039, 0x774751, 0x98636c, 0xb38489, 0xcba6a8] },
+                limb: { ramp: [0x2a2423, 0x403736, 0x594d4a, 0x746662, 0x90817b] }
+            }
+        });
+        const m = { skin: px.skin(), flesh: px.skin('flesh', 0xa04a5c), eye: b.glow('eye', 0x8a5a30, 1.1, { color: 0xa97c4c, roughness: 0.9 }) };
         const model = b.part(b.group());
         const body = b.group(model);
         body.quaternion.copy(this.restQuat());
         b.part(body);
+        const ahead = [0, 0, -1];
+        const wrap = c => c.side === 'end' ? 0 : PixelSkin.patterns.wrap(c);
 
-        // ---- handle: a jointed limb, sinew where the hands go, a clawed foot at the end
-        b.loft([[0, -0.262, 0, R * 1.05, R * 1.05], [0, -0.19, 0, R * 0.94, R * 0.94], [0, -0.06, 0, R * 1.02, R * 1.02], [0, 0.05, 0, R * 0.92, R * 0.92], [0, 0.13, 0, R * 1.02, R * 1.02], [0, 0.24, 0, R * 0.94, R * 0.94], [0, 0.32, 0, R * 1.1, R * 1.1], [0, 0.41, 0, R * 0.92, R * 0.92], [0, 0.49, 0, R * 1.1, R * 1.1]],
-            'limb', body, { rows: 14, radial: 10, u: 2.2 });
-        for (const [y0, y1] of [[-0.235, -0.01], [0.13, 0.24]]) {
-            b.loft([[0, y0, 0, R, R], [0, y0 + 0.006, 0, R + 0.005, R + 0.005], [0, y0 + 0.03, 0, R + 0.0035, R + 0.0035], [0, y1 - 0.03, 0, R + 0.0035, R + 0.0035], [0, y1 - 0.006, 0, R + 0.005, R + 0.005], [0, y1, 0, R, R]],
-                'sinew', body, { rows: 8, radial: 10, u: (y1 - y0) * 6 });
+        // ---- handle: bound where the hands go, a horn spike at the end
+        px.prism([[0, -0.262, 0, R * 0.95, R * 0.95], [0, 0.49, 0, R * 0.95, R * 0.95]], 'limb', body, { cut: 0.45 });
+        for (const [y0, y1] of [[-0.24, -0.01], [0.125, 0.245]]) {
+            px.prism([[0, y0, 0, R + 0.004, R + 0.004], [0, y1, 0, R + 0.004, R + 0.004]], 'limb', body, { cut: 0.45, ends: true, draw: wrap, base: 1 });
         }
-        const claw = new THREE.ConeGeometry(0.0075, 0.045, b.n(6, 4));
-        for (let i = 0; i < 3; i++) {
-            const a = (i / 3) * Math.PI * 2 + 0.5;
-            b.paint(b.mesh(claw, skin, body, [Math.cos(a) * 0.015, -0.278, Math.sin(a) * 0.015], [Math.sin(a) * 2.7, 0, -Math.cos(a) * 2.7]), 'horn', { u: [0, 0.1] });
-        }
-        if (!low) {
-            for (const [y, a] of [[0.34, 0.6], [0.375, 2.9], [0.43, 4.6], [0.07, 1.8]]) {
-                b.bit('barb', 0.016, body, [Math.cos(a) * R * 0.9, y, Math.sin(a) * R * 0.9], [0, -a, -0.9]);
-            }
-        }
-        // Fleshy socket where the handle grows into the head.
-        b.loft([[0, 0.455, 0, R, R], [0, 0.5, 0, 0.03, 0.03], [0, 0.535, 0, 0.039, 0.039], [0, 0.565, 0, 0.02, 0.02]],
-            'flesh', body, { rows: 5, radial: 12, u: 0.5 }).material = m.flesh;
+        px.prism([[0, -0.255, 0, 0.026, 0.026], [0, -0.28, 0, 0.026, 0.026], [0, -0.325, 0, 0.002, 0.002]], 'horn', body, { cut: 0.4, ends: [true, false], base: -1 });
+        px.prism([[0, 0.43, 0, 0.027, 0.027], [0, 0.47, 0, 0.027, 0.027], [0, 0.54, 0, 0.042, 0.05]], 'horn', body, { cut: 0.4, ends: true, base: -1 });
 
         // ---- head: everything that squashes and breathes
         const head = b.part(b.group(body, [0, 0.6, 0]));
         const fleshG = b.part(b.group(head));
-        b.loft([[0, 0, 0.108, 0.012, 0.012], [0, 0, 0.085, 0.036, 0.034], [0, 0, 0, 0.053, 0.05], [0, 0, -0.085, 0.036, 0.034], [0, 0, -0.108, 0.012, 0.012]],
-            'flesh', fleshG, { rows: 8, radial: 14, u: 0.8 }).material = m.flesh;
-        // Wings folded away under the shell: they show when it opens.
-        for (const s of [-1, 1]) {
-            b.bit('wing', 0.16, fleshG, [s * 0.03, 0.038, 0.035], [-Math.PI / 2 + 0.1, s * 0.35, Math.PI / 2 + s * 0.12], { mid: true });
-        }
+        px.prism([[0, 0, 0.1, 0.04, 0.038], [0, 0, 0.07, 0.056, 0.053], [0, 0, -0.085, 0.056, 0.053], [0, 0, -0.1, 0.04, 0.038]], 'flesh', fleshG, { cut: 0.5, ends: true, mat: m.flesh, bare: true, draw: c => c.side !== 'end' && c.r(Math.floor(c.x / 5), c.y, 3) > 0.7 ? -1 : 0 });
 
-        // Shell: five overlapping segments, each split into a left and right half hinged on the
-        // dorsal ridge, so they can lift (breathe) and open outward like wing cases.
+        // Shell: three overlapping rings, each split into a left and right half hinged on the ridge, so they can lift
+        // (breathe) and open outward like wing cases.
         const plates = [];
-        const cols = b.n(9, 4);
-        for (let i = 0; i < 5; i++) {
-            const z0 = -0.1 + i * 0.04;
-            const Rr = 0.066 - i * 0.0022;
+        const half = [[0.001, 0.07], [0.04, 0.066], [0.069, 0.036], [0.071, -0.018], [0.046, -0.058]];
+        for (let i = 0; i < 3; i++) {
+            const k = 1 - i * 0.05;
+            const top = 0.07 * k;
+            const z0 = -0.1 + i * 0.062;
             for (const side of [-1, 1]) {
-                const pivot = b.part(b.group(head, [0, Rr, z0]));
-                // Rings of points across the half: [how far out, how far back, row of the picture's span].
-                const pos = [];
-                const uv = [];
-                const idx = [];
-                const strip = rows => {
-                    const base = pos.length / 3;
-                    for (const [r, z] of rows) {
-                        for (let j = 0; j <= cols; j++) {
-                            const a = Math.PI / 2 - side * 2.6 * j / cols;
-                            // The ridge stands up a little and the rim curls out.
-                            const q = Rr + r + (j === 0 ? 0.003 : 0) + (j === cols ? 0.003 : 0);
-                            pos.push(Math.cos(a) * q, Math.sin(a) * q - Rr, z);
-                            uv.push(z * 4 + i * 0.19 + (side > 0 ? 0.4 : 0), j / cols);
-                        }
-                    }
-                    for (let k = 0; k < rows.length - 1; k++) {
-                        for (let j = 0; j < cols; j++) {
-                            const q = base + k * (cols + 1) + j;
-                            const n = q + cols + 1;
-                            idx.push(...(side > 0 ? [q, q + 1, n, q + 1, n + 1, n] : [q, n, q + 1, q + 1, n, n + 1]));
-                        }
-                    }
-                };
-                strip([[-0.006, 0], [0.0005, 0.012], [0.0025, 0.046], [-0.001, 0.054]]);
-                strip([[-0.004, 0.054], [-0.0085, 0.002]]);
-                const geo = new THREE.BufferGeometry();
-                geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-                geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-                geo.setIndex(idx);
-                geo.computeVertexNormals();
-                b.paint(b.mesh(geo, skin, pivot), 'shell');
-                plates.push({ pivot, side, i });
+                const pivot = b.part(b.group(head, [0, top, z0]));
+                const line = half.map(([x, y]) => [side * x * k, y * k]);
+                const shell = px.plate(side > 0 ? line : line.reverse(), 0, 0.074, 0.007, 'shell', pivot, { flare: 1.09, inner: 'flesh', ghost: true, draw: c => c.side === 'in' ? -1 : typeof c.side === 'number' && c.end < 2 ? 1 : 0 });
+                shell.position.y = -top;
+                plates.push({ pivot, side, i: i * 2 });
             }
         }
 
-        // Belly scutes closing the gap underneath, in front of and behind the socket. Flesh shows at
-        // their seams and around the socket, where the legs come out.
+        // Belly plates closing the gap underneath, in front of and behind the socket.
         const scutes = [];
-        for (const [z0, len] of [[-0.1, 0.03], [-0.072, 0.03], [0.04, 0.032], [0.07, 0.034]]) {
-            const sc = b.part(b.group(head, [0, 0, z0]));
-            b.loft([[0, -0.051, 0, 0.033, 0.0065, 2.6], [0, -0.052, len * 0.8, 0.034, 0.008, 2.6], [0, -0.051, len, 0.031, 0.006, 2.6]], 'limb', sc, { rows: 2, radial: 8, u: 0.2 });
+        for (const z of [-0.07, 0.075]) {
+            const sc = b.part(b.group(head, [0, -0.052, z]));
+            px.box(0.078, 0.014, 0.05, 'limb', sc, null, null, { base: 1 });
             scutes.push(sc);
         }
 
-        // Striking face: a flared horn anvil, worn smooth in the middle.
+        // Striking face: a horn block, worn smooth in the middle.
         const face = b.part(b.group(head, [0, 0, -0.1]));
-        b.loft([[0, 0, 0.008, 0.05, 0.05], [0, 0, -0.004, 0.063, 0.063], [0, 0, -0.026, 0.0735, 0.0735], [0, 0, -0.038, 0.071, 0.071], [0, 0, -0.047, 0.058, 0.058]],
-            'horn', face, { rows: 6, radial: 18, u: 0.4, ends: true, endTint: 0xb89a78 });
-        b.bit('bug', 0.07, face, [0, 0, -0.0478], [0, Math.PI, 0], { mid: true });
-        if (!low) {
-            for (let k = 0; k < 7; k++) {
-                const a = k / 7 * Math.PI * 2 + 0.2;
-                b.paint(b.mesh(new THREE.ConeGeometry(0.0075, 0.018, 5), skin, face, [Math.cos(a) * 0.076, Math.sin(a) * 0.076, -0.03], [0, 0, a - Math.PI / 2]), 'horn', { u: [0, 0.1] });
-            }
-        }
+        px.prism([[0, 0, 0.01, 0.056, 0.054], [0, 0, -0.012, 0.078, 0.076], [0, 0, -0.044, 0.078, 0.076], [0, 0, -0.052, 0.068, 0.066]], 'horn', face,
+            { cut: 0.4, ends: true, axis: ahead, draw: c => c.side !== 'end' ? 0 : Math.max(Math.abs(c.x - (c.W - 1) / 2), Math.abs(c.y - (c.H - 1) / 2)) < 8 ? 1 : 0 });
 
-        // ---- the beetle's own head at the back: crown, eyes, mandibles and feelers
+        // ---- the beetle's own head at the back: eyes and mandibles
         const crown = b.group(head, [0, -0.004, 0.11]);
-        b.loft([[0, 0, -0.03, 0.036, 0.03], [0, 0, 0.004, 0.045, 0.038], [0, -0.002, 0.026, 0.035, 0.027], [0, -0.004, 0.036, 0.014, 0.012]],
-            'shell', crown, { rows: 5, radial: 12, u: 0.3, fold: 2, ends: true });
+        px.prism([[0, 0, 0.034, 0.03, 0.022], [0, 0, 0.018, 0.045, 0.036], [0, 0, -0.03, 0.045, 0.036]], 'shell', crown, { cut: 0.4, ends: true });
         for (const s of [-1, 1]) {
-            b.sphere(0.0095, m.eye, crown, [s * 0.031, 0.012, 0.016], null, { ws: 8, hs: 6 });
+            b.box(0.014, 0.014, 0.014, m.eye, crown, [s * 0.036, 0.016, 0.022]);
         }
-        b.bit('bristles', 0.05, crown, [0, 0.026, -0.004], [0.3, 0, 0]);
         const jaws = [];
         for (const s of [-1, 1]) {
-            const jaw = b.part(b.group(crown, [s * 0.02, -0.014, 0.028]));
+            const jaw = b.part(b.group(crown, [s * 0.022, -0.014, 0.028]));
             jaw.userData.side = s;
-            b.root([[0, 0, 0], [s * 0.022, -0.002, 0.025], [s * 0.016, 0.002, 0.052], [-s * 0.006, 0, 0.068]], 0.0095, 0.0012, jaw, { band: 'horn', seg: 9, radial: 6 });
-            b.root([[s * 0.021, 0, 0.03], [s * 0.01, 0, 0.039], [s * 0.004, 0, 0.041]], 0.005, 0.0008, jaw, { band: 'horn', seg: 2, radial: 4 });
+            px.bar([[0, 0, 0], [s * 0.03, 0, 0.03], [s * 0.026, 0, 0.066], [-s * 0.004, 0, 0.092]], 0.013, 0.002, 'horn', jaw, { sides: 4, ghost: true, base: 1 });
             jaws.push(jaw);
         }
-        const antennae = [];
-        for (const s of [-1, 1]) {
-            const ant = b.part(b.group(crown, [s * 0.014, 0.03, 0]));
-            ant.userData.side = s;
-            b.root([[0, 0, 0], [s * 0.008, 0.022, 0.012], [s * 0.02, 0.038, 0.035], [s * 0.032, 0.042, 0.065]], 0.0022, 0.0008, ant, { band: 'limb', seg: 7, radial: 4 });
-            b.sphere(0.0032, m.eye, ant, [s * 0.032, 0.042, 0.065], null, { ws: 5, hs: 3 });
-            antennae.push(ant);
-        }
-
-        // Little legs under the head, dangling out from under the shell.
-        const legs = [];
-        const rows = low ? [-0.02] : [-0.075, -0.02, 0.06];
-        rows.forEach((z, r) => {
-            for (const s of [-1, 1]) {
-                const hip = b.part(b.group(head, [s * 0.034, -0.05, z], [0, 0, s * 0.1]));
-                b.root([[0, 0, 0], [s * 0.013, -0.002, 0], [s * 0.027, -0.011, 0]], 0.0042, 0.0028, hip, { band: 'limb', seg: 3, radial: 5 });
-                const knee = b.part(b.group(hip, [s * 0.026, -0.01, 0]));
-                b.root([[0, 0, 0], [s * 0.004, -0.017, 0.002], [s * 0.006, -0.036, 0.003]], 0.0032, 0.0006, knee, { band: 'horn', seg: 3, radial: 4 });
-                legs.push({ hip, knee, s, ph: r * 2.1 + (s > 0 ? Math.PI : 0), tw: 0 });
-            }
-        });
 
         const muzzle = b.group(head, [0, 0, -0.15]);
         b.grip('lower', body, [0, -0.065, 0], { fingers: [0, 0, -1], back: [1, 0, 0], around: R + 0.004, curl: 0.95 });
@@ -228,8 +154,8 @@ Weapons.register('hammer', {
         // Both hands at the very end of the handle, for the long sweeping swipe.
         b.grip('endLow', body, [0, -0.19, 0], { fingers: [0, 0, -1], back: [1, 0, 0], around: R + 0.004, curl: 1 });
         b.grip('endHigh', body, [0, -0.09, 0], { fingers: [0, 0, -1], back: [-1, 0, 0], around: R + 0.004, curl: 1 });
-        b.bake(model, low ? 0.5 : 0.8);
-        return { model, body, head, fleshG, plates, scutes, face, jaws, antennae, legs, muzzle, m };
+        px.finish(model);
+        return { model, body, head, fleshG, plates, scutes, face, jaws, muzzle, m };
     },
 
     init(w) {
@@ -444,7 +370,7 @@ Weapons.register('hammer', {
                 for (let i = 0; i < 8; i++) {
                     w.fx.emit({
                         world: true, pos: h.point, vel: K.sphereDir().multiplyScalar(K.rand(0.5, 1.6)), life: K.rand(0.3, 0.6),
-                        size: 0.02, sizeEnd: 0.06, color: i % 2 ? 0xffc2d0 : this.color, additive: i % 2 === 0, opacity: 0.5, drag: 3
+                        size: 0.02, sizeEnd: 0.06, color: i % 2 ? 0xd8bcc0 : this.color, additive: i % 2 === 0, opacity: 0.5, drag: 3
                     });
                 }
             }
@@ -929,7 +855,7 @@ Weapons.register('hammer', {
         }
         const pos = d.tp.set(0, 0, 0);
         const quat = d.tq.copy(d.restQ);
-        const look = { open: 0, flare: 0, lead: 1, legs: 0.25 };
+        const look = { open: 0, flare: 0, lead: 1 };
         const f = w.fireT;
         const cycle = 1 / this.stats.rate;
 
@@ -937,10 +863,6 @@ Weapons.register('hammer', {
             this.poseSlam(w, pos, quat, look);
         } else if (w.state === 'ready' && f < cycle + 0.1 && this.isSwipe(w.lastMode)) {
             this.poseSwipe(w, f, cycle, pos, quat, look);
-        }
-        const it = w.inspectT;
-        if (it >= 0) {
-            this.poseInspect(w, it, pos, quat, look);
         }
 
         // Idle crawl: the head weighs the hammer down a little and it never sits quite still.
@@ -1011,7 +933,6 @@ Weapons.register('hammer', {
         look.open = 0.25 * K.hump(f, 0, H) * (1 - s);
         look.flare = 0.55 * K.hump(f, H - 0.14, H + 0.24) * (d.swingHit && f > H ? 0.3 : 1);
         look.lead = side;
-        look.legs = 0.6 + 0.6 * K.hump(f, 0, H + 0.2);
     },
 
     poseSlam(w, pos, quat, look) {
@@ -1063,31 +984,10 @@ Weapons.register('hammer', {
         // Plates spread like wing cases on the way up, slam shut on impact, ripple back after.
         const wide = air ? 1.25 : 1;
         look.open = d.impacted ? 0 : raise * wide * (1 - 0.6 * strike);
-        look.legs = 0.5 + 1.2 * raise * (d.impacted ? 0 : 1);
         look.flare = 0;
     },
 
-    poseInspect(w, it, pos, quat, look) {
-        const K = WeaponKit;
-        const d = w.data;
-        const T = this.inspect.time;
-        const env = K.e('inOutCubic', it, 0, 0.6) * (1 - K.e('inOutCubic', it, T - 0.6, T));
-        // Tip the head in toward the middle of the view and lift it a little.
-        d.q2.setFromEuler(d.eu.set(env * 0.12, env * 0.2, env * 0.22));
-        quat.premultiply(d.q2);
-        pos.x -= env * 0.05;
-        pos.y += env * 0.04;
-        pos.z += env * 0.02;
-        // Turn it in the hands to show both flanks.
-        const twist = 0.85 * K.e('inOutCubic', it, 0.7, 1.3) - 1.7 * K.e('inOutCubic', it, 1.5, 2.2) + 0.85 * K.e('inOutCubic', it, 2.4, 2.8);
-        d.q3.setFromAxisAngle(d.vy.set(0, 1, 0), twist);
-        quat.multiply(d.q3);
-        look.open = 0.35 * K.hump(it, 0.8, 2.6);
-        look.legs = 1.1 * env;
-        look.inspect = it;
-    },
-
-    // The living shell: breathing, opening, flaring, squash and rattle on impacts, legs and feelers.
+    // The living shell: breathing, opening, flaring, squash and rattle on impacts.
     animateShell(w, dt, look) {
         const P = w.parts;
         const d = w.data;
@@ -1095,7 +995,6 @@ Weapons.register('hammer', {
         const t = w.time;
         d.open += (look.open - d.open) * (1 - Math.exp(-(look.open < d.open ? 22 : 8) * dt));
         const rat = d.rattle.x;
-        const it = look.inspect === undefined ? -1 : look.inspect;
         for (const pl of P.plates) {
             const i = pl.i;
             const s = pl.side;
@@ -1103,12 +1002,6 @@ Weapons.register('hammer', {
             let a = 0.035 + 0.025 * wave + d.open * (0.8 + 0.08 * i);
             a += look.flare * (look.lead < 0 ? i / 4 : 1 - i / 4) * 0.7;
             a += rat * 0.05 * Math.sin(i * 2.1 + s * 1.3);
-            if (it >= 0) {
-                a += 0.3 * K.hump(it, 0.8 + i * 0.12, 1.6 + i * 0.12);
-                if (i === 2 && s > 0) {
-                    a += 0.7 * K.hump(it, 1.4, 2.4);
-                }
-            }
             pl.pivot.rotation.z += s * Math.max(-0.02, a);
             pl.pivot.rotation.x -= 0.03 + 0.02 * Math.sin(t * 1.7 - i * 0.9 + 1.2) + d.open * 0.22 * (i / 4) + Math.abs(rat) * 0.03;
             pl.pivot.position.z += 0.0012 * Math.sin(t * 2.3 - i * 1.1);
@@ -1129,24 +1022,6 @@ Weapons.register('hammer', {
         for (const j of P.jaws) {
             j.rotation.y += j.userData.side * jaw;
         }
-        P.antennae.forEach((an, k) => {
-            const s = an.userData.side;
-            an.rotation.x += 0.18 * Math.sin(t * 2.1 + k * 1.7) - 0.3 * d.open + rat * 0.03;
-            an.rotation.z += s * (0.12 * Math.sin(t * 1.6 + k) + 0.25 * d.open);
-        });
-
-        const act = look.legs + 0.8 * d.open + Math.min(1, w.rigVel.length() * 2);
-        for (const L of P.legs) {
-            L.tw = Math.max(0, L.tw - dt * 4);
-            if (Math.random() < dt * 0.5) {
-                L.tw = 1;
-            }
-            const c = t * 8 + L.ph;
-            L.hip.rotation.y += 0.3 * act * Math.sin(c);
-            L.hip.rotation.z += L.s * (0.22 * act * Math.max(0, Math.sin(c + 1.2)) + 0.5 * L.tw * L.tw);
-            L.knee.rotation.z += L.s * (0.3 * act * Math.sin(c + 0.6) - 0.4 * L.tw);
-        }
-
         const glow = 0.15 + 0.06 * Math.sin(t * 2.3) + 0.8 * d.open + 1.4 * Math.max(0, bulge);
         P.m.flesh.emissiveIntensity = glow;
 

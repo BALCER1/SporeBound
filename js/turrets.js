@@ -47,7 +47,7 @@ const Turrets = {
     wheel: { open: false, x: 0, y: 0, pick: '' },
     dirty: false,
     syncT: 0,
-    healColor: new THREE.Color(0xff7fa6),
+    healColor: new THREE.Color(0xb7868c),
     _kit: null,
     _v: null,
     _v2: null,
@@ -123,18 +123,22 @@ const Turrets = {
     // ------------------------------------------------------------------ models
 
     // A soft round spot for the glow sprites.
+    // A glow in four rings of big pixels.
     glowTexture() {
+        const S = 14;
         const c = document.createElement('canvas');
-        c.width = c.height = 64;
+        c.width = c.height = S;
         const g = c.getContext('2d');
-        const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-        grad.addColorStop(0, 'rgba(255,255,255,1)');
-        grad.addColorStop(0.25, 'rgba(255,255,255,0.55)');
-        grad.addColorStop(0.6, 'rgba(255,255,255,0.12)');
-        grad.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = grad;
-        g.fillRect(0, 0, 64, 64);
-        return new THREE.CanvasTexture(c);
+        for (let y = 0; y < S; y++) {
+            for (let x = 0; x < S; x++) {
+                const d = Math.hypot(x + 0.5 - S / 2, y + 0.5 - S / 2) / (S / 2);
+                g.fillStyle = 'rgba(255,255,255,' + (d < 0.25 ? 1 : d < 0.5 ? 0.45 : d < 0.75 ? 0.16 : d < 1 ? 0.06 : 0) + ')';
+                g.fillRect(x, y, 1, 1);
+            }
+        }
+        const t = new THREE.CanvasTexture(c);
+        t.magFilter = THREE.NearestFilter;
+        return t;
     },
 
     // Shared geometry and materials, never disposed (so their shaders stay compiled). Lit materials
@@ -169,93 +173,93 @@ const Turrets = {
             const tex = this.glowTexture();
             const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
             unlit = {
-                eye: new THREE.MeshBasicMaterial({ color: 0xffb347 }),
-                slimeEye: new THREE.MeshBasicMaterial({ color: 0x9dff6a }),
-                jar: new THREE.MeshBasicMaterial({ color: 0xff8fb4 }),
-                slimeTracer: new THREE.MeshBasicMaterial(Object.assign({ color: 0xd8ffb8, opacity: 0.95 }, add)),
-                slimeTracerGlow: new THREE.MeshBasicMaterial(Object.assign({ color: 0x6fe03a, opacity: 0.4 }, add)),
-                slimeGlow: new THREE.SpriteMaterial(Object.assign({ map: tex, color: 0x7dff4a, opacity: 0.85 }, add)),
-                healGlow: new THREE.SpriteMaterial(Object.assign({ map: tex, color: 0xff6f9c, opacity: 0.8 }, add)),
+                eye: new THREE.MeshBasicMaterial({ color: 0xd9a878 }),
+                slimeEye: new THREE.MeshBasicMaterial({ color: 0xb9c08a }),
+                jar: new THREE.MeshBasicMaterial({ color: 0xb7868c }),
+                slimeTracer: new THREE.MeshBasicMaterial(Object.assign({ color: 0xd9ddc0, opacity: 0.95 }, add)),
+                slimeTracerGlow: new THREE.MeshBasicMaterial(Object.assign({ color: 0x83894c, opacity: 0.4 }, add)),
+                slimeGlow: new THREE.SpriteMaterial(Object.assign({ map: tex, color: 0x7a8048, opacity: 0.85 }, add)),
+                healGlow: new THREE.SpriteMaterial(Object.assign({ map: tex, color: 0x8f5f67, opacity: 0.8 }, add)),
                 barBack: new THREE.MeshBasicMaterial({ color: 0x101010, transparent: true, opacity: 0.6, depthWrite: false }),
-                bar: new THREE.MeshBasicMaterial({ color: 0x7dff9a }),
-                tracer: new THREE.MeshBasicMaterial(Object.assign({ color: 0xfff1c4, opacity: 0.95 }, add)),
-                tracerGlow: new THREE.MeshBasicMaterial(Object.assign({ color: 0xffa83a, opacity: 0.28 }, add)),
-                glow: new THREE.SpriteMaterial(Object.assign({ map: tex, color: 0xffa83a, opacity: 0.85 }, add)),
-                flash: new THREE.SpriteMaterial(Object.assign({ map: tex, color: 0xffe2a0 }, add)),
-                ring: new THREE.LineBasicMaterial({ color: 0xffc04d, transparent: true, opacity: 0.55, depthWrite: false }),
-                aimLine: new THREE.LineBasicMaterial({ color: 0xff5a3c, transparent: true, opacity: 0.8, depthTest: false })
+                bar: new THREE.MeshBasicMaterial({ color: 0x9fb38a }),
+                tracer: new THREE.MeshBasicMaterial(Object.assign({ color: 0xf0e3cc, opacity: 0.95 }, add)),
+                tracerGlow: new THREE.MeshBasicMaterial(Object.assign({ color: 0xa8703f, opacity: 0.28 }, add)),
+                glow: new THREE.SpriteMaterial(Object.assign({ map: tex, color: 0x8f5c38, opacity: 0.85 }, add)),
+                flash: new THREE.SpriteMaterial(Object.assign({ map: tex, color: 0xe0c49a }, add)),
+                ring: new THREE.LineBasicMaterial({ color: 0xcf9f75, transparent: true, opacity: 0.55, depthWrite: false }),
+                aimLine: new THREE.LineBasicMaterial({ color: 0xb0604a, transparent: true, opacity: 0.8, depthTest: false })
             };
         }
-        // Painted like the wrench (media/weapons/skin/wrench.png), one model per kind and detail level.
-        const b = new WeaponBuilder(DETAIL.enemies, null, 'wrench');
-        this._kit = { lv, geo, unlit, mat: unlit, b, made: {} };
+        this._kit = { lv, geo, unlit, mat: unlit, made: {} };
         return this._kit;
     },
 
-    // The painted parts of one kind: { base: stands on the floor, top: turns and tilts }, merged. Copied by `model`.
+    // One kind's parts, in the wrench's pixels and colours: { base: stands on the floor, top: turns and tilts }, merged.
+    // Copied by `model`.
     body(kind) {
         const kit = this.kit();
         if (kit.made[kind]) {
             return kit.made[kind];
         }
-        const b = kit.b;
-        const skin = b.skin();
+        const b = new WeaponBuilder(DETAIL.enemies);
         const E = CONFIG.turret.eye;
-        const low = b.lod === 'potato';
-        const base = b.group();
-        const top = b.group();
-        const drum = (r0, r1, h, band, parent, pos, rot, o) => b.paint(b.mesh(new THREE.CylinderGeometry(r0, r1, h, b.n(14, 7)), skin, parent, pos, rot), band, o);
+        const px = new PixelSkin(b, { texel: 0.02, mats: Object.assign({}, Weapons.get('wrench').MATS, {
+            tank: kind === 'heal' ? { ramp: [0x4c3338, 0x6d4a50, 0x8f666c, 0xad8689, 0xc8a9aa] } : { ramp: [0x3b3f2c, 0x54593c, 0x707650, 0x8f956b, 0xafb48d] }
+        }) });
+        const both = b.group();
+        const base = b.group(both);
+        const top = b.group(both, [0, E, 0]);
+        const up = [0, 1, 0];
+        const ahead = [0, 0, -1];
+        const oct = { cut: 0.58, ends: true };
+        const y = (h, r) => [0, h, 0, r, r];
+        const z = (d, r, h = 0) => [0, h, d, r, r];
         if (kind === 'slime') {
-            // A bucket on a stump, and a riveted tank with a wide nozzle.
-            b.loft([[0, 0, 0, 0.25, 0.25], [0, 0.03, 0, 0.27, 0.27], [0, 0.16, 0, 0.23, 0.23], [0, 0.19, 0, 0.17, 0.17], [0, 0.22, 0, 0.075, 0.075], [0, E - 0.1, 0, 0.07, 0.07]], 'rust', base, { rows: 8, radial: 12, u: 1.4 });
-            b.root([[0.2, 0.1, 0.08], [0.33, 0.18, 0.1], [0.3, 0.42, 0.12], [0.13, 0.52, 0.06]], 0.034, 0.028, base, { band: 'thread', seg: 11, radial: 6 });
-            b.loft([[0, 0.05, 0.27, 0.05, 0.05], [0, 0.055, 0.24, 0.14, 0.14], [0, 0.06, 0.14, 0.2, 0.2], [0, 0.06, -0.02, 0.2, 0.2], [0, 0.055, -0.115, 0.15, 0.15], [0, 0.05, -0.15, 0.08, 0.08]], 'plate', top, { rows: 9, radial: 14, u: 1, ends: true });
-            b.hoop(0.16, 0.05, 0.208, 'tape', top, { y: 0.06, radial: 14, u: 1.6 });
-            b.loft([[0, 0, -0.1, 0.09, 0.09], [0, 0, -0.22, 0.055, 0.055], [0, 0, -0.32, 0.055, 0.055], [0, 0, -0.4, 0.09, 0.09]], 'steel', top, { rows: 6, radial: 11, u: 0.8 });
-            b.paint(b.disc(0.085, skin, top, [0, 0, -0.395], [0, Math.PI, 0]), 'rust', { u: [0, 0.05], tint: 0x303828 });
-            drum(0.055, 0.07, 0.1, 'thread', top, [0, 0.29, 0.06], null, { u: [0, 0.6] });
-            drum(0.085, 0.085, 0.035, 'rust', top, [0, 0.35, 0.06], null, { u: [0, 0.8] });
-            for (const s of [-1, 1]) {
-                b.bit('drip', 0.15, top, [s * 0.214, 0.065, -0.005], [0, s * Math.PI / 2, 0], { mid: true });
-            }
+            // A tank on a block of a foot, with a wide nozzle.
+            px.prism([y(0, 0.26), y(0.13, 0.26), y(0.2, 0.12)], 'iron', base, Object.assign({ base: -1 }, oct));
+            px.prism([y(0.18, 0.075), y(E - 0.08, 0.075)], 'iron', base, oct);
+            px.prism([z(0.27, 0.09, 0.06), z(0.2, 0.21, 0.06), z(-0.1, 0.21, 0.06), z(-0.15, 0.13, 0.06)], 'tank', top, oct);
+            px.prism([z(0.11, 0.222, 0.06), z(0.05, 0.222, 0.06)], 'iron', top, oct);
+            px.prism([z(-0.12, 0.065), z(-0.3, 0.06), z(-0.4, 0.11), z(-0.401, 0.085), z(-0.36, 0.05)], 'iron', top, { cut: 0.58, axis: ahead });
+            px.prism([z(-0.359, 0.052), z(-0.36, 0.052)], 'tank', top, { cut: 0.58, axis: ahead, ends: [false, true], draw: () => ({ step: 0 }) });
+            px.prism([y(0.25, 0.07), y(0.37, 0.07)], 'paint', top, oct);
         } else if (kind === 'heal') {
-            // Four stubby feet, a jar in a cage, a cross on the lid.
+            // Three stubby feet and a jar in a cage, a cross on the lid.
+            for (let i = 0; i < 3; i++) {
+                const a = i / 3 * Math.PI * 2 + Math.PI / 6;
+                px.bar([[Math.cos(a) * 0.05, 0.24, Math.sin(a) * 0.05], [Math.cos(a) * 0.27, 0.02, Math.sin(a) * 0.27]], 0.05, 0.045, 'iron', base, { sides: 4, ends: true });
+            }
+            px.prism([y(0.18, 0.09), y(E - 0.24, 0.07)], 'iron', base, oct);
+            px.prism([y(-0.3, 0.11), y(-0.2, 0.21), y(-0.115, 0.21)], 'paint', top, oct);
             for (let i = 0; i < 4; i++) {
                 const a = (i + 0.5) / 4 * Math.PI * 2;
-                const x = Math.cos(a);
-                const z = Math.sin(a);
-                b.root([[x * 0.06, 0.2, z * 0.06], [x * 0.18, 0.18, z * 0.18], [x * 0.24, 0.02, z * 0.24]], 0.045, 0.035, base, { band: 'steel', seg: 6, radial: 6 });
-                b.root([[x * 0.175, -0.13, z * 0.175], [x * 0.19, 0.1, z * 0.19], [x * 0.165, 0.33, z * 0.165]], 0.017, 0.017, top, { band: 'steel', seg: 4, radial: 5 });
+                px.box(0.035, 0.44, 0.035, 'iron', top, [Math.cos(a) * 0.185, 0.1, Math.sin(a) * 0.185], [0, -a, 0]);
             }
-            b.loft([[0, 0.12, 0, 0.09, 0.09], [0, 0.2, 0, 0.1, 0.1], [0, 0.26, 0, 0.06, 0.06], [0, E - 0.24, 0, 0.06, 0.06]], 'thread', base, { rows: 5, radial: 10, u: 1 });
-            b.loft([[0, -0.29, 0, 0.09, 0.09], [0, -0.2, 0, 0.2, 0.2], [0, -0.125, 0, 0.205, 0.205], [0, -0.115, 0, 0.14, 0.14]], 'plate', top, { rows: 5, radial: 14, u: 0.5 });
-            b.loft([[0, 0.3, 0, 0.17, 0.17], [0, 0.315, 0, 0.195, 0.195], [0, 0.355, 0, 0.19, 0.19], [0, 0.39, 0, 0.09, 0.09], [0, 0.4, 0, 0.03, 0.03]], 'rust', top, { rows: 6, radial: 14, u: 0.6 });
-            b.cross('plaster', 0.22, top, [0, 0.38, 0], 0.4);
+            const cross = c => c.side === 'end' ? Math.min(Math.abs(c.x - (c.W - 1) / 2), Math.abs(c.y - (c.H - 1) / 2)) < 2 && Math.max(Math.abs(c.x - (c.W - 1) / 2), Math.abs(c.y - (c.H - 1) / 2)) < 7 ? { mat: 'tank', step: 4 } : 0 : 0;
+            px.prism([y(0.31, 0.21), y(0.38, 0.2)], 'paint', top, Object.assign({ draw: cross }, oct));
+            px.box(0.05, 0.17, 0.05, 'tank', top, [0, 0.46, 0], null, { base: 1 });
+            px.box(0.16, 0.05, 0.05, 'tank', top, [0, 0.47, 0], null, { base: 1 });
         } else {
-            // Three bent legs, a plated box of a head, a long barrel, a drum of shells on its side.
+            // Three legs, a painted box of a head, a long barrel and a drum of shells on its side.
             for (let i = 0; i < 3; i++) {
                 const a = i / 3 * Math.PI * 2 + Math.PI / 2;
-                const x = Math.cos(a);
-                const z = Math.sin(a);
-                b.root([[x * 0.03, E - 0.16, z * 0.03], [x * 0.13, 0.42, z * 0.13], [x * 0.2, 0.2, z * 0.2], [x * 0.32, 0.02, z * 0.32]], 0.038, 0.026, base, { band: 'rust', from: i * 0.3, seg: 7, radial: 6 });
-                b.paint(b.box(0.11, 0.025, 0.09, skin, base, [x * 0.33, 0.0125, z * 0.33], [0, -a, 0]), 'steel', { u: [0, 0.3] });
+                const [x, w] = [Math.cos(a), Math.sin(a)];
+                px.bar([[x * 0.02, E - 0.17, w * 0.02], [x * 0.16, 0.36, w * 0.16], [x * 0.33, 0.02, w * 0.33]], 0.042, 0.034, 'iron', base, { sides: 4 });
+                px.box(0.13, 0.03, 0.1, 'iron', base, [x * 0.33, 0.015, w * 0.33], [0, -a, 0], { base: -1 });
             }
-            b.loft([[0, 0.36, 0, 0.03, 0.03], [0, 0.42, 0, 0.055, 0.055], [0, E - 0.12, 0, 0.055, 0.055], [0, E - 0.08, 0, 0.085, 0.085]], 'thread', base, { rows: 5, radial: 10, u: 0.8 });
-            b.loft([[0, 0, 0.17, 0.095, 0.065, 5], [0, 0, 0.145, 0.125, 0.09, 5], [0, 0, -0.12, 0.125, 0.09, 5], [0, 0, -0.15, 0.1, 0.075, 5]], 'plate', top, { rows: 4, radial: 16, u: 0.5, fold: 2, ends: true, endTint: 0xb8b0a0 });
-            b.loft([[0, -0.02, -0.14, 0.05, 0.05], [0, -0.01, -0.2, 0.034, 0.034], [0, 0, -0.38, 0.03, 0.03], [0, 0, -0.41, 0.044, 0.044], [0, 0, -0.47, 0.044, 0.044]], 'steel', top, { rows: 8, radial: 10, u: 1 });
-            b.paint(b.disc(0.04, skin, top, [0, 0, -0.462], [0, Math.PI, 0]), 'rust', { u: [0, 0.05], tint: 0x2a2420 });
-            b.hoop(-0.25, 0.06, 0.04, 'tape', top, { radial: 10, u: 0.7 });
-            drum(0.095, 0.095, 0.09, 'rust', top, [0.165, -0.01, 0.02], [0, 0, Math.PI / 2], { u: [0, 1.2] });
-            b.bit('dial', 0.13, top, [0.2115, -0.01, 0.02], [0, Math.PI / 2, 0], { mid: true });
-            b.bit('gun', 0.19, top, [-0.1345, 0.005, 0.02], [0, -Math.PI / 2, 0], { mid: true });
-            b.bit('warn', 0.13, top, [0, 0.0985, 0.05], [-Math.PI / 2, 0, 0], { mid: true });
-            b.bit('loose', 0.18, top, [0, 0.02, 0.173], null, { hang: true });
-            if (!low) {
-                b.root([[-0.06, 0.09, 0.1], [-0.1, 0.17, 0.02], [-0.05, 0.13, -0.12], [-0.02, 0.045, -0.2]], 0.014, 0.014, top, { band: 'wires', seg: 10, radial: 5 });
-            }
+            px.prism([y(0.36, 0.062), y(E - 0.08, 0.075)], 'iron', base, oct);
+            px.prism([z(0.18, 0.1), z(0.14, 0.13), z(-0.12, 0.13), z(-0.15, 0.115)].map(q => [q[0], q[1], q[2], q[3], q[3] * 0.74]), 'paint', top,
+                { cut: 0.35, ends: true, draw: c => c.side !== 'end' && c.x > 12 && c.x < 15 ? { mat: 'tape', step: 1 } : 0 });
+            px.prism([z(-0.13, 0.05), z(-0.2, 0.034), z(-0.4, 0.034)], 'iron', top, { cut: 0.4 });
+            px.prism([z(-0.38, 0.052), z(-0.47, 0.052)], 'iron', top, { cut: 0.4, ends: true, draw: c => c.side === 'end' && c.a > 0 && c.b > 0 && c.start > 0 && c.end > 0 ? { step: 0 } : 0 });
+            const drum = b.group(top, [0.17, -0.01, 0.02], [0, Math.PI / 2, 0]);
+            px.prism([z(0.05, 0.1), z(-0.05, 0.1)], 'iron', drum, Object.assign({ base: -1 }, oct));
         }
+        px.finish(both);
+        top.position.set(0, 0, 0);
         for (const g of [base, top]) {
-            b.bake(g, low ? 0.5 : 0.8);
+            both.remove(g);
+            g.updateMatrixWorld(true);
             b.compact([g], []);
         }
         return (kit.made[kind] = { base, top });
@@ -1118,7 +1122,7 @@ const Turrets = {
                     if (tr.slime) {
                         Enemies.fx.burst(tr.end, 9, Enemies.slowColor, 2.2, 0.6, { grav: 7 });
                     } else {
-                        Enemies.fx.burst(tr.end, 5, new THREE.Color(0xffd27a), 2.4, 0.3, { grav: 3 });
+                        Enemies.fx.burst(tr.end, 5, new THREE.Color(0xd9b088), 2.4, 0.3, { grav: 3 });
                     }
                 }
             }

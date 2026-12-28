@@ -369,6 +369,7 @@ class Enemy {
         // Bleeding (`Enemies.bleed`): stacks and until when, for the drips.
         this.bleedN = 0;
         this.bleedT = 0;
+        this.stakeT = 0;
         this.dr = 0;
         this.crouch = 0;
         this.crouchTarget = 0;
@@ -1442,6 +1443,7 @@ const Enemies = {
             }
         }
         for (const e of this.dying) {
+            e.dropBatch();
             this.junk.remove(e.root);
         }
         this.dying.length = 0;
@@ -1460,6 +1462,7 @@ const Enemies = {
         this.blast = null;
         this.fx.reset();
         Blood.clear();
+        Stakes.clear();
         CommFX.clear();
         EnemyShots.clear();
         Hazards.clear();
@@ -1680,6 +1683,8 @@ const Enemies = {
                 e.showHit(ev[2], new THREE.Vector3(ev[3], ev[4], ev[5]), new THREE.Vector3(ev[6], 0, ev[7]), ev[8], ev[9]);
             } else if (kind === 'b') {
                 this.showBleed(e, ev[2], ev[3]);
+            } else if (kind === 'j') {
+                Stakes.show(e, ev[2], new THREE.Vector3(ev[3], ev[4], ev[5]), new THREE.Vector3(ev[6], ev[7], ev[8]), ev[9]);
             } else if (kind === 'r') {
                 Magic.showRoot(e, ev[2]);
             } else if (kind === 'y') {
@@ -2039,6 +2044,7 @@ const Enemies = {
         this.updateBleed(dt, now);
         this.fx.update(dt);
         Blood.update(dt);
+        Stakes.update(dt);
         CommFX.update(dt);
         this.applyShake(dt);
         this.hitT = Math.max(0, this.hitT - dt);
@@ -2243,9 +2249,11 @@ const Enemies = {
             return;
         }
         const all = e.bleeds || (e.bleeds = new Map());
-        let B = all.get(by.id);
+        // `o.key`: a wound of its own, beside what else this player makes it bleed with.
+        const key = by.id + (o.key ? '/' + o.key : '');
+        let B = all.get(key);
         if (!B) {
-            all.set(by.id, B = { by, n: 0, t: 0 });
+            all.set(key, B = { by, n: 0, t: 0 });
         }
         B.n = Math.min(o.max, B.n + 1);
         B.dps = o.dps;
@@ -2308,7 +2316,7 @@ const Enemies = {
     drain(e, amount, by, kind = 'bleed') {
         const shot = { weapon: kind, mode: kind, damage: amount, dirs: [], by, origin: by.eye.clone(), remote: !by.local, dealt: [] };
         const point = new THREE.Vector3(e.pos.x, e.pos.y + e.height * 0.6, e.pos.z);
-        let d = amount * Twists.hitScale(e, shot);
+        let d = amount * this.harm(e, shot);
         d *= Twists.soak(e, d, point, shot);
         if (e.absorb) {
             d = e.absorb(d);
@@ -2352,7 +2360,7 @@ const Enemies = {
         }
         const before = e.hp;
         const shape = this.shapeHit(e, hit, shot);
-        const damage = shot.damage * (shape ? shape.scale : 1) * Twists.hitScale(e, shot);
+        const damage = shot.damage * (shape ? shape.scale : 1) * this.harm(e, shot);
         // Share of it that gets past the enemy's energy shield (a room twist).
         const through = Twists.soak(e, damage, hit.point, shot);
         if (!through) {
@@ -2369,6 +2377,11 @@ const Enemies = {
             e.launch(shape.push, shape.stun);
         }
         return kind;
+    },
+
+    // What this enemy takes of any damage: more under some room twists and with a stake in it.
+    harm(e, shot) {
+        return Twists.hitScale(e, shot) * Stakes.scale(e);
     },
 
     // A weapon's `def.shapeHit(shot, e, hit)` gives one enemy's share of a shot: `scale` (damage
@@ -2428,7 +2441,7 @@ const Enemies = {
             }
             const before = e.hp;
             const base = shot.damage;
-            shot.damage = base * Twists.hitScale(e, shot);
+            shot.damage = base * this.harm(e, shot);
             const through = Twists.soak(e, shot.damage * hits.length, hits[0].hit.point, shot);
             if (!through) {
                 shot.damage = base;

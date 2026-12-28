@@ -72,11 +72,11 @@ You start a run with 2 of these, picked from 5 random ones. You get another half
   <tr>
     <td width="25%" valign="top"><img src="media/readme/weapon-shotgun.jpg" alt="Puffcap Blunderbuss"><br><b>Puffcap Blunderbuss</b><br>Shotgun.<br><i>Alt:</i> hold to charge a bigger blast</td>
     <td width="25%" valign="top"><img src="media/readme/weapon-rifle.jpg" alt="Morel Carbine"><br><b>Morel Carbine</b><br>Automatic rifle.<br><i>Alt:</i> burst fire</td>
-    <td width="25%" valign="top"><img src="media/readme/weapon-sniper.jpg" alt="Amanita Longshot"><br><b>Amanita Longshot</b><br>Sniper rifle.<br><i>Alt:</i> scope in</td>
+    <td width="25%" valign="top"><img src="media/readme/weapon-sniper.jpg" alt="Ironcap Siege Rifle"><br><b>Ironcap Siege Rifle</b><br>Heavy anti-tank rifle.<br>After four shots you ram a stake down the barrel.<br><i>Alt:</i> fire the stake</td>
     <td width="25%" valign="top"><img src="media/readme/weapon-pistols.jpg" alt="Chanterelle Eagles"><br><b>Chanterelle Eagles</b><br>Two bladed revolvers.<br><i>Alt:</i> throw them, then roots burst out of you and haul them back</td>
   </tr>
   <tr>
-    <td valign="top"><img src="media/readme/weapon-spear.jpg" alt="Rootbound Spear"><br><b>Rootbound Spear</b><br>Melee poke.<br><i>Alt:</i> charge and throw it. A new one grows back, and its first hits heal you</td>
+    <td valign="top"><img src="media/readme/weapon-spear.jpg" alt="Rootbound Spear"><br><b>Rootbound Spear</b><br>Winged spear. A quick poke with a very long reach.<br><i>Alt:</i> charge and throw it. A new one grows back, and its first hits heal you</td>
     <td valign="top"><img src="media/readme/weapon-hammer.jpg" alt="Carapace Maul"><br><b>Carapace Maul</b><br>Living beetle hammer. You take 30% less damage while holding it.<br><i>Alt:</i> ground slam, stronger from the air</td>
     <td valign="top"><img src="media/readme/weapon-wrench.jpg" alt="Wrench"><br><b>Wrench</b><br>Melee. Marks an enemy for your turrets.<br><i>Alt:</i> tap to build a turret, up to 2 at once. Hold to pick gun, slime or healing</td>
     <td valign="top"><img src="media/readme/weapon-sword.jpg" alt="Sword"><br><b>Twin Swords</b><br>Fast, wide slashes with both hands that make enemies bleed, and you move a bit faster.<br><i>Alt:</i> an X slash that flies through enemies</td>
@@ -84,8 +84,8 @@ You start a run with 2 of these, picked from 5 random ones. You get another half
   <tr>
     <td valign="top"><img src="media/readme/weapon-wand.jpg" alt="Coilspark Wand"><br><b>Coilspark Wand</b><br>Magic. Sparks that bend a little toward your target and jump to 2 more enemies.<br><i>Alt:</i> blink forward, through enemies</td>
     <td valign="top"><img src="media/readme/weapon-staff.jpg" alt="Briarroot Staff"><br><b>Briarroot Staff</b><br>Magic. Roots burst out of the ground in a wide arc in front of you and hold small enemies still.<br><i>Alt:</i> a curse ring that slows everything inside</td>
-    <td valign="top"><img src="media/readme/weapon-symbols.jpg" alt="Emberbrand Hands"><br><b>Emberbrand Hands</b><br>Magic. Throw burning neon characters that stick to enemies, up to five on each. Tattoos spread over your hands as you cast.<br><i>Alt:</i> clap to blow them all up in blue fire</td>
-    <td valign="top"><img src="media/readme/weapon-doll.jpg" alt="Rotstitch Doll"><br><b>Rotstitch Doll</b><br>Magic. Grow a big clay ghoul that fights for you, then stab needles (hold to keep going) into your doll to make its infection worse.<br><i>Alt:</i> crush the doll like a can, and the needles fly out of the ghoul</td>
+    <td valign="top"><img src="media/readme/weapon-symbols.jpg" alt="Emberbrand Hands"><br><b>Emberbrand Hands</b><br>Magic. Throw burning characters that stick to enemies, up to five on each. Tattoos spread over your hands as you cast.<br><i>Alt:</i> clap to blow them all up in blue fire</td>
+    <td valign="top"><img src="media/readme/weapon-doll.jpg" alt="Rotstitch Doll"><br><b>Rotstitch Doll</b><br>Magic. Grow a big black golem with a deer's skull that fights for you, then stab needles (hold to keep going) into your doll to make its infection worse.<br><i>Alt:</i> crush the doll like a can, and the needles fly out of the golem</td>
   </tr>
 </table>
 
@@ -135,7 +135,6 @@ You play as a guest by default. Making an account just keeps your name if you sw
 | V | Dash, in rooms with the Dash card |
 | Left click / right click | Fire / alt fire |
 | R | Reload |
-| F | Inspect weapon |
 | 1 to 8, or scroll | Switch weapon |
 | E | Open door, buy, take, revive |
 | I | Inventory (R turns the item you're dragging) |

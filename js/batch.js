@@ -186,16 +186,26 @@ class MeshBatch {
         const col = this.colors ? new Float32Array(total * 3).fill(1) : null;
         const uv = this.uvs ? new Float32Array(total * 2) : null;
         const bones = [];
+        const inverses = [];
         const boneIndex = new Map();
         for (const [m, it] of this.items) {
+            // A skin that bends: `userData.bones` (objects), `userData.inverses` (from the skin's space to each one's),
+            // and up to four of them per vertex in the geometry (`skinIndex`, `skinWeight`).
+            const skin = m.userData.bones;
+            const first = bones.length;
+            if (skin) {
+                bones.push(...skin);
+                inverses.push(...m.userData.inverses);
+            }
             const bone = it.dynamic ? m : m.parent;
-            let b = boneIndex.get(bone);
+            let b = skin ? first : boneIndex.get(bone);
             if (b === undefined) {
                 b = bones.length;
                 bones.push(bone);
+                inverses.push(new THREE.Matrix4());
                 boneIndex.set(bone, b);
             }
-            if (it.dynamic) {
+            if (it.dynamic || skin) {
                 _bm.identity();
             } else {
                 if (m.matrixAutoUpdate) {
@@ -219,8 +229,15 @@ class MeshBatch {
                 nor[d * 3] = _bv.x;
                 nor[d * 3 + 1] = _bv.y;
                 nor[d * 3 + 2] = _bv.z;
-                si[d * 4] = b;
-                sw[d * 4] = 1;
+                if (skin) {
+                    for (let k = 0; k < 4; k++) {
+                        si[d * 4 + k] = b + g.attributes.skinIndex.array[src * 4 + k];
+                        sw[d * 4 + k] = g.attributes.skinWeight.array[src * 4 + k];
+                    }
+                } else {
+                    si[d * 4] = b;
+                    sw[d * 4] = 1;
+                }
                 if (Cl) {
                     col[d * 3] = Cl.getX(src);
                     col[d * 3 + 1] = Cl.getY(src);
@@ -249,7 +266,7 @@ class MeshBatch {
         if (this.skeleton) {
             this.skeleton.dispose();
         }
-        this.skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4()));
+        this.skeleton = new THREE.Skeleton(bones, inverses);
         if (!this.proxy) {
             this.proxy = new THREE.SkinnedMesh(geo, []);
             this.proxy.name = 'batch';

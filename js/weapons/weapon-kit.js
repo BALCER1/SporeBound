@@ -92,21 +92,16 @@ class Spring {
 }
 
 class WeaponBuilder {
-    // `segScale` is the weapon def's own curve detail per level (`{ high: 0.7 }`), on top of
-    // `DETAIL.scale`, for guns that would otherwise be much heavier than the rest at that level.
-    // `sheet`: whose pictures a painted model uses (`WeaponSkin.sheets`).
-    constructor(lod, segScale, sheet) {
-        this.sheet = WeaponSkin.sheets[sheet];
+    constructor(lod) {
         this.mats = {};
         this.parts = [];
         this.grips = {};
         this.lod = lod || DETAIL.guns;
-        this.segK = (segScale && segScale[this.lod]) || 1;
-        this.painted = false;       // has pictures on it (see WeaponSkin)
+        this.painted = false;       // has a picture on it (see PixelSkin)
     }
 
     n(count, min = 3) {
-        return DETAIL.seg(this.lod, count * this.segK, min);
+        return DETAIL.seg(this.lod, count, min);
     }
 
     mat(key, opts) {
@@ -117,9 +112,6 @@ class WeaponBuilder {
     }
     glow(key, color, intensity = 1, opts = {}) {
         return this.mat(key, Object.assign({ color, emissive: color, emissiveIntensity: intensity, roughness: 0.4 }, opts));
-    }
-    glass(key, color = 0xffffff, opacity = 0.28) {
-        return this.mat(key, { color, transparent: true, opacity, roughness: 0.08, depthWrite: false, side: THREE.DoubleSide });
     }
 
     place(obj, parent, pos, rot, scale) {
@@ -170,21 +162,6 @@ class WeaponBuilder {
         return g;
     }
 
-    displace(geo, fn) {
-        const pos = geo.attributes.position;
-        const nor = geo.attributes.normal;
-        const v = new THREE.Vector3();
-        const n = new THREE.Vector3();
-        for (let i = 0; i < pos.count; i++) {
-            v.fromBufferAttribute(pos, i);
-            n.fromBufferAttribute(nor, i);
-            const d = fn(v, n);
-            pos.setXYZ(i, v.x + n.x * d, v.y + n.y * d, v.z + n.z * d);
-        }
-        pos.needsUpdate = true;
-        geo.computeVertexNormals();
-        return geo;
-    }
     wobble(geo, amp, freq = 40, seed = 0) {
         const pos = geo.attributes.position;
         const N = WeaponKit.noise;
@@ -203,20 +180,6 @@ class WeaponBuilder {
         return geo;
     }
 
-    tubeZ(rFront, rBack, len, mat, parent, pos, opts = {}) {
-        const geo = new THREE.CylinderGeometry(
-            rFront, rBack, len,
-            this.n(opts.seg || 16),
-            this.n(opts.hseg || Math.max(1, Math.round(len / 0.04)), 1),
-            !!opts.open,
-            Math.PI
-        );
-        geo.rotateX(-Math.PI / 2);
-        if (opts.wobble) {
-            this.wobble(geo, opts.wobble, opts.freq || 40, opts.seed || 0);
-        }
-        return this.mesh(geo, mat, parent, pos, opts.rot, opts.scale);
-    }
     sphere(r, mat, parent, pos, scale, opts = {}) {
         const geo = new THREE.SphereGeometry(r, this.n(opts.ws || 18, 4), this.n(opts.hs || 12, 2), 0, Math.PI * 2, opts.t0 || 0, opts.tl || Math.PI);
         if (opts.wobble) {
@@ -224,16 +187,8 @@ class WeaponBuilder {
         }
         return this.mesh(geo, mat, parent, pos, opts.rot, scale);
     }
-    ring(r, tube, mat, parent, pos, rot, opts = {}) {
-        const geo = new THREE.TorusGeometry(r, tube, this.n(opts.rs || 8), this.n(opts.ts || 28, 4), opts.arc || Math.PI * 2);
-        return this.mesh(geo, mat, parent, pos, rot, opts.scale);
-    }
     disc(r, mat, parent, pos, rot) {
         return this.mesh(new THREE.CircleGeometry(r, this.n(20, 5)), mat, parent, pos, rot);
-    }
-    lathe(points, mat, parent, pos, rot, opts = {}) {
-        const geo = new THREE.LatheGeometry(points.map(p => new THREE.Vector2(p[0], p[1])), this.n(opts.seg || 24, Math.min(6, opts.seg || 6)));
-        return this.mesh(geo, mat, parent, pos, rot, opts.scale);
     }
     box(w, h, d, mat, parent, pos, rot) {
         return this.mesh(new THREE.BoxGeometry(w, h, d), mat, parent, pos, rot);
@@ -269,95 +224,6 @@ class WeaponBuilder {
             this.sphere(r1, mat, parent, b, null, { ws: 10, hs: 8 });
         }
         return m;
-    }
-
-    rbox(w, h, d, r, mat, parent, pos, rot) {
-        if (this.lod === 'potato') {
-            return this.box(w, h, d, mat, parent, pos, rot);
-        }
-        const fine = this.lod === 'high';
-        const bev = Math.min(r * 0.5, w * 0.2, h * 0.2, d * 0.2);
-        const W = w - 2 * bev;
-        const H = h - 2 * bev;
-        const R = Math.min(r, W / 2, H / 2);
-        const s = new THREE.Shape();
-        s.moveTo(-W / 2 + R, -H / 2);
-        s.lineTo(W / 2 - R, -H / 2);
-        s.quadraticCurveTo(W / 2, -H / 2, W / 2, -H / 2 + R);
-        s.lineTo(W / 2, H / 2 - R);
-        s.quadraticCurveTo(W / 2, H / 2, W / 2 - R, H / 2);
-        s.lineTo(-W / 2 + R, H / 2);
-        s.quadraticCurveTo(-W / 2, H / 2, -W / 2, H / 2 - R);
-        s.lineTo(-W / 2, -H / 2 + R);
-        s.quadraticCurveTo(-W / 2, -H / 2, -W / 2 + R, -H / 2);
-        const geo = new THREE.ExtrudeGeometry(s, {
-            depth: Math.max(0.0001, d - 2 * bev), bevelEnabled: true,
-            bevelThickness: bev, bevelSize: bev, bevelSegments: fine ? 2 : 1, curveSegments: fine ? 4 : 2
-        });
-        geo.center();
-        return this.mesh(geo, mat, parent, pos, rot);
-    }
-
-    cap(r, h, mat, gillMat, parent, pos, rot, opts = {}) {
-        const g = this.group(parent, pos, rot, opts.scale);
-        const seg = opts.seg || 26;
-        const flat = opts.flat === undefined ? 0.8 : opts.flat;
-        const pts = [[r * 0.92, -h * 0.14]];
-        const rows = this.n(opts.rows || 12);
-        for (let i = 0; i <= rows; i++) {
-            const a = (i / rows) * Math.PI / 2;
-            pts.push([r * Math.pow(Math.cos(a), flat), h * Math.sin(a)]);
-        }
-        const dome = this.lathe(pts, mat, g, null, null, { seg });
-        if (opts.wobble) {
-            this.wobble(dome.geometry, opts.wobble, opts.freq || 60, opts.seed || 0);
-        }
-        if (gillMat) {
-            const stemR = opts.stemR === undefined ? r * 0.18 : opts.stemR;
-            this.lathe([[stemR, h * 0.3], [r * 0.6, h * 0.08], [r * 0.92, -h * 0.14]], gillMat, g, null, null, { seg });
-            const fins = opts.fins === undefined ? (r > 0.03 ? 20 : 0) : opts.fins;
-            const n = this.lod === 'potato' ? 0 : this.lod === 'medium' ? Math.round(fins / 2) : fins;
-            if (n) {
-                const len = r * 0.92 - stemR;
-                const finGeo = new THREE.BoxGeometry(len, h * 0.16, Math.max(0.0012, r * 0.018));
-                const slope = Math.atan2(h * 0.44, len);
-                for (let i = 0; i < n; i++) {
-                    const a = (i / n) * Math.PI * 2;
-                    const mid = stemR + len / 2;
-                    this.mesh(finGeo, gillMat, g, [Math.cos(a) * mid, h * 0.04, Math.sin(a) * mid], [0, -a, slope]);
-                }
-            }
-        }
-        g.userData.capInfo = { r, h, flat };
-        return g;
-    }
-
-    spots(capGroup, count, mat, size, seed = 1, minA = 0.2, maxA = 1.42) {
-        const { r, h, flat } = capGroup.userData.capInfo;
-        const rnd = WeaponKit.rng(seed);
-        const geo = new THREE.SphereGeometry(1, this.n(8, 4), this.n(6, 2));
-        const up = new THREE.Vector3(0, 1, 0);
-        const out = [];
-        for (let i = 0; i < count; i++) {
-            const a = WeaponKit.lerp(minA, maxA, Math.sqrt((i + 0.5) / count));
-            const phi = i * 2.39996 + seed + rnd() * 0.5;
-            const ca = Math.pow(Math.cos(a), flat);
-            const p = new THREE.Vector3(r * ca * Math.cos(phi), h * Math.sin(a), r * ca * Math.sin(phi));
-            const n = new THREE.Vector3(p.x / (r * r), p.y / (h * h), p.z / (r * r)).normalize();
-            const s = size * (0.6 + rnd() * 0.8);
-            const m = this.mesh(geo, mat, capGroup, null, null, [s, s * 0.38, s]);
-            m.position.copy(p).addScaledVector(n, -s * 0.05);
-            m.quaternion.setFromUnitVectors(up, n);
-            out.push(m);
-        }
-        return out;
-    }
-
-    mini(parent, pos, size, capMat, stemMat, rot) {
-        const g = this.group(parent, pos, rot);
-        this.mesh(new THREE.CylinderGeometry(size * 0.2, size * 0.3, size * 0.9, this.n(8)), stemMat, g, [0, size * 0.45, 0]);
-        this.cap(size * 0.62, size * 0.42, capMat, null, g, [0, size * 0.85, 0], null, { seg: 14 });
-        return g;
     }
 
     // Combines static detail meshes into one mesh per parent and material (a gun drops from up to
@@ -481,426 +347,6 @@ class WeaponBuilder {
         return removed;
     }
 
-    // ---- painted weapons (pictures and their bands: WeaponSkin, js/weapons/weapon-skin.js)
-
-    // The one material of a painted gun. `glow`: a second one with its own key that can light up. On high
-    // detail the picture also works as a height map, so the ink lines sink in and catch the light.
-    skin(key = 'skin', glow = null) {
-        this.painted = true;
-        if (!this.mats[key]) {
-            const map = WeaponSkin.map(this.sheet.file);
-            const o = { map, vertexColors: true, roughness: 0.8 };
-            // On low the cut-outs are part of this material too: one draw call less (see `bit`).
-            if (this.lod === 'potato' && !this.sheet.bits && key === 'skin') {
-                o.alphaTest = 0.5;
-            }
-            if (glow !== null) {
-                Object.assign(o, { emissive: glow, emissiveMap: map, emissiveIntensity: 0.2 });
-            } else if (this.lod === 'high' && DETAIL.lighting === 'high') {
-                Object.assign(o, { bumpMap: map, bumpScale: 0.0018 });
-            }
-            this.mat(key, o).userData.skin = true;
-        }
-        return this.mats[key];
-    }
-
-    // Lays a band of the surfaces picture on a mesh, using the texture coordinates its shape already has.
-    // `u`, `v`: [from, to] along and across the band; `swap`: the shape's own two directions the other way round;
-    // `fold`: go back and forth across the band that many times (needs an edge at each turn); `tint`: a colour
-    // over it; `planar`: [axis along, axis across, metres of the picture's width], for boxes and plates.
-    paint(mesh, band, o = {}) {
-        this.painted = true;
-        const g = mesh.geometry = mesh.geometry.clone();
-        const P = g.attributes.position;
-        const T = g.attributes.uv;
-        const u = o.u || [0, 1];
-        const v = o.v || [0, 1];
-        const fold = o.fold || 1;
-        const tint = new THREE.Color(o.tint === undefined ? 0xffffff : o.tint);
-        const uv = new Float32Array(P.count * 2);
-        const col = new Float32Array(P.count * 3);
-        let lo = 0;
-        let size = 1;
-        if (o.planar) {
-            g.computeBoundingBox();
-            lo = g.boundingBox.min.getComponent(o.planar[1]);
-            size = g.boundingBox.max.getComponent(o.planar[1]) - lo || 1;
-        }
-        const get = [P.getX, P.getY, P.getZ];
-        for (let i = 0; i < P.count; i++) {
-            let a;
-            let b;
-            if (o.planar) {
-                a = get[o.planar[0]].call(P, i) / o.planar[2];
-                b = (get[o.planar[1]].call(P, i) - lo) / size;
-            } else {
-                a = o.swap ? T.getY(i) : T.getX(i);
-                b = o.swap ? T.getX(i) : T.getY(i);
-            }
-            if (fold > 1) {
-                const f = b * fold % 2;
-                b = b >= 1 ? fold % 2 : f > 1 ? 2 - f : f;
-            }
-            uv[i * 2] = u[0] + (u[1] - u[0]) * a;
-            uv[i * 2 + 1] = WeaponSkin.v(this.sheet, band, v[0] + (v[1] - v[0]) * b);
-            tint.toArray(col, i * 3);
-        }
-        g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        return mesh;
-    }
-
-    // Smooths the seam where a shape closes on itself: vertices in one place share a normal, unless they
-    // face quite different ways (a real edge).
-    weld(geo) {
-        const P = geo.attributes.position;
-        const N = geo.attributes.normal;
-        const at = new Map();
-        for (let i = 0; i < P.count; i++) {
-            const k = (Math.round(P.getX(i) * 6e4) + 65536) * 17179869184 + (Math.round(P.getY(i) * 6e4) + 65536) * 131072 + Math.round(P.getZ(i) * 6e4) + 65536;
-            const list = at.get(k);
-            if (list) {
-                list.push(i);
-            } else {
-                at.set(k, [i]);
-            }
-        }
-        const src = N.array.slice();
-        const dot = (a, b) => src[a * 3] * src[b * 3] + src[a * 3 + 1] * src[b * 3 + 1] + src[a * 3 + 2] * src[b * 3 + 2];
-        for (const list of at.values()) {
-            for (const i of list) {
-                let x = 0;
-                let y = 0;
-                let z = 0;
-                for (const j of list) {
-                    if (dot(i, j) > 0.4) {
-                        x += src[j * 3];
-                        y += src[j * 3 + 1];
-                        z += src[j * 3 + 2];
-                    }
-                }
-                const l = Math.hypot(x, y, z) || 1;
-                N.setXYZ(i, x / l, y / l, z / l);
-            }
-        }
-        return geo;
-    }
-
-    // A carved shape drawn through cross-sections: [x, y, z, half width, half height, squareness] (2 = round,
-    // 4 = a rounded box). The line may bend up, down and forward; widths stay along x. The band runs along it, at
-    // the picture's own proportions unless `u` says how many times it repeats.
-    // `rows`, `radial`: how fine; `ends`: close the ends; plus `paint`'s `fold` and `tint`.
-    loft(secs, band, parent, o = {}) {
-        const fold = o.fold || 1;
-        const line = new THREE.CatmullRomCurve3(secs.map(s => new THREE.Vector3(s[0], s[1], s[2])));
-        const dims = new THREE.CatmullRomCurve3(secs.map(s => new THREE.Vector3(s[3], s[4], s[5] || 2)), false, 'catmullrom', 0.5);
-        const rows = Math.max(secs.length - 1, this.n(o.rows || secs.length * 4, 1));
-        const rad = Math.ceil(this.n(o.radial || 14, 6) / (fold * 2)) * fold * 2;
-        const pos = [];
-        const uv = [];
-        const idx = [];
-        const p = new THREE.Vector3();
-        const d = new THREE.Vector3();
-        const t = new THREE.Vector3();
-        const s = new THREE.Vector3();
-        const up = new THREE.Vector3();
-        const far = [0];            // metres along the line at each row, so the picture is not stretched
-        for (let i = 1; i <= rows; i++) {
-            far.push(far[i - 1] + line.getPoint(i / rows).distanceTo(line.getPoint((i - 1) / rows)));
-        }
-        for (let i = 0; i <= rows; i++) {
-            const k = i / rows;
-            line.getPoint(k, p);
-            dims.getPoint(k, d);
-            line.getTangent(k, t);
-            s.set(1, 0, 0).addScaledVector(t, -t.x).normalize();
-            up.crossVectors(s, t);
-            for (let j = 0; j <= rad; j++) {
-                const a = j / rad * Math.PI * 2;
-                const c = Math.cos(a);
-                const n = Math.sin(a);
-                const r = Math.pow(Math.pow(Math.abs(c), d.z) + Math.pow(Math.abs(n), d.z), -1 / d.z);
-                const x = c * r * d.x;
-                const y = n * r * d.y;
-                pos.push(p.x + s.x * x + up.x * y, p.y + s.y * x + up.y * y, p.z + s.z * x + up.z * y);
-                uv.push(far[i] / (far[rows] || 1), j / rad);
-                if (i < rows && j < rad) {
-                    const q = i * (rad + 1) + j;
-                    idx.push(q, q + rad + 1, q + 1, q + 1, q + rad + 1, q + rad + 2);
-                }
-            }
-        }
-        const geo = new THREE.BufferGeometry();
-        const finish = g => {
-            g.computeVertexNormals();
-            return this.weld(g);
-        };
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        geo.setIndex(idx);
-        if (o.wobble) {
-            this.wobble(geo, o.wobble, o.freq || 40, o.seed || 0);
-        }
-        finish(geo);
-        const mid = dims.getPoint(0.5);
-        const round = 2 * Math.PI * Math.sqrt((mid.x * mid.x + mid.y * mid.y) / 2);
-        const own = this.sheet.bands[band][1] / 512;
-        const reps = o.u === undefined ? far[rows] * fold * own / round : o.u;
-        const from = o.from || 0;
-        const m = this.paint(this.mesh(geo, this.skin(), parent), band, { u: [from, from + reps], fold, tint: o.tint });
-        if (o.ends) {
-            for (const end of [0, rows]) {
-                const q = [];
-                const w = [];
-                const f = [];
-                line.getPoint(end / rows, p);
-                q.push(p.x, p.y, p.z);
-                w.push(0.5, 0.5);
-                const base = end * (rad + 1) * 3;
-                for (let j = 0; j <= rad; j++) {
-                    q.push(geo.attributes.position.array[base + j * 3], geo.attributes.position.array[base + j * 3 + 1], geo.attributes.position.array[base + j * 3 + 2]);
-                    w.push(0.5 + Math.cos(j / rad * Math.PI * 2) * 0.06, 0.5 + Math.sin(j / rad * Math.PI * 2) * 0.3);
-                    if (j < rad) {
-                        f.push(0, ...(end ? [j + 2, j + 1] : [j + 1, j + 2]));
-                    }
-                }
-                const g = new THREE.BufferGeometry();
-                g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3));
-                g.setAttribute('uv', new THREE.Float32BufferAttribute(w, 2));
-                g.setIndex(f);
-                g.computeVertexNormals();
-                this.paint(this.mesh(g, this.skin(), parent), band, { tint: o.endTint === undefined ? o.tint : o.endTint });
-            }
-        }
-        return m;
-    }
-
-    // A root: a tapering tube through points, any direction.
-    root(points, r0, r1, parent, o = {}) {
-        const m = this.tube(points, r0, r1, this.skin(), parent, { seg: o.seg || 12, radial: o.radial || 6, wobble: o.wobble });
-        const len = m.userData.tube.curve.getLength();
-        m.userData = {};
-        const from = o.from || 0;
-        return this.paint(m, o.band || 'bark', { u: [from, from + len * (o.dense || 5)], tint: o.tint });
-    }
-
-    // A mushroom cap with painted top and gills.
-    toadcap(r, h, parent, pos, rot, o = {}) {
-        const g = this.cap(r, h, this.skin(), o.gills === false ? null : this.skin(), parent, pos, rot, { seg: o.seg || 20, flat: o.flat || 0.6, fins: 0, wobble: o.wobble, rows: o.rows || (r > 0.03 ? 8 : 5) });
-        this.paint(g.children[0], o.band || 'cap', { u: [o.from || 0, (o.from || 0) + (o.u || 1)], v: [1, 0], tint: o.tint });
-        if (g.children[1]) {
-            this.paint(g.children[1], o.under || 'gill', { u: [0, o.u || 1] });
-        }
-        return g;
-    }
-
-    // A shelf fungus: half a disc growing out toward +x, its rim a little wavy.
-    shelf(r, parent, pos, rot, o = {}) {
-        const g = this.group(parent, pos, rot);
-        const rows = this.n(5, this.lod === 'potato' ? 1 : 2);
-        const seg = this.n(o.seg || 16, 5);
-        const thick = o.thick || r * 0.3;
-        const rnd = WeaponKit.rng(o.seed || 1);
-        const ph = rnd() * 6;
-        const side = under => {
-            const pos = [];
-            const uv = [];
-            const idx = [];
-            for (let i = 0; i <= rows; i++) {
-                const k = i / rows;
-                for (let j = 0; j <= seg; j++) {
-                    const a = j / seg * Math.PI;
-                    const wave = Math.sin(a * 5 + ph) * k * k;
-                    const q = r * k * (1 + 0.05 * wave);
-                    const y = under ? -thick * 0.3 * (1 - k * k) : thick * Math.pow(1 - k * k, 0.7);
-                    pos.push(Math.sin(a) * q, y + thick * 0.35 * wave - thick * 0.25 * k * k, Math.cos(a) * q);
-                    uv.push(j / seg, k);
-                    if (i < rows && j < seg) {
-                        const n = i * (seg + 1) + j;
-                        idx.push(...(under ? [n, n + 1, n + seg + 1, n + 1, n + seg + 2, n + seg + 1] : [n, n + seg + 1, n + 1, n + 1, n + seg + 1, n + seg + 2]));
-                    }
-                }
-            }
-            const geo = new THREE.BufferGeometry();
-            geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-            geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-            geo.setIndex(idx);
-            geo.computeVertexNormals();
-            return this.mesh(geo, this.skin(), g);
-        };
-        const from = rnd();
-        this.paint(side(false), 'shelf', { u: [from, from + 0.55], tint: o.tint });
-        this.paint(side(true), 'gill', { u: [from, from + 0.5] });
-        return g;
-    }
-
-    // A flat blade along +y with its cutting edge toward +x, drawn through rows: [y, x of the back, x of the edge,
-    // half thickness]. The band runs along it, its first row at the back and its last at the edge.
-    // `o.double`: two edges, the band's first row on the ridge between them. `o.ridge`: where it is thickest
-    // (0 back .. 1 edge). `o.metres`: metres one repeat of the picture covers, `o.from`: where it starts.
-    // `o.spine`: the part of the band on its back.
-    blade(rows, band, parent, o = {}) {
-        const pos = [];
-        const uv = [];
-        const idx = [];
-        const ridge = o.ridge === undefined ? 0.35 : o.ridge;
-        // Strips of vertices along the blade: [place across it, height off the middle plane, row of the band].
-        const half = o.double ? [[0, 0, 1], [0.5, 1, 0], [1, 0, 1]] : [[0, 0.7, 0], [ridge, 1, ridge], [1, 0, 1]];
-        const len = o.metres || 0.35;
-        const from = o.from || 0;
-        const spine = o.spine || [0.02, 0.1];
-        const face = (list, s) => {
-            const base = pos.length / 3;
-            for (const [y, back, edge, t] of rows) {
-                for (const [k, h, v] of list) {
-                    pos.push(back + (edge - back) * k, y, s * h * t);
-                    uv.push(from + y / len, v);
-                }
-            }
-            const n = list.length;
-            for (let i = 0; i < rows.length - 1; i++) {
-                for (let j = 0; j < n - 1; j++) {
-                    const q = base + i * n + j;
-                    idx.push(...(s > 0 ? [q, q + 1, q + n, q + 1, q + n + 1, q + n] : [q, q + n, q + 1, q + 1, q + n, q + n + 1]));
-                }
-            }
-        };
-        face(half, 1);
-        face(half, -1);
-        if (!o.double) {
-            const base = pos.length / 3;
-            for (const [y, back, , t] of rows) {
-                pos.push(back, y, 0.7 * t, back, y, -0.7 * t);
-                uv.push(from + y / len, spine[0], from + y / len, spine[1]);
-            }
-            for (let i = 0; i < rows.length - 1; i++) {
-                const q = base + i * 2;
-                idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3);
-            }
-        }
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        geo.setIndex(idx);
-        geo.computeVertexNormals();
-        return this.paint(this.mesh(geo, this.skin(), parent, o.pos, o.rot), band, { tint: o.tint });
-    }
-
-    // A band wound round something: a short raised ring of the material, `r` (and `h`) its half sizes.
-    hoop(z, len, r, band, parent, o = {}) {
-        const h = o.h || r;
-        const y = o.y || 0;
-        const x = o.x || 0;
-        const q = o.square || 2;
-        const secs = [[x, y, z, r * 0.93, h * 0.93, q], [x, y, z - len * 0.18, r, h, q], [x, y, z - len * 0.82, r, h, q], [x, y, z - len, r * 0.93, h * 0.93, q]];
-        return this.loft(secs, band, parent, { rows: 4, radial: o.radial || 14, u: o.u || len / 0.11, from: o.from || z, tint: o.tint, fold: o.fold });
-    }
-
-    // Flat pictures crossed at a right angle, for things that are seen from all round.
-    cross(name, w, parent, pos, yaw = 0, o = {}) {
-        this.bit(name, w, parent, pos, [0, yaw, 0], o);
-        this.bit(name, w, parent, pos, [0, yaw + Math.PI / 2, 0], o);
-    }
-
-    // A cut-out picture on a flat card `w` m wide, standing on `pos` (`o.hang`: hanging from it), both sides.
-    // `o.bend`: wrapped round a cylinder of that radius instead, its middle toward +z.
-    bit(name, w, parent, pos, rot, o = {}) {
-        this.painted = true;
-        const c = this.sheet.cuts[name];
-        const S = this.sheet.cutSize || [512, this.sheet.rows];
-        const h = o.h || w * c[3] / c[2];
-        const low = this.lod === 'potato' && !this.sheet.bits;
-        const mat = low ? this.skin() : this.mat('bits', { map: WeaponSkin.map(this.sheet.bits || this.sheet.file), vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 });
-        mat.userData.skin = true;
-        const geo = o.bend ?
-            new THREE.CylinderGeometry(o.bend, o.bend, h, this.n(8, 3), 1, true, -w / o.bend / 2, w / o.bend) :
-            new THREE.PlaneGeometry(w, h);
-        geo.translate(0, o.hang ? -h / 2 : o.bend || o.mid ? 0 : h / 2, 0);
-        const T = geo.attributes.uv;
-        const col = new Float32Array(T.count * 3);
-        // A little brighter than white: a thin card catches less light than the shapes round it.
-        const tint = new THREE.Color(o.tint === undefined ? 0xffffff : o.tint).multiplyScalar(1.3);
-        for (let i = 0; i < T.count; i++) {
-            T.setXY(i, (c[0] + 0.5 + T.getX(i) * (c[2] - 1)) / S[0], 1 - (c[1] + 0.5 + (1 - T.getY(i)) * (c[3] - 1)) / S[1]);
-            tint.toArray(col, i * 3);
-        }
-        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        if (low) {
-            // The weapon's own material is one-sided, so the card gets its back as triangles.
-            const I = Array.from(geo.index.array);
-            for (let i = 0, n = I.length; i < n; i += 3) {
-                I.push(I[i], I[i + 2], I[i + 1]);
-            }
-            geo.setIndex(I);
-        }
-        return this.mesh(geo, mat, parent, pos, rot);
-    }
-
-    // Soft shadows where parts meet, worked out once and kept in the vertex colours: each painted vertex looks
-    // a few centimetres outward and darkens for what it finds there. Undersides darken a little too.
-    // Call last, with everything in its resting place.
-    bake(root, strength = 1) {
-        root.updateMatrixWorld(true);
-        const cell = 0.006;
-        const full = new Set();
-        const key = (x, y, z) => (Math.floor(x / cell) + 512) * 1048576 + (Math.floor(y / cell) + 512) * 1024 + Math.floor(z / cell) + 512;
-        const list = [];
-        const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
-        const a = new THREE.Vector3();
-        const b = new THREE.Vector3();
-        const c = new THREE.Vector3();
-        const to = new THREE.Matrix4();
-        root.traverse(o => {
-            const m = o.material;
-            if (!o.isMesh || !m || m.transparent) {
-                return;
-            }
-            to.multiplyMatrices(inv, o.matrixWorld);
-            const P = o.geometry.attributes.position;
-            const I = o.geometry.index;
-            if (m.userData.skin) {
-                list.push([o, to.clone()]);
-            }
-            if (m.alphaTest) {
-                return;
-            }
-            const n = I ? I.count : P.count;
-            for (let i = 0; i < n; i += 3) {
-                a.fromBufferAttribute(P, I ? I.getX(i) : i).applyMatrix4(to);
-                b.fromBufferAttribute(P, I ? I.getX(i + 1) : i + 1).applyMatrix4(to).sub(a);
-                c.fromBufferAttribute(P, I ? I.getX(i + 2) : i + 2).applyMatrix4(to).sub(a);
-                const steps = Math.min(40, Math.ceil(Math.max(b.length(), c.length()) / cell) + 1);
-                for (let s = 0; s <= steps; s++) {
-                    for (let t = 0; t <= steps - s; t++) {
-                        full.add(key(a.x + (b.x * s + c.x * t) / steps, a.y + (b.y * s + c.y * t) / steps, a.z + (b.z * s + c.z * t) / steps));
-                    }
-                }
-            }
-        });
-        const nm = new THREE.Matrix3();
-        const near = [[1.6, 0.26], [2.6, 0.2], [4, 0.14], [6, 0.08]];
-        for (const [o, mx] of list) {
-            nm.getNormalMatrix(mx);
-            const P = o.geometry.attributes.position;
-            const N = o.geometry.attributes.normal;
-            const C = o.geometry.attributes.color;
-            for (let i = 0; i < P.count; i++) {
-                a.fromBufferAttribute(P, i).applyMatrix4(mx);
-                b.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
-                let k = 1;
-                if (!o.material.alphaTest) {
-                    for (const [d, w] of near) {
-                        if (full.has(key(a.x + b.x * d * cell, a.y + b.y * d * cell, a.z + b.z * d * cell))) {
-                            k -= w * strength;
-                        }
-                    }
-                    k *= 1 - 0.22 * strength * Math.max(0, -b.y);
-                }
-                C.setXYZ(i, C.getX(i) * k, C.getY(i) * k, C.getZ(i) * k);
-            }
-        }
-    }
-
     flash(parent, pos, color, size = 0.05, intensity = 3) {
         const g = this.group(parent, pos);
         const mat = new THREE.MeshBasicMaterial({
@@ -931,8 +377,9 @@ class SporeFX {
         this.live = [];
         this.pool = [];
         this.geos = {
-            dot: new THREE.IcosahedronGeometry(1, this.lod === 'high' ? 1 : 0),
-            ring: new THREE.TorusGeometry(1, 0.07, DETAIL.seg(this.lod, 6), DETAIL.seg(this.lod, 32, 6))
+            // Little cubes and coarse rings, to go with the weapons' pixels.
+            dot: new THREE.BoxGeometry(1.5, 1.5, 1.5),
+            ring: new THREE.TorusGeometry(1, 0.08, 4, 12)
         };
         this.max = 500;
         this.layer = 0;
@@ -1001,7 +448,8 @@ class SporeFX {
         }
         const p = this.pool.pop() || { pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), color: new THREE.Color() };
         p.shape = shape;
-        p.color.set(o.color === undefined ? 0xffffff : o.color);
+        // Plain white is a warm off-white, like everything else.
+        p.color.set(o.color === undefined || o.color === 0xffffff ? 0xefe9da : o.color);
         p.pos.copy(o.pos);
         p.vel.copy(o.vel || this._v.set(0, 0, 0));
         let world = false;
@@ -1215,8 +663,10 @@ class SporeProjectiles {
         }
         const c = new THREE.Color(color);
         const h = new THREE.Color(core);
-        const W = 16;
-        const H = 128;
+        // A few big pixels in three steps.
+        const W = 6;
+        const H = 20;
+        const step = k => Math.ceil(Math.min(1, k) * 3) / 3;
         const cv = document.createElement('canvas');
         cv.width = W;
         cv.height = H;
@@ -1229,8 +679,8 @@ class SporeProjectiles {
             const w = 1 - v * 0.5;
             for (let x = 0; x < W; x++) {
                 const u = Math.abs((x + 0.5) / W * 2 - 1);
-                const body = WeaponKit.clamp((w - u) / 0.15) * along;
-                const hot = Math.exp(-Math.pow(u / (w * 0.35), 2)) * along * (1 - v * 0.7);
+                const body = u < w ? step(along) * along : 0;
+                const hot = u < w * 0.4 ? step(along * (1 - v * 0.7)) * 0.8 : 0;
                 const i = (y * W + x) * 4;
                 d[i] = Math.min(255, (c.r * body + h.r * hot) * 255);
                 d[i + 1] = Math.min(255, (c.g * body + h.g * hot) * 255);
@@ -1241,6 +691,7 @@ class SporeProjectiles {
         ctx.putImageData(img, 0, 0);
         const t = new THREE.CanvasTexture(cv);
         t.flipY = false;
+        t.magFilter = THREE.NearestFilter;
         this.texCache[key] = t;
         return t;
     }
@@ -1264,7 +715,7 @@ class SporeProjectiles {
                 varying vec3 vV;
                 void main() {
                     float f = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0);
-                    gl_FragColor = vec4(mix(color, core, pow(f, 3.0) * 0.85), 1.0);
+                    gl_FragColor = vec4(mix(color, core, step(0.8, f) * 0.85), 1.0);
                 }`
         });
     }
@@ -1461,7 +912,7 @@ const WeaponModels = {
         let t = this.made.get(key);
         if (!t) {
             const def = Weapons.get(id);
-            const b = new WeaponBuilder(lod, def.segScale, id);
+            const b = new WeaponBuilder(lod);
             const parts = def.build(b);
             const roots = [parts.model, ...(parts.rigExtras || [])];
             if (def.compact !== false) {
@@ -1603,9 +1054,6 @@ class Weapon {
         this.prevFireT = 99;
         this.altHeld = false;
         this.lastMode = 'primary';
-        this.zoom = 0;
-        this.steady = 0;
-        this.spreadScale = 1;
         // Fire rate multiplier: the local player's run items (`Arsenal.update`). Teammates' copies keep 1.
         this.rateScale = 1;
         // Shots cost no ammo (the Endless ammo room twist, local player only).
@@ -1643,9 +1091,6 @@ class Weapon {
     setAlt(down) {
         if (down && !this.altHeld) {
             this.altHeld = true;
-            if (this.state === 'inspect') {
-                this.setState('ready');
-            }
             if (this.def.altPress && (!this.move.sprinting || this.def.altSprint)) {
                 this.def.altPress(this);
             }
@@ -1656,22 +1101,9 @@ class Weapon {
             }
         }
     }
-    inspect() {
-        if (this.state === 'ready' && this.def.inspect && this.cooldown <= 0) {
-            this.setState('inspect');
-            return true;
-        }
-        return false;
-    }
-    get inspectT() {
-        return this.state === 'inspect' ? this.actT : -1;
-    }
     reload() {
         if (this.noAmmo) {
             return false;
-        }
-        if (this.state === 'inspect') {
-            this.setState('ready');
         }
         if (this.state === 'ready' && this.ammo < this.stats.mag) {
             this.reloadFrom = this.ammo;
@@ -1684,9 +1116,6 @@ class Weapon {
         this.trigger = false;
         this.buffer = 0;
         this.altHeld = false;
-        this.zoom = 0;
-        this.steady = 0;
-        this.spreadScale = 1;
         this.pending = null;
         if (this.def.cancel) {
             this.def.cancel(this);
@@ -1780,7 +1209,7 @@ class Weapon {
         this.lastMode = o.mode || 'primary';
         this.lastFire = o;
         if (!this.noAmmo && !this.endless) {
-            this.ammo = Math.max(0, this.ammo - (o.ammo || 1));
+            this.ammo = Math.max(0, this.ammo - (o.ammo === undefined ? 1 : o.ammo));
         }
         this.shots++;
         this.cooldown = (o.cooldown !== undefined ? o.cooldown : 1 / this.stats.rate) / this.rateScale;
@@ -1866,14 +1295,12 @@ class Weapon {
         const aim = new THREE.Vector3(0, 0, -1).applyQuaternion(eye.getWorldQuaternion(new THREE.Quaternion()));
         const dirs = [];
         const pellets = o.pellets || this.stats.pellets;
-        const spread = (o.spread !== undefined ? o.spread : this.stats.spread) * this.spreadScale;
+        const spread = o.spread !== undefined ? o.spread : this.stats.spread;
         for (let i = 0; i < pellets; i++) {
             dirs.push(spread ? WeaponKit.cone(aim, spread) : aim.clone());
         }
         this.root.updateWorldMatrix(true, true);
-        const muzzle = this.zoom > 0.5
-            ? origin.clone().addScaledVector(aim, 1.2).addScaledVector(new THREE.Vector3(0, -1, 0).applyQuaternion(eye.getWorldQuaternion(new THREE.Quaternion())), 0.06)
-            : this.worldPos(this.muzzle(side));
+        const muzzle = this.worldPos(this.muzzle(side));
         return {
             weapon: this.id,
             origin,
@@ -1907,9 +1334,6 @@ class Weapon {
             this.setState('ready');
         }
         const wants = (this.trigger && st.auto) || this.buffer > 0;
-        if (this.state === 'inspect' && (wants || this.actT >= this.def.inspect.time)) {
-            this.setState('ready');
-        }
         if (this.def.altTick) {
             this.def.altTick(this, dt, move);
         }
@@ -1937,7 +1361,6 @@ class Weapon {
 
         this.setBulk(Twists.gunSize());
         this.pose(dt, move);
-        this.root.visible = this.remote || this.zoom < 0.97;
         this.root.updateWorldMatrix(true, true);
         if (this.def.effects) {
             this.def.effects(this, dt);
@@ -1997,7 +1420,7 @@ class Weapon {
 
         const speed = move.speed || 0;
         const grounded = move.grounded !== false;
-        const sprint = !!move.sprinting && this.state !== 'reload';
+        const sprint = !!move.sprinting && this.state !== 'reload' && this.state !== 'ram';
         this.moveBlend = K.lerp(this.moveBlend, K.clamp(speed / 6) * (grounded ? 1 : 0.2), Math.min(1, dt * 8));
         this.sprintBlend = K.lerp(this.sprintBlend, sprint ? 1 : 0, Math.min(1, dt * 7));
         this.airBlend = K.lerp(this.airBlend, grounded ? 0 : 1, Math.min(1, dt * 6));
@@ -2007,20 +1430,19 @@ class Weapon {
         }
 
         const rig = this.rig;
-        const calm = 1 - this.steady * 0.85;
-        const bob = 0.011 * this.moveBlend * (1 + this.sprintBlend * 0.8) * calm;
+        const bob = 0.011 * this.moveBlend * (1 + this.sprintBlend * 0.8);
         const t = this.time;
-        const sx = this.swayX.x * calm;
-        const sy = this.swayY.x * calm;
+        const sx = this.swayX.x;
+        const sy = this.swayY.x;
         rig.position.set(
             Math.sin(this.bobPhase) * bob + sx * 0.05,
-            -Math.abs(Math.cos(this.bobPhase)) * bob + Math.sin(t * 1.6) * 0.0018 * calm + sy * 0.04 + this.airBlend * 0.015,
+            -Math.abs(Math.cos(this.bobPhase)) * bob + Math.sin(t * 1.6) * 0.0018 + sy * 0.04 + this.airBlend * 0.015,
             this.recoilZ.x
         );
         rig.rotation.set(
-            this.recoilX.x + sy * 0.5 + Math.sin(t * 1.3) * 0.004 * calm - this.sprintBlend * 0.32,
+            this.recoilX.x + sy * 0.5 + Math.sin(t * 1.3) * 0.004 - this.sprintBlend * 0.32,
             sx * 0.6 + this.sprintBlend * (this.def.sprintYaw === undefined ? 0.6 : this.def.sprintYaw),
-            this.recoilR.x + sx * 0.5 + Math.sin(this.bobPhase) * 0.012 * this.moveBlend * calm
+            this.recoilR.x + sx * 0.5 + Math.sin(this.bobPhase) * 0.012 * this.moveBlend
         );
         rig.position.y += this.recoilX.x * 0.08 - this.sprintBlend * 0.05;
         rig.position.x -= this.sprintBlend * 0.04;
@@ -2212,66 +1634,6 @@ class WeaponView {
         scene.autoUpdate = matrices;
         scene.background = bg;
         renderer.autoClear = auto;
-    }
-}
-
-class ScopeOverlay {
-    constructor(color = '#c77dff') {
-        const el = document.createElement('div');
-        el.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:5;' +
-            'background:radial-gradient(circle at 50% 50%, rgba(90,30,120,0.06) 0, rgba(90,30,120,0.1) 31vmin, rgba(12,4,18,0.92) 33.5vmin, #050208 36vmin);';
-        const ticks = [];
-        for (let i = 1; i <= 4; i++) {
-            ticks.push(`<line x1="${i * 9}" y1="-2" x2="${i * 9}" y2="2"/><line x1="${-i * 9}" y1="-2" x2="${-i * 9}" y2="2"/><line x1="-2" y1="${i * 9}" x2="2" y2="${i * 9}"/>`);
-        }
-        const gills = [];
-        for (let i = 0; i < 48; i++) {
-            const a = (i / 48) * Math.PI * 2;
-            const r0 = 92;
-            const r1 = i % 2 ? 97 : 99;
-            gills.push(`<line x1="${(Math.cos(a) * r0).toFixed(1)}" y1="${(Math.sin(a) * r0).toFixed(1)}" x2="${(Math.cos(a) * r1).toFixed(1)}" y2="${(Math.sin(a) * r1).toFixed(1)}"/>`);
-        }
-        el.innerHTML = `<svg viewBox="-100 -100 200 200" style="position:absolute;left:50%;top:50%;width:68vmin;height:68vmin;transform:translate(-50%,-50%);overflow:visible">
-            <g stroke="${color}" stroke-width="0.6" fill="none" opacity="0.9">
-              <circle r="99" stroke-width="1.4" opacity="0.6"/>
-              <g opacity="0.35">${gills.join('')}</g>
-              <line x1="-90" y1="0" x2="-6" y2="0"/><line x1="6" y1="0" x2="90" y2="0"/>
-              <line x1="0" y1="6" x2="0" y2="90"/><line x1="0" y1="-90" x2="0" y2="-24"/>
-              ${ticks.join('')}
-              <circle r="14" opacity="0.5" stroke-dasharray="2 3"/>
-            </g>
-            <circle r="1.4" fill="${color}"/>
-          </svg>`;
-        const bloom = document.createElement('div');
-        bloom.style.cssText = `position:absolute;inset:0;opacity:0;background:radial-gradient(circle at 50% 56%, ${color}cc 0, ${color}55 12vmin, transparent 30vmin);mix-blend-mode:screen`;
-        el.appendChild(bloom);
-        document.body.appendChild(el);
-        this.el = el;
-        this.svg = el.firstElementChild;
-        this.bloom = bloom;
-    }
-    update(w, camera, baseFov) {
-        const K = WeaponKit;
-        const scope = w && w.def.scope;
-        const z = scope ? K.ease.inOutSine(w.zoom) : 0;
-        const fov = scope ? K.lerp(baseFov, scope.fov, z) : baseFov;
-        if (Math.abs(camera.fov - fov) > 0.01) {
-            camera.fov = fov;
-            camera.updateProjectionMatrix();
-        }
-        const show = K.seg(z, 0.75, 1);
-        this.el.style.opacity = show.toFixed(3);
-        this.bloom.style.opacity = show > 0 ? Math.max(0, 1 - w.fireT / 0.16).toFixed(3) : '0';
-        if (show > 0) {
-            const kick = w.recoilX.x * 260;
-            const sway = w.swayX.x * 120;
-            this.svg.style.transform = `translate(calc(-50% + ${sway.toFixed(1)}px), calc(-50% - ${kick.toFixed(1)}px))`;
-        }
-        return z;
-    }
-    sensitivity(w) {
-        const scope = w && w.def.scope;
-        return scope ? 1 - (1 - (scope.sensitivity || 0.35)) * w.zoom : 1;
     }
 }
 

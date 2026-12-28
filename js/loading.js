@@ -101,9 +101,10 @@ const Loading = {
         if (Game.room && Game.room.warm) {
             Game.room.warm(g);
         }
-        // Wrench turrets, their tracers and the target mark; the swords' X.
+        // Wrench turrets, their tracers and the target mark; the swords' X, the rifle's stake.
         Turrets.warm(g);
         g.add(Weapons.get('sword').wavePic());
+        Stakes.warm(g);
         // The magic weapons' pictures (they stay in the scene, so the compile finds them there).
         Magic.boards();
         Magic.warm(g);
@@ -121,9 +122,6 @@ const Loading = {
             batches.push(this.warmBatch(g, [M.matte, M.shell, M.glow[0]]));
             // The doll's puppet, which only ever appears mid-fight.
             batches.push(this.warmBatch(g, RagKit.mats().list, true));
-            if (Coop.running) {
-                batches.push(this.warmBatch(g, [this.mateSkin()], true));
-            }
         }
         return () => {
             for (const b of batches) {
@@ -135,14 +133,6 @@ const Loading = {
                 }
             }
         };
-    },
-
-    // Teammates' guns can be less detailed than your own, which is a shader of its own (no height map).
-    mateSkin() {
-        const m = this.mate = this.mate || {};
-        return m[DETAIL.lighting] = m[DETAIL.lighting] || DETAIL.litMaterial({
-            map: WeaponSkin.map('surfaces'), vertexColors: true, roughness: 0.8
-        });
     },
 
     // A stand-in model of one small painted box per material, batched like a real one (`colors`:
@@ -250,7 +240,7 @@ const Loading = {
                 r.progress = 0.45;
                 break;
             case 'sync':
-                if (((!Enemies.puppets || Enemies.synced) && WeaponSkin.ready()) || now - r.stepT >= C.syncWait) {
+                if (!Enemies.puppets || Enemies.synced || now - r.stepT >= C.syncWait) {
                     r.step = 'world';
                     r.progress = 0.55;
                 }
@@ -261,7 +251,7 @@ const Loading = {
                         e.syncBatch();
                     }
                 }
-                WeaponSkin.upload();
+                PixelSkin.upload();
                 // What a throw needs (roots, a trail) is made now, so it is in the scene for this compile.
                 for (const w of Object.values(Arsenal.weapons)) {
                     if (w && w.def.warm) {

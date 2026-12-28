@@ -74,7 +74,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/config.js` | `CONFIG` (tunables), `DETAIL` (graphics levels and the `presets` behind Settings > Video > Graphics quality), `BOOT` (saved settings read before the renderer exists) |
 | `js/rng.js` | `Rng`: seeded random streams. `Rng.w()` for world generation, `Rng.ai()` for enemy decisions |
 | `js/engine.js` | `scene`, `camera`, `renderer`, `Input`, `Player`, `RoomBuilder`, `colTop`, `snapDown` |
-| `js/batch.js` | `MeshBatch`: merges a model into few draw calls, one per material (guns, hands and enemies, every detail level). Opt-in `colors` also merges vertex-coloured meshes (Capling) |
+| `js/batch.js` | `MeshBatch`: merges a model into few draw calls, one per material (guns, hands and enemies, every detail level). Opt-in `colors` also merges vertex-coloured meshes (Capling). A mesh with `userData.bones` bends with several joints (the golem's skin) |
 | `css/*.css` | All page styles, linked from `Proj.html` in this order: `base.css` (palette variables (only the dark one is used), fonts, screens, buttons, panels, form controls, cursors, transitions, reduced motion), `menu.css` (main menu, quit, loading screen, intro), `options.css`, `lobby.css` (multiplayer, host, join, lobby, profile), `map.css`, `screens.css` (pause, run complete, death, run stats, event board, inventory, item pictures), `hud.css` (HUD, FPS counter, party board, item row, room cleared note, `--hud-*` and `--dmg-*` variables), `glass.css` (last: the dark frosted glass menu look, see "Glass menus"). See "Menus, settings and audio" |
 | `js/keys.js` | `Keys`: rebindable controls (saved as `sporebound.keys`), key-bind list on the Controls page, `Keys.resetDefaults(msg)` |
 | `js/sfx.js` | `Sfx`: synthesized interface sounds (Web Audio). Not `Audio`, which is the browser's own constructor |
@@ -87,12 +87,13 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/rooms/events.js` | `Events`: registry of room events (`register`, `pick(node)`, `devSeed`, `fromSeed`), used by Event rooms and by the Boss room for chapter bosses. See "Event rooms and the Hoard King" |
 | `js/rooms/midden.js` | `HKPile` and the `hoardKing` event's room, The Midden (heightfield trash heap, hall detail, pillars, floor telegraph marks, phase moods, roots, collapse, door seal) |
 | `js/weapons/weapon-kit.js` | `WeaponKit`, `WeaponBuilder`, `SporeFX`, `SporeProjectiles`, `Weapon`, `WeaponView`, `ScopeOverlay`, `WeaponModels`, `Weapons` registry |
-| `js/weapons/weapon-skin.js` | `WeaponSkin`: the weapons' pictures in `media/weapons/skin/`, one sheet each, with their bands and cut-outs. See "Painted weapons" |
+| `js/weapons/pixel-skin.js` | `PixelSkin`: the pixel look of the weapons and turrets (shapes, palettes, patterns), `PixelTiles`: the same for the doll and its puppet. See "Pixel weapons" |
 | `js/weapons/ground-fx.js` | `GroundFX`: slam effects (purple shockwave, radius flash and edge ring, sparks, floor-coloured debris, dust, crack decal with glowing cracks), floor colour sampling |
-| `js/weapons/{shotgun,rifle,sniper,pistols,spear,hammer}.js` | One `Weapons.register(id, def)` each: model, pose, hand pose, effects (pistols: revolvers and the root-caught throw; spear: grapnel throw and trail; see below) |
+| `js/weapons/{shotgun,rifle,sniper,pistols,spear,hammer}.js` | One `Weapons.register(id, def)` each: model, pose, hand pose, effects (pistols: revolvers and the root-caught throw; spear: grapnel throw and trail; sniper: the siege rifle and `Stakes`; see below) |
 | `js/weapons/melee-kit.js`, `js/weapons/{wrench,sword}.js` | `MeleeKit` (shared rough one-handed swing) and the two melee weapons that use it. See "Wrench, sword and turrets" |
 | `js/magic.js`, `js/weapons/{wand,staff,symbols,doll}.js` | `Magic` (mana and its bar, casting, sparks, chain lightning, root waves, curse rings, blink, symbols and their blasts, infection, host checks) and the weapons that use it. See "Magic weapons". Shared tunables in `CONFIG.magic` |
-| `js/enemies/ragdoll.js` | `RagKit` (the clay ghoul, shared by the doll in the hand and the puppet), `RagDoll` / `RagDollMind` (the doll's puppet), `Puppets` (making, needles, crushing, HUD bar, enemy targets). See "Magic weapons". Numbers in `CONFIG.magic.puppet` |
+| `js/shade.js` | `Shade`: dark pixel wisps that rise off things, and pools of shadow on the floor (the doll's golem). See "Magic weapons" |
+| `js/enemies/ragdoll.js` | `RagKit` (the golem, shared by the doll in the hand and the puppet), `RagDoll` / `RagDollMind` (the doll's puppet), `Puppets` (making, needles, crushing, HUD bar, enemy targets). See "Magic weapons". Numbers in `CONFIG.magic.puppet` |
 | `js/turrets.js` | `Turrets`: the wrench's turrets (host-run, enemy targets, co-op sync). Tunables in `CONFIG.turret` |
 | `js/hands.js` | `HandKit`, `HandShapes`, `Hand`, `Hands` (grip-driven hands) |
 | `js/weapons/arsenal.js` | `Arsenal`: local player's weapons, input, HUD, two-pass render |
@@ -139,7 +140,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`, `RagKit`, `RagDoll`, `RagDollMind`, `Puppets`, `Loadout`, `WeaponSkin`, `WeaponModels`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Shade`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`, `RagKit`, `RagDoll`, `RagDollMind`, `Puppets`, `Loadout`, `PixelSkin`, `PixelTiles`, `WeaponModels`, `Stakes`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -170,8 +171,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   Raycasts that should hit batched models must enable that layer (`Arsenal.ray` does).
 - `Arsenal.trace` raycasts `Game.room.group` only. Enemies live inside it. Anything that shots
   should pass through must not be parented there.
-- A `Weapon` takes `opts.lod` (detail level for that one gun) and `opts.remote` (no muzzle lights,
-  never hidden by scope zoom). Without `opts.lod` it follows the global `DETAIL.guns`. Shellcap
+- A `Weapon` takes `opts.lod` (detail level for that one gun) and `opts.remote` (no muzzle lights). Without `opts.lod` it follows the global `DETAIL.guns`. Shellcap
   geometry reads `DETAIL.enemies`.
 - `index.html` forwards the query string and hash to `Proj.html`. Links that must survive without
   JavaScript should point at `Proj.html` directly.
@@ -209,7 +209,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   survives only if it is a `b.part`, is reachable from the returned parts object or `w.data`, or
   has children, a name, user data, transparency or special drawing. So any mesh a weapon animates,
   hides or swaps must be kept in the parts object (all weapons already do this).
-- Gun particles (`SporeFX`) are one `InstancedMesh` per space (gun rig or world), shape and
+- Gun particles (`SporeFX`, little cubes and coarse rings) are one `InstancedMesh` per space (gun rig or world), shape and
   blending, coloured by a per-instance `fxTint` attribute (r128's `instanceColor` does not reach
   the basic material's fragment shader). Normal-blended particles are sorted back to front.
 - Hands are smooth tubes (`HandShapes.loft`, rows of rings; `PALM` is the palm's outline) built per detail
@@ -221,8 +221,6 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `Hand`, so shapes can change but those cannot. The local hands follow `DETAIL.guns`, teammates' hands
   `DETAIL.remoteGuns`; `Hands.setDetail` swaps the geometry in place (Settings and
   `Coop.rebuildWeapons` call it). About 10.2k / 4.5k / 1.8k triangles for the pair.
-- A weapon def may set `segScale` (`{ high: 0.85 }`) to change its own curve detail at a level on top
-  of `DETAIL.scale` (`WeaponBuilder.n`). Triangle budget: see "Painted weapons".
 - Teammates' guns are cached per `Avatar` (`weapons` map; `stow` and `dropWeapons`). Settings
   changes call `Coop.rebuildWeapons`, which drops the cache.
 - Settings > Video > Graphics quality picks one of `DETAIL.presets` (high, medium, low), which sets gun
@@ -246,7 +244,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 ## Players, targeting and damage
 
 - `Players.list` holds one record per player: `pos`, `vel`, `eye`, `aim`, `hpF`, `reloading`,
-  `zoom`, `sprinting`, `onGround`, `inRoom`, `down`. The local record shares `Player.pos` and
+  `sprinting`, `onGround`, `inRoom`, `down`. The local record shares `Player.pos` and
   `Player.vel` and is refreshed by `Players.update` each frame. Remote records are filled from the
   network.
 - `Enemies.targets` is the players enemies may attack this frame (`inRoom` and not `down`). Enemy
@@ -595,7 +593,7 @@ numbers).
 - Events are arrays starting with a code: `h` hit, `k` kick, `d` death, `a` action, `p` plates,
   `v` comm vines, `n` new enemy mid-fight (same row as `fullState`, from `Enemies.spawnLive`),
   `b` bleeding (id, stacks, seconds), `r` rooted (id, seconds), `l` chain lightning (x, y, z per point),
-  `y` symbols (id, owner, how many, seconds), `i` infected (id, seconds), `c` a clap or puppet went off (0 / 1, x, y, z, radius, a puppet's needle directions), `f` / `x` enemy projectile fired / hit (`EnemyShots`), `z` area effect and `q` trap sprung (`Hazards`). The host records
+  `y` symbols (id, owner, how many, seconds), `i` infected (id, seconds), `j` a stake stuck in it (id, part id or -1, place and direction in that part's space, seconds), `c` a clap or puppet went off (0 / 1, x, y, z, radius, a puppet's needle directions), `f` / `x` enemy projectile fired / hit (`EnemyShots`), `z` area effect and `q` trap sprung (`Hazards`). The host records
   them with `Enemies.emit` (only while `Enemies.record`).
 - `Enemies.INTENTS` is sent by index: only ever add to the end (`sit`, `hold`, `dig`, `throw`, `rage`
   were added for the Hoardmane, `plant`, `load`, `fire`, `panic` for the Thumpcap, now the Spitecap).
@@ -1110,12 +1108,13 @@ proportions, rig points and springs in `TC`.
     `buy` kind `unique`); it is 34 since room twists (`tw` in `room`, `tws`, state bits 2048 and 4096, index 9 of
     enemy rows, event `g`); it was 35 for the twin swords and the turret kinds (sword mode `wave`, event `b`, `tp` carries `k`, `tl` rows two more fields and the marks `m`, `tf` carries `e`, message `th`); it was 36 for
     the magic weapons (message `rg`, events `l` and `r`, wand and staff in `sh`); it was 37 for the symbol hands and the
-    doll (events `y`, `i`, `c`, enemy type `ragdoll`); it is 38 since weapons are found (message `arm`, `buy` kind
-    `weapon`, map layer 6 is elite).
+    doll (events `y`, `i`, `c`, enemy type `ragdoll`); it was 38 since weapons are found (message `arm`, `buy` kind
+    `weapon`, map layer 6 is elite); it is 39 since the rifle's stake (event `j`, sniper
+    mode `stake`; state bit 16, the old scope, is free).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
-  `rotation.x` lifts them), belly scutes, the striking face (-z), crown, mandibles, antennae and
-  legs (+z end and underneath). Grips `lower` and `upper` are on the handle, far below the head.
+  `rotation.x` lifts them), belly scutes, the striking face (-z), crown and mandibles
+  (+z end). Grips `lower` and `upper` are on the handle, far below the head.
   The poses set `body.position` / `body.quaternion` absolutely from `swingPose` / `slamPose`
   (basis built from the handle and face directions, in the weapon root's space) and blend from the
   pose captured when the swing started (`d.fromP` / `d.fromQ`). At rest it is held like a normal
@@ -1126,35 +1125,48 @@ proportions, rig points and springs in `TC`.
   screen a little below the crosshair (`SWIPE_Y`; `levelE` raises it at the sides, where it is closer). It kicks
   `swayX` / `recoilR` so the view turns with it.
 
-## Painted weapons
+## Pixel weapons
 
-Every weapon, the wrench's turrets and the doll's puppet are real shapes covered in low-resolution inked pictures, in
-the style of the twist cards.
+The look of every weapon, the wrench's turrets, the doll's puppet and all their effects. The user wants: chunky simple
+3D shapes with big visible pixels, washed-out colours like Risk of Rain, few colours, each weapon its own but not over
+the top. No drawn pictures on models, outlines, charms, stitching, rivets or fancy brass.
 
-- Each weapon has its own picture in `media/weapons/skin/` (512 wide), listed in `WeaponSkin.sheets`: `bands`, strips
-  of material that repeat left to right, so a whole weapon is one material, and `cuts`, small cut-out pictures. No
-  weapon uses another's sheet (the user wants no two to look alike). The carbine's are `surfaces.png` and `bits.png`.
-  The user may redraw them: everything keeps its place. Loaded once at page load, never freed; the loading screen waits
-  for them.
-- `WeaponBuilder` tools: `skin(key, glow)` the shared material (with `glow`, a second one that can light up),
-  `paint(mesh, band, o)` lays a band on any mesh, `loft(sections, band, parent, o)` carves a shape through cross-sections,
-  `blade(rows, band)` a two-sided blade, `hoop` a band round a shaft, `root`, `toadcap`, `shelf`, `bit` (a cut-out
-  card), `cross` (two crossed ones), and `bake(root)` last: soft shadows into the vertex colours.
-- Painted meshes need `uv` and `color`. `compact` and `MeshBatch` (`colors`, `uvs`) keep both (`b.painted`).
-- Detail goes in deliberate places (engraving, fittings, inlays, inked lines), not in dense patterns all over (the user
-  disliked the first shotgun and sword blades, then found plain smooth ones too empty), and no little flowers, mushroom clusters, leaves or moss stuck on a weapon.
-- Budget, triangles High / Medium / Low: aim for 6000 / 3000 / 1200. Now: carbine 6.0k / 3.5k / 2.0k, sniper 5.1k / 2.8k /
-  1.5k, shotgun 4.3k / 2.6k / 1.2k, pistols, spear and hammer 2.6-3.4k / 1.1-2.0k / 0.7-1.5k, swords 2.3k / 1.4k / 0.7k,
-  wrench, wand, staff and the symbol hands' cuffs 1.2-1.9k / 0.5-1.2k / 0.4-0.8k, doll 4.2k / - / 1.9k, puppet 4.4k / - / 2.1k, a turret about 1k / 0.36k / 0.3k.
-  2-7 draw calls (1-6 on low).
-- Quality: only high uses the picture as a height map. On low small pieces and cards are left out, and the cut-outs share
-  the weapon's one material (`alphaTest`), which saves a draw call. A flat picture is cheaper than small shapes: use one
-  for anything smaller than a finger.
-- `WeaponModels`: finished models by weapon, detail level and lighting, kept for the session. Every `Weapon` is a copy
-  with its own parts and materials and the same geometry. In co-op the loading screen makes teammates' ones too, and
-  `Loading.mateSkin` compiles their shader when it differs from yours.
-- A def's `warm(w)` makes what a throw needs (pistols' roots, spear's trail) for the loading compile.
+- `PixelSkin` (header of the file) builds a weapon from `prism` (`diamond`: a two-edged blade), `blade`, `box`, `bar` (a
+  thin bent bar) and `plate` (a bent plate), gives every flat face its own patch of square pixels (`texel` metres, the
+  same all over a weapon: 6 mm shotgun, 4.2 swords, 3.2 pistols, 20 turrets) and colours them on a canvas picture, one
+  per weapon. No image files.
+- Colours: `mats` in the weapon's `build`, each a `ramp` of five steps dark to light plus a `pat`tern. Every pixel is a
+  step of a ramp: face direction, pattern, edges and the shade where parts meet only move it up or down. At most four
+  mats: 2-3 dusty materials and one accent that no other weapon uses: shotgun moss green, pistols teal, swords dull red,
+  carbine ochre, sniper periwinkle, spear coral, hammer dusty pink, wrench orange, wand pale ice blue, staff plum,
+  symbols blue, doll bile green. A weapon's shots, sparks and `color` use its accent, muted.
+- One signature detail each (the puffball, the frilled mouths, the mirrored sabres, the pitted morel, the siege rifle's stake,
+  the spear's flint wings, the wand's fork, the golem's deer skull).
+  Put it in the shape first, `draw(c)` second.
+- Detail levels (`PixelSkin.LEVELS`, applied inside `prism` and `bar`, so a weapon's `build` is the same for all): lower ones drop
+  small bends (`thin`), draw thin eight-sided parts square and give bars fewer sides. High is the full shape: a change to the
+  levels must leave it as it is. `round: true` keeps a part whole on every level: use it for parts that have to fit each other
+  (barrel and rings, muzzle and bore, a lid and its bowl) or turn, or gaps show on Medium and Low.
+- Triangles, High / Medium / Low: weapons 0.2-1.3k / 0.1-1.1k / 0.1-1.0k, golem 9.0k / 6.2k / 4.0k (the needles add more). 2-4 draw
+  calls. `PixelTiles.weld` shares the golem's equal points (65% fewer to work out) without changing a pixel. Teammates' guns on
+  the High preset are the Medium ones (`DETAIL.remoteGuns`).
+- Options: `ghost` for a part that slides over others, so it leaves no shade behind; `bare` for one that takes none.
+  Never give a `prism` a direction along x: use `box` or `bar`. A hollow shape needs an inside (sections that turn
+  back, with a fixed `axis`), or it looks see-through (the shotgun's bowl did).
+- `PixelTiles`: for shapes that are not flat patches. One small picture with a tile per colour step, laid on hard faces
+  by `cover`. The puppet's ramps and what is made of what: `RagKit.RAMPS`, `RagKit.STUFF`.
+- Glow colours must be dark (about half as bright as they should look): the lights add a lot.
+- No anisotropy on the pictures: graphics cards blur the pixels with it.
+- `finish(model)` comes last. The meshes have `uv` and `color`; `compact` and `MeshBatch` (`colors`, `uvs`) keep both
+  when the builder is `painted`. Without it nothing merges and the model costs a draw call per piece.
 - Remaking a weapon must not move its grips, moving parts or muzzle: the poses rely on them.
+- Effect pictures (`media/weapons/fx/`) are pixel art, 12-128 px wide in the same dusty ramps with hard edges;
+  `TwistKit.tex` shows files under `weapons/` without smoothing. The slam's flash and crack go through
+  `GroundFX.pixels`, shot trails are 6 x 20 px.
+- The hands are still plain and smooth (the user asked for round fingers).
+- `WeaponModels`: finished models by weapon, detail level and lighting, kept for the session. Every `Weapon` is a copy
+  with its own parts and materials and the same geometry. In co-op the loading screen makes teammates' ones too.
+- A def's `warm(w)` makes what a throw needs (pistols' roots, spear's trail) for the loading compile.
 - The pictures of the weapons in `media/weapons/icons/` and `media/readme/weapon-*.jpg` are taken from the models.
 
 ## Weapon sounds
@@ -1178,8 +1190,8 @@ A `move` of 0 holds the enemy still (`e.rooted`; not `held`, the Hoardmane owns 
 leap or hop, but still attacks what is in reach. `def.slowResist` is a boss's share (the Hoard King 0.5; his attacks have their own timers, so
 only his movement slows). On a guest's puppet it only shows the drips.
 
-`Enemies.bleed(e, by, { dps, max, time, tick })` (host): one more stack for that player on that enemy; every
-player has their own. `updateBleed` hurts through `drain`: no flinch, armour or hit marker, but energy shields
+`Enemies.bleed(e, by, { dps, max, time, tick, key })` (host): one more stack for that player on that enemy; every
+player has their own, and one more for each `key` (the rifle's stake). `updateBleed` hurts through `drain`: no flinch, armour or hit marker, but energy shields
 (`Twists.soak`) and a boss's phase limits (`absorb`) hold. Its damage goes to the player as kind `bleed`
 (damage numbers, `--dmg-bleed`), a guest's in `hm`; kills count as theirs. Guests get event `b` for the drops.
 `drain` takes a kind: `bleed`, `burn` (symbols), `rot` (infection), each with its `--dmg-*` colour.
@@ -1194,7 +1206,7 @@ player has their own. `updateBleed` hurts through `drain`: no flinch, armour or 
   `parts.model`) over the rest pose, the left hand is hidden. A def adds `initExtra` / `poseExtra`.
   Parts must include `muzzle` (`makeShot` needs it) and `tip` (trail). Default co-op path (the wrench): no
   `validate`, one hit per shot, damage clamped to `stats.damage`.
-- Sword (id `sword`, shown as Twin Swords; numbers in its def): two short blades with their own poses
+- Sword (id `sword`, shown as Twin Swords; numbers in its def): two sabres, mirrored so that each hand's cut leads with its edge (at rest they are rolled over, edges away from the player), with their own poses
   (`bladePose`: each blade's current move in `d.moves`; the left one mirrors the right one; a hand's cuts
   alternate between the two in `cuts`). LMB slashes in turn while held, `swingL` = the right hand, `swingR` =
   the left, everyone in `swing.arc` (`hammer.swipeHits` with the swords' numbers). Each slash draws a
@@ -1262,8 +1274,44 @@ Built with `Magic.def({...})` (`js/magic.js`; what a def must add is listed at i
   (Hoardmane, Hoard King) cannot be rooted.
 - Curse ring: host-owned list `Magic.rings`, one per player, `Enemies.slow(e, 'curse', ...)` five times a second,
   `rg` { r: room key, l: [owner, x, y, z, seconds left] } on change and every second.
-- Wand looks: `bend` / `thick` give the crooked shaft's line and thickness, which the wires follow. The glowing wire
-  shows the mana. The arcs and the light on the tip are `TwistKit.pic` pictures inside the model (`arcs`).
+- Wand looks: a two-pronged fork (`FORK`). The marks on its prongs (`MARKS`, `mark`, `marks`) are the mana meter: one
+  glowing mesh per pair in `parts.lit`, shown from the bottom up over dark ones drawn on the prongs, with a neon `halo` (one
+  mesh per wand, its draw range is the number lit). Colours in `NEON`. The arcs between
+  the prongs and the light at the ends are `TwistKit.pic` pictures inside the model (`arcs`).
+- Golem looks (`RagKit.geo`): a walking hill, black as a shadow: a humped back full of grey fur, a deer's skull with
+  antlers hung low in front of the chest, long heavy arms with claws, short legs. The bone and the small yellow eyes deep in
+  the skull are its only light colours (no glowing lines on the body: the user had them removed). Fingers run on in line with
+  the arm and curl back to the palm, which faces behind it.
+  The body is one smooth skin, with no seams where parts meet (asked for): `torso` (hump, belly, hips, legs) and `armSkin`
+  melt round shapes together (`field`: `egg`, `bar`, `melt`), `skinOf` turns that into a mesh and says which joints move each
+  point (its lines must reach past the shape on every side, or it is cut off there and has a hole). Such a mesh has `userData.bones` / `inverses` and only `MeshBatch` can draw it: without its batch it stands there
+  unposed, which is why the puppet keeps its batch while it dies. Other shapes: `lump` (rounded, with dents), `pelt` (the skin's own surface pushed out) with `fur` (pointed locks strewn over it, fewer at
+  lower detail) and `limbs` (tapering curves: claws, antlers, teeth). All are `userData.soft`: `PixelTiles.cover` keeps
+  their round normals. `SITES`: where the needles sit; move them with the shapes.
+  The skull (`skull`) is clean bone, no cracks, with two real holes for eyes (`SOCKET`): the bone round them is cut away and closed up to
+  the rim of `pits`, their dark insides. In each hole is only one small yellow dot, no rings (all asked for). `fur` keeps its locks
+  out of the skull (`clear`), where they would show in the holes.
+- Shadow (`Shade`, looks only): one draw call per copy, camera-facing quads whose shader draws ragged pixels; `wisp(...)` adds
+  one, `due(n, dt)` says how many this frame, `update(dt, pools)` draws. `Magic.shade` is for every golem (`RagDoll.shadow`, `gasp`
+  when it falls, `Puppets.pools` under its feet) and keeps the shader alive. Few wisps on purpose, and none on the doll in the hand
+  or the player's hands, which are the normal ones (dark clawed hands were tried; the user had them removed).
+- After a crush the hands build a new doll (`squash`: `roll`, `body`, `arms`, `head`, `wake`, `back`): its joints are scaled from
+  almost nothing (`w.data.limb`). Looks only: the crush is over at `off`, and the build ends before a new golem can be made
+  (`puppet.wait`). Keep it so.
+- No weapon has an inspect animation (the user had them removed).
+- Golem movement (`RagKit.pose`, looks only, every client works it out): a pose is 27 numbers (listed above `STAND`), the
+  feet are places and the legs bend to reach them (`leg`). `step` moves a foot on the ground back as fast as the body goes
+  on, so it stays planted: keep `cycle` and `stride` in `RagDoll.animate` together. `sink` and `lean` are springs: its
+  weight on every step, and when it stops or sets off. Without a foe it strolls to its owner (`puppet.stroll` m/s), further off it runs.
+- The golem never jumps or climbs (the user's decision): no leap, no hop to get unstuck, no jump pose. `RagDoll.navTo` sets
+  `nav.onFoot`, so its paths are floor and stairs only (`NavGrid.rise`, `link`); it steps down off an edge only when the stairs are
+  a long way round. Where the way ends short of the goal it stops (`e.short`) and waits below. An enemy it cannot get to is
+  skipped until that one moves (`e.cant`), and it steps round its owner (`around`).
+- An owner standing higher or lower than a step is not "close by" (`e.apart`): it goes to `beside(by)`, a cell at their height,
+  near enough to count as with them (or it would go up and walk off again for ever).
+- Golem blows: `BLOWS` (hook, upper, slam: three moments each, drawn back, on the enemy, carried through), thrown in the
+  order of `COMBO`, from the start again after 2 s. The host puts the count `n` in the `smash` action; `this.blow` shows it
+  and goes on after the action ends. All blows have the same damage, reach and timing: they only look different.
 - Blink (`Magic.blinkTo`): 0.1 m steps with `Player.hits`, up steps of `CONFIG.step`, down `drop` at most, stops at
   edges; from the air it stays level. Its cooldown is wall clock. A teammate's copy draws the crackle at
   `w.data.was` (`Avatar` keeps where they stood).
@@ -1292,6 +1340,30 @@ Built with `Magic.def({...})` (`js/magic.js`; what a def must add is listed at i
   every client reads `Puppets.of(id)`. Removed when its owner is not in the room. `RagKit.mats()` is shared and never
   disposed, `mats(b)` (a builder) is a weapon's own set. It can be made in every room, also ones without enemies.
 - Weapon roulette counts 10 casts (`roulette.casts`, or the def's `roulette`: 5 for the doll); Giant bullets widens sparks and waves (`giant.magic`).
+
+## Ironcap Siege Rifle (sniper)
+
+`js/weapons/sniper.js` (id `sniper`), a heavy anti-tank rifle. All its numbers are in the def. There is no scope or zoom
+anywhere in the game any more (the user found it useless); `Arsenal.setFov` only follows the setting and the blink.
+
+- Heavy on purpose: `moveSpeed`, a slow draw, a big kick, `shake`. Slow, strong shots with no spread at all; damage over
+  time stays near the old sniper's (145 x 0.62 against 95 x 0.95), so change `damage` and `rate` together.
+- The barrel slides back into its jacket on a shot. Four lit marks on the left of the receiver are the rounds left.
+- Stake (the user's design): `ram.after` s after the last round the weapon goes into state `ram` by itself: the left hand pulls
+  the stake off the gun's side and forces it down the barrel in three shoves (`ram.beats`), the barrel swells (`depth`, `knot`,
+  `seams`), then `staked` until either mouse button fires it (mode `stake`, no ammo), then the normal reload, in which a new
+  stake grows in the clips. No cooldown. Reloading before the last round skips it. `data.loaded` keeps it in the barrel through
+  a weapon switch. With endless ammo `data.count` stands in for the magazine; the roulette twist waits for it (`def.busy`).
+- What it does: `shapeHit` throws whoever it hits, `landed` makes them bleed (`stake.bleed`, about 84 over 6 s, a wound of
+  its own through `key`, so other bleeds do not raise it), shoves everyone within `shove.radius` m aside and calls
+  `Stakes.stick`. Enemies whose `launch` does nothing (Hoardmane, Hoard King, Spitecap) stay put. No pinning to walls (the
+  user's decision).
+- `Stakes` (same file): while one is in an enemy (`e.stakeT`) it takes `stake.extra` x damage from everyone and everything:
+  `Enemies.harm(e, shot)` is asked wherever health goes (hits, blasts, `drain`). A second stake only restarts the time.
+  Each client draws its own, held by the part it went into, or by the body once that part has broken off. It sits at a
+  `slant` and glows, or it could not be seen from where it was fired. Warmed in `Loading.warmEffects`.
+- Host check (`validate`): at least `stake.gap` s between two stakes.
+- The thumps while ramming and on the hit borrow the hammer's sounds until the rifle has its own.
 
 ## Rootbound Spear (throw)
 
@@ -1325,24 +1397,21 @@ Built with `Magic.def({...})` (`js/magic.js`; what a def must add is listed at i
 ## Chanterelle Eagles (pistols)
 
 `js/weapons/pistols.js`, two chanterelle revolvers (16 rounds, 8 a gun, alternating at
-`stats.rate` 5 in all; projectiles and inspect as before). Each shot has a heavy kick: the gun's
+`stats.rate` 5 in all; projectiles as before). Each shot has a heavy kick: the gun's
 `kick` / `twist` springs drive a big muzzle flip, a shove back and a wrist twist, on top of the
 rig's `stats.kick`. Throw numbers are in `throwT`.
 
-- Model: each gun `g` holds the frame (standing breech with side gills, top strap with gills),
-  the barrel (frilled muzzle, cream top rib, deep ribs, teal inlays), the trigger guard,
-  `trigger`, `hammer` and the grip with its sac, medallions and tassel. The cylinder (`cyl`,
-  8 chambers at angle pi/2 + k * `STEP`, gill ridges between them) sits on a `crane` that
+- Model (see "Pixel weapons"): each gun `g` holds the frame, the eight-sided barrel with its frilled muzzle and
+  teal strips (`port`, glowing with the rounds left), the trigger guard, `trigger`, `hammer` and the bone grip
+  with its `sac`. The cylinder (`cyl`, 8 chambers at angle pi/2 + k * `STEP`) sits on a `crane` that
   `swing()` turns about an axis along the barrel, low on the inner side, so it swings out toward
-  the middle of the view. `chambers` are marker groups for the spent husks. Blades
-  (`buildBlade`, an extruded profile with a scalloped edge and a pale honed strip): a long one
-  under the barrel (its tip hooks up past the muzzle, glowing fullers) and a spur on the trigger
-  guard. They do not move. About 3.4k / 2.0k / 1.5k triangles for the pair.
+  the middle of the view. `chambers` are marker groups for the spent husks. Blades (`buildBlade`): a long one
+  under the barrel (its tip hooks up past the muzzle) and a spur on the trigger guard. They do not move.
 - Fire: the hammer snaps; the cylinder turns one chamber after each of that gun's shots, from
   `share()`, so teammates' copies get it for free. No casing per shot (revolvers keep them).
 - Reload (`tl()`): the twirl, vines, sac and wither are unchanged. The cylinder swings out after
   the twirl (`open`, the thumb straightens), spent husks fall from the fired chambers at
-  `eject`, and it snaps shut at `rack`. Inspect: the old slide pull is a cylinder peek.
+  `eject`, and it snaps shut at `rack`.
 - Throw (`'throw'` state: `windup`, `flight`, `catch`). `launch` aims both guns at a point
   `reach` ahead (11 m; `wallAt` ignores enemies, so it stops `wall` short of walls only), each
   `gap[1]` beside it; each gun's own path is cut short of a wall too. `pathAt`: out for `out` s,

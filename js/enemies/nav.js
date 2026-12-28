@@ -92,6 +92,7 @@ class NavGrid {
         this.stamp = new Uint32Array(n);
         this.closed = new Uint32Array(n);
         this.run = 0;
+        this.onFoot = false;    // while set, paths are for someone who cannot jump or climb (see `rise`)
         this.heap = new NavHeap();
         this.flows = new Map();
         this.build(room.colliders);
@@ -224,6 +225,15 @@ class NavGrid {
     flat(a, b) {
         return !this.blocked[b] && Math.abs(this.h[a] - this.h[b]) <= Nav.STEP;
     }
+    // How much higher b is than a. On foot a stair counts as high as it is itself: the wide `h` takes the ledge at its
+    // top for part of the last steps, which would read as a climb.
+    rise(a, b) {
+        if (!this.onFoot) {
+            return this.h[b] - this.h[a];
+        }
+        const at = i => this.ramp[i] && (this.low || !this.deck[i]) ? this.raw[i] : this.h[i];
+        return at(b) - at(a);
+    }
     link(a, b, diag) {
         if (this.blocked[b]) {
             return -1;
@@ -236,15 +246,20 @@ class NavGrid {
                 return -1;
             }
         }
-        const dh = this.h[b] - this.h[a];
-        if (dh > this.maxClimb) {
+        const dh = this.rise(a, b);
+        if (dh > (this.onFoot ? Nav.STEP : this.maxClimb)) {
+            return -1;
+        }
+        // On foot there is no way up along the side of a stair: the floor there only has the stair's height in `h`.
+        if (this.onFoot && dh > 0.05 && !this.ramp[b] && !(this.deck[b] && !this.low) && this.h[b] - this.raw[b] > Nav.STEP) {
             return -1;
         }
         let c = 1;
         if (dh > Nav.STEP) {
             c += this.climbCost(dh);
         } else if (dh < -Nav.STEP) {
-            c += 0.4 - dh * 0.3;
+            // On foot it rather takes the stairs down than walk off an edge.
+            c += this.onFoot ? 60 : 0.4 - dh * 0.3;
         }
         return diag ? c * 1.4142 : c;
     }

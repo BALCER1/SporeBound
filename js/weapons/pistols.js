@@ -1,5 +1,5 @@
 // Chanterelle Eagles: a pair of chanterelle revolvers. Orange frames, cream gills, teal glow,
-// vines that grow during the reload, a spore sac under each grip that shows its rounds, tassels.
+// vines that grow during the reload, a spore sac under each grip that shows its rounds.
 // Each has an 8-chamber cylinder (8 rounds a gun, 16 in all) and sharp chanterelle blades: a long
 // one under the barrel and a spur on the trigger guard.
 //   LMB: the guns take turns. Each shot snaps the hammer and turns the cylinder one chamber.
@@ -36,20 +36,17 @@
         about: { kind: 'Revolvers', main: 'Two bladed revolvers, 16 shots', alt: 'throw both, then haul them back' },
         offset: [0, -0.145, -0.45],
         sprintYaw: 0.2,
-        // Curve detail at High, on top of DETAIL.scale (see WeaponBuilder).
-        segScale: { high: 0.9, medium: 1.1 },
         stats: {
             mag: 16, rate: 5, auto: true, damage: 17, pellets: 1, spread: 0.022, range: 70,
             reloadTime: 2.5, drawTime: 0.4,
             kick: { back: 0.03, up: 0.048, roll: 0.024 }
         },
-        color: 0x45ffc8,
+        color: 0x86b3a8,
         projectile: {
-            speed: 65, color: 0x2bffc0, core: 0xe6fff8, maxDist: 50, wobble: 0.03,
+            speed: 65, color: 0x6d9f93, core: 0xdfe9e2, maxDist: 50, wobble: 0.03,
             radius: 0.018, length: 0.16, tail: 1.5,
             impact: { sparks: 3, size: 0.012 }
         },
-        inspect: { time: 3.2 },
         // The throw. windup / flight / catch: seconds. Flight: `out` seconds flying out, then the
         // roots catch the gun at the far point and haul it back for the rest (it turns back at once,
         // no hover). reach: metres to the far point (less before a wall: `wall` short of it, never
@@ -81,15 +78,20 @@
             { p: [0.3, 0.03, -0.14], fingers: [0.3, 0.5, -1], back: [0.3, 0.6, 0.8], curl: 0.1 }
         ],
 
-        // Two chanterelle revolvers: ribbed orange barrels that open into a frill, scaled grips, copper drums,
-        // enamel that glows with the rounds left. Pictures: media/weapons/skin/pistols.png.
-        // Two chanterelle revolvers: ribbed orange barrels that open into a frill, scaled grips, copper drums,
-        // enamel that glows with the rounds left. Pictures: media/weapons/skin/pistols.png.
+        // Two chanterelle revolvers: dusty orange frames and barrels that open into the mushroom's frilled mouth, a plain
+        // dark drum, bone grips and blades, and one teal strip that glows with the rounds left.
         build(b) {
-            const GLOW = 0x45ffc8;
-            const low = b.lod === 'potato';
-            const skin = b.skin();
-            const m = { skin, vine: b.glow('vine', GLOW, 0.5, { color: 0x2f9c80, roughness: 0.6 }) };
+            const GLOW = 0x3f8575;
+            const px = new PixelSkin(b, {
+                texel: 0.0032,
+                mats: {
+                    chant: { ramp: [0x46322b, 0x6a4b3e, 0x8d6853, 0xa98468, 0xc4a588], pat: 'steel' },
+                    iron: { ramp: [0x24262b, 0x363a40, 0x4c5157, 0x656b6f, 0x858a89], pat: 'steel' },
+                    bone: { ramp: [0x5b5247, 0x807564, 0xa39881, 0xc1b79d, 0xd8d0b8], pat: 'steel' },
+                    teal: { ramp: [0x274640, 0x3b655b, 0x528678, 0x6fa595, 0x93c0b0] }
+                }
+            });
+            const m = { skin: px.skin(), vine: b.glow('vine', GLOW, 0.4, { color: 0x3f6d61, roughness: 0.9 }) };
             const model = b.group();
             const guns = [];
             const up = new THREE.Vector3(0, 1, 0);
@@ -97,92 +99,65 @@
             for (const side of [-1, 1]) {
                 const g = b.group(model, [side * 0.24, 0, 0], [0, side * 0.055, -side * 0.05]);
                 const gun = { g, side, open: 0, thumb: 0 };
-                gun.port = gun.core = b.skin('port' + side, GLOW);
+                gun.port = gun.core = px.skin('port' + side, GLOW);
 
-                // ---- frame: a copper keel, the standing breech and the strap over the drum
-                b.loft([[0, -0.003, 0.038, 0.0095, 0.008, 3], [0, -0.004, 0.0, 0.0085, 0.0065, 3], [0, -0.003, -0.037, 0.0075, 0.007, 3]],
-                    'copper', g, { rows: 3, radial: 8, u: 0.6, ends: true });
-                b.loft([[0, 0.016, 0.043, 0.0105, 0.018, 2.6], [0, 0.02, 0.037, 0.0135, 0.0245, 2.8], [0, 0.021, 0.0245, 0.0135, 0.0245, 2.8]],
-                    'copper', g, { rows: 3, radial: 12, u: 0.15, ends: true });
-                const strapY = CY + CR + 0.0032;
-                b.loft([[0, strapY, 0.034, 0.0075, 0.003, 3], [0, strapY + 0.001, 0, 0.007, 0.0034, 3], [0, strapY, -0.036, 0.0075, 0.003, 3]],
-                    'copper', g, { rows: 2, radial: 8, u: 0.6, ends: true });
-                for (const sx of [-1, 1]) {
-                    b.paint(b.box(0.003, 0.008, 0.006, skin, g, [sx * 0.0045, strapY + 0.006, 0.032]), 'cream', { u: [0, 0.1] });
-                }
+                // ---- frame: a keel, the standing breech and the strap over the drum
+                px.prism([[0, -0.002, 0.04, 0.0095, 0.0085], [0, -0.002, -0.04, 0.0085, 0.0085]], 'chant', g, { ends: true, base: -1 });
+                px.prism([[0, 0.018, 0.045, 0.0115, 0.022], [0, 0.02, 0.038, 0.014, 0.0265], [0, 0.02, 0.0245, 0.014, 0.0265]], 'chant', g, { cut: 0.3, ends: true });
+                const strapY = CY + CR + 0.004;
+                px.prism([[0, strapY, 0.034, 0.0085, 0.004], [0, strapY, -0.034, 0.0085, 0.004]], 'chant', g, { ends: true });
 
-                // ---- barrel, opening into the chanterelle's frill
-                b.loft([[0, BORE, -0.022, 0.0135, 0.0135], [0, BORE, -0.034, 0.0115, 0.0118], [0, BORE, -0.1, 0.0105, 0.0108], [0, BORE, MUZZLE_Z + 0.012, 0.0125, 0.0125]],
-                    'chant', g, { rows: 6, radial: 12 });
-                const ruffle = o => {
-                    b.displace(o.geometry, v => {
-                        const r = Math.hypot(v.x, v.z);
-                        return r > 0.015 ? 0.0024 * Math.sin(Math.atan2(v.z, v.x) * 5 + side) * (r - 0.015) / 0.009 : 0;
-                    });
-                    o.geometry.computeVertexNormals();
-                    b.weld(o.geometry);
-                    return o;
-                };
-                const ahead = [-Math.PI / 2, 0, 0];
-                const at = [0, BORE, MUZZLE_Z + 0.013];
-                b.paint(ruffle(b.lathe([[0.0122, 0], [0.0145, 0.007], [0.019, 0.013], [0.0245, 0.0155]], skin, g, at, ahead, { seg: 20 })), 'gill', { u: [0, 0.6] });
-                b.paint(ruffle(b.lathe([[0.0245, 0.0155], [0.0165, 0.0135], [0.0085, 0.008]], skin, g, at, ahead, { seg: 20 })), 'chant', { u: [0, 0.5], v: [1, 0] });
-                b.paint(b.disc(0.0088, skin, g, [0, BORE, MUZZLE_Z + 0.004], [0, Math.PI, 0]), 'copper', { u: [0, 0.05], tint: 0x1c120c });
-                b.loft([[0, BORE + 0.0125, -0.022, 0.0042, 0.003, 3], [0, BORE + 0.0115, -0.1, 0.0036, 0.0028, 3], [0, BORE + 0.013, -0.148, 0.003, 0.0022, 3]],
-                    'cream', g, { rows: 2, radial: 6, u: 1, ends: true });
+                // ---- barrel, opening into the chanterelle's frill: six points in and out round the mouth
+                px.prism([[0, BORE, -0.022, 0.0145, 0.0145], [0, BORE, -0.036, 0.0145, 0.0145], [0, BORE, -0.037, 0.0125, 0.0125], [0, BORE, MUZZLE_Z + 0.02, 0.0125, 0.0125]],
+                    'chant', g, { round: true, cut: 0.5, ends: [true, false], axis: [0, 0, -1] });
+                px.prism([[0, BORE, MUZZLE_Z + 0.022, 0.0125, 0.0125], [0, BORE, MUZZLE_Z + 0.01, 0.0165, 0.0165], [0, BORE, MUZZLE_Z - 0.002, 0.026, 0.026],
+                    [0, BORE, MUZZLE_Z - 0.0025, 0.0225, 0.0225], [0, BORE, MUZZLE_Z + 0.008, 0.009, 0.009]],
+                'chant', g, { round: true, cut: 0.58, axis: [0, 0, -1], base: 1, draw: c => c.side === 'end' ? 0 : c.end < 3 ? { step: 0 } : c.y % 3 === 1 ? -1 : 0 });
+                px.prism([[0, BORE, MUZZLE_Z + 0.0075, 0.0095, 0.0095], [0, BORE, MUZZLE_Z + 0.007, 0.0095, 0.0095]], 'iron', g, { round: true, cut: 0.5, ends: [false, true], draw: () => ({ step: 0 }) });
+                px.box(0.005, 0.009, 0.008, 'bone', g, [0, BORE + 0.016, -0.128]);
                 for (const sx of [-1, 1]) {
-                    b.paint(b.box(0.0025, 0.0062, 0.1, skin, g, [sx * 0.0108, BORE - 0.002, -0.087]), 'enamel', { planar: [2, 1, 0.12] }).material = gun.port;
+                    px.box(0.004, 0.0066, 0.09, 'teal', g, [sx * 0.0122, BORE, -0.086], null, { mat: gun.port, rim: 0 });
                 }
 
                 // ---- blades: a long one under the barrel, a spur on the trigger guard
-                const L = 0.168;
-                const n = low ? 6 : 11;
-                const rows = [];
-                for (let i = 0; i <= n; i++) {
-                    const u = i / n;
-                    const scallop = i % 2 && u < 0.85 ? 0.0022 : 0;
-                    rows.push([L * u, u > 0.85 ? -(u - 0.85) * 0.05 : 0, WeaponKit.lerp(0.019, 0.0085, u) - scallop - (u > 0.9 ? (u - 0.9) * 0.15 : 0), 0.0026 * (1 - u * 0.7)]);
-                }
-                this.buildBlade(b, g, rows, [0, BORE - 0.0094, -0.034]);
-                this.buildBlade(b, g, [[-0.002, -0.004, 0.011, 0.0022], [0.01, 0.002, 0.013, 0.0018], [0.025, 0.016, 0.0185, 0.0006]], [0, -0.008, -0.037]);
+                const honed = c => c.part === 'edge' && c.edge < 1 ? 2 : 0;
+                const L = 0.172;
+                this.buildBlade(px, g, [[0, 0, 0.02, 0.0034], [L * 0.75, 0, 0.0165, 0.003], [L * 0.9, -0.002, 0.011, 0.0022], [L, -0.0075, -0.0065, 0.0005]], [0, BORE - 0.0094, -0.034], honed);
+                this.buildBlade(px, g, [[-0.002, -0.004, 0.011, 0.003], [0.012, 0.002, 0.014, 0.0024], [0.03, 0.017, 0.0185, 0.0005]], [0, -0.008, -0.037], honed);
 
                 // ---- trigger and guard
-                b.paint(b.ring(0.018, 0.0028, skin, g, [0, -0.006, -0.022], [0, Math.PI / 2, Math.PI], { arc: Math.PI, rs: 5, ts: 12 }), 'copper', { u: [0, 0.3] });
+                px.prism([[0, -0.008, -0.041, 0.0035, 0.003], [0, -0.025, -0.034, 0.0035, 0.003], [0, -0.028, -0.014, 0.0035, 0.003], [0, -0.016, 0.004, 0.0035, 0.003]], 'chant', g, { base: -1 });
                 gun.trigger = b.part(b.group(g, [0, -0.008, -0.015]));
-                b.paint(b.box(0.004, 0.016, 0.006, skin, gun.trigger, [0, -0.004, -0.001], [0.35, 0, 0]), 'cream', { u: [0, 0.1] });
+                px.box(0.0045, 0.017, 0.006, 'iron', gun.trigger, [0, -0.004, -0.001], [0.35, 0, 0], { base: 1 });
 
                 // ---- the drum on its crane, which swings it out toward the middle of the view about an axis
                 // along the barrel, low on the inner side
                 const pivot = [-side * 0.009, 0.004, 0];
                 gun.crane = b.part(b.group(g, pivot));
                 const yoke = b.group(gun.crane, pivot.map(v => -v));
-                b.paint(b.box(0.004, 0.012, 0.004, skin, yoke, [-side * 0.006, 0.01, CZ - CL - 0.003], [0, 0, side * 0.5]), 'copper', { u: [0, 0.1] });
+                px.box(0.004, 0.012, 0.004, 'iron', yoke, [-side * 0.006, 0.01, CZ - CL - 0.003], [0, 0, side * 0.5]);
                 gun.cyl = b.part(b.group(yoke, [0, CY, CZ]));
-                this.buildCylinder(b, gun.cyl);
+                this.buildCylinder(px, gun.cyl);
                 gun.chambers = [];
                 for (let k = 0; k < CHAMBERS; k++) {
                     const a = Math.PI / 2 + k * STEP;
                     gun.chambers.push(b.group(gun.cyl, [Math.cos(a) * CH, Math.sin(a) * CH, 0.002]));
                 }
 
-                // ---- grip: scales, a medallion, a copper butt, and a caged spore core under it
+                // ---- grip: a block of bone with a dark butt, and a spore core held under it
                 const grip = b.group(g, GP, [GA, 0, 0]);
-                b.loft([[0, 0.006, -0.002, 0.0125, 0.017, 2.8], [0, -0.012, -0.001, 0.015, 0.0205, 2.6], [0, -0.05, 0.001, 0.0158, 0.0225, 2.6], [0, -0.096, -0.001, 0.0165, 0.0245, 2.8]],
-                    'scale', grip, { rows: 6, radial: 12, fold: 2 });
-                b.loft([[0, -0.094, -0.001, 0.0165, 0.0245, 2.8], [0, -0.097, -0.001, 0.0185, 0.0265, 2.8], [0, -0.104, -0.001, 0.0185, 0.0265, 2.8], [0, -0.107, -0.001, 0.0155, 0.0235, 2.8]],
-                    'copper', grip, { rows: 3, radial: 12, u: 0.8, ends: true });
-                for (const sx of [-1, 1]) {
-                    b.bit('eagle', 0.021, grip, [sx * 0.0172, -0.04, 0.001], [0, sx * Math.PI / 2, 0], { mid: true });
-                }
+                px.prism([[0, 0.008, -0.002, 0.013, 0.018], [0, -0.012, -0.001, 0.0145, 0.02], [0, -0.096, -0.001, 0.0165, 0.0245]], 'bone', grip,
+                    { cut: 0.3, draw: c => c.side % 4 === 0 && c.x > 9 && c.x < 26 && c.x % 4 < 2 && c.a > 1 && c.b > 1 ? -2 : 0 });
+                px.prism([[0, -0.094, -0.001, 0.0185, 0.0265], [0, -0.107, -0.001, 0.0185, 0.0265]], 'iron', grip, { cut: 0.3, ends: true });
                 gun.sac = b.part(b.group(grip, [0, -0.112, 0.002]));
-                gun.coreMesh = b.part(b.sphere(0.0135, m.vine, gun.sac, null, [1, 0.9, 1.15], { ws: 10, hs: 6 }));
-                for (const y of [0, Math.PI / 2]) {
-                    b.paint(b.ring(0.0175, 0.0024, skin, gun.sac, null, [0, y, 0], { ts: 12, rs: 4 }), 'copper', { u: [0, 0.4] });
+                gun.coreMesh = b.part(b.mesh(new THREE.OctahedronGeometry(0.0145, 0), m.vine, gun.sac));
+                for (const z of [-0.0165, 0.0165]) {
+                    px.box(0.008, 0.022, 0.005, 'iron', gun.sac, [0, -0.004, z]);
                 }
 
                 gun.hammer = b.part(b.group(g, [0, 0.042, 0.038]));
-                b.paint(b.mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.016, b.n(6, 4), 1, true), skin, gun.hammer, [0, 0.006, 0.004], [-0.5, 0, 0]), 'cream', { u: [0, 0.1] });
-                b.toadcap(0.0105, 0.0075, gun.hammer, [0, 0.013, 0.01], [-1.1, 0, 0], { band: 'chant', seg: 10, u: 0.3, gills: false });
+                px.box(0.007, 0.018, 0.007, 'iron', gun.hammer, [0, 0.006, 0.004], [-0.5, 0, 0]);
+                px.box(0.014, 0.006, 0.013, 'bone', gun.hammer, [0, 0.015, 0.011], [-0.5, 0, 0]);
 
                 // ---- the vines that wind up the gun during a reload, with buds and beads
                 gun.vines = [];
@@ -238,9 +213,6 @@
                     }
                 }
 
-                gun.tassel = b.part(b.group(grip, [0, -0.106, 0.027]));
-                b.bit('tassel', 0.021, gun.tassel, null, [0, 0.5, 0], { hang: true });
-
                 gun.muzzle = b.group(g, [0, BORE, MUZZLE_Z - 0.01]);
                 gun.flash = b.flash(gun.muzzle, null, GLOW, 0.05, 2);
                 b.part(g);
@@ -251,28 +223,27 @@
                 gun.hold = b.group(model);
                 b.grip('hold' + hand, b.group(gun.hold, GP, [GA, 0, 0]), [0, -0.05, 0], hold);
                 gun.twirl = 0;
-                b.bake(g, low ? 0.6 : 1);
                 guns.push(gun);
             }
             b.part(model);
+            px.finish(model);
             return { model, guns, flashes: [guns[0].flash, guns[1].flash], m };
         },
 
-        // Eight dark chambers in a fluted copper drum.
-        buildCylinder(b, p) {
-            const skin = b.skin();
-            b.loft([[0, 0, 0, CR * 0.93, CR * 0.93], [0, 0, -0.004, CR, CR], [0, 0, -CL + 0.008, CR, CR], [0, 0, -CL, CR * 0.86, CR * 0.86]],
-                'copper', p, { rows: 3, radial: 16, u: 1, ends: true, endTint: 0xd8b8a0 });
+        // A plain eight-sided drum with a dark chamber in the middle of each side.
+        buildCylinder(px, p) {
+            px.prism([[0, 0, 0, CR, CR], [0, 0, -CL, CR, CR]], 'iron', p, { round: true, cut: 0.58, ends: true, base: 1, draw: c => c.side !== 'end' && c.x > 1 && c.x < 9 && c.a > 1 && c.b > 1 ? -2 : 0 });
             for (let k = 0; k < CHAMBERS; k++) {
                 const a = Math.PI / 2 + k * STEP;
-                b.paint(b.disc(0.0052, skin, p, [Math.cos(a) * CH, Math.sin(a) * CH, 0.0006]), 'copper', { u: [0, 0.05], tint: 0x1c120c });
+                px.box(0.0064, 0.0064, 0.001, 'iron', p, [Math.cos(a) * CH, Math.sin(a) * CH, 0.0004], null, { draw: () => ({ step: 0 }) });
             }
         },
 
-        // A honed chanterelle blade along the barrel (-z), its edge down. `rows`: how far along, where the
-        // back and the edge are, half its thickness.
-        buildBlade(b, p, rows, pos) {
-            const o = b.blade(rows, 'blade', p, { metres: 0.18, pos });
+        // A bone blade along the barrel (-z), its edge down. `rows`: how far along, where the back and the edge are,
+        // half its thickness.
+        buildBlade(px, p, rows, pos, draw) {
+            const o = px.blade(rows, 'bone', p, { draw });
+            o.position.set(...pos);
             o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0)));
             return o;
         },
@@ -283,7 +254,6 @@
             w.data.gunFireT = [9, 9];
             w.data.sacPos = [new THREE.Vector3(), new THREE.Vector3()];
             w.data.tip = new THREE.Vector3();
-            w.data.tassel = [new Spring(50, 2), new Spring(50, 2)];
             w.data.thrown = null;
             w.data.roots = null;
         },
@@ -828,9 +798,9 @@
             club.scale(1, 2.3, 1);
             club.translate(0, 0.058, 0);
             const base = new THREE.Color(0x4a2a12);
-            const orange = new THREE.Color(0xe8702a);
-            const bright = new THREE.Color(0xff9a3c);
-            const tip = new THREE.Color(0xffe2b0);
+            const orange = new THREE.Color(0xa8694a);
+            const bright = new THREE.Color(0xc08860);
+            const tip = new THREE.Color(0xdcc8a4);
             return this.paintMerge([
                 [stalk, (v, c) => c.copy(base).lerp(orange, Math.min(1, v.y / 0.05))],
                 [club, (v, c) => c.copy(bright).lerp(tip, Math.max(0, (v.y - 0.064) / 0.007))]
@@ -841,8 +811,8 @@
         capGeo(lod) {
             const pts = [[0.0016, 0], [0.0024, 0.01], [0.009, 0.016], [0.0145, 0.0182], [0.0125, 0.0155]];
             const geo = new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), DETAIL.seg(lod, 8, 5));
-            const stem = new THREE.Color(0xf2e3c3);
-            const cap = new THREE.Color(0xeaa13a);
+            const stem = new THREE.Color(0xd2c7ae);
+            const cap = new THREE.Color(0xb98d58);
             return this.paintMerge([[geo, (v, c) => c.copy(stem).lerp(cap, Math.min(1, Math.max(0, (v.y - 0.011) / 0.005)))]]);
         },
 
@@ -868,8 +838,8 @@
             cv.height = H;
             const ctx = cv.getContext('2d');
             const img = ctx.createImageData(W, H);
-            const edge = new THREE.Color(0x24160b);
-            const mid = new THREE.Color(0x7a4f2a);
+            const edge = new THREE.Color(0x2a2522);
+            const mid = new THREE.Color(0x7a6858);
             const vein = new THREE.Color(this.color);
             const c = new THREE.Color();
             for (let y = 0; y < H; y++) {
@@ -888,6 +858,7 @@
             ctx.putImageData(img, 0, 0);
             const t = new THREE.CanvasTexture(cv);
             t.wrapT = THREE.RepeatWrapping;
+            t.magFilter = THREE.NearestFilter;
             return t;
         },
 
@@ -1115,8 +1086,6 @@
                 g.position.y += kick.x * 0.006;
                 g.rotation.z += twist.x * 0.035;
                 g.rotation.y += twist.x * 0.012;
-                gun.tassel.rotation.z += w.dangle(w.data.tassel[s], dt, 1.6) * 0.8;
-                gun.tassel.rotation.x += Math.sin(w.time * 2 + s) * 0.08;
 
                 if (w.state === 'throw') {
                     const T = this.throwT;
@@ -1152,23 +1121,6 @@
                 gun.core.emissiveIntensity = 0.3 + 1.1 * share / half + Math.sin(w.time * 3 + s) * 0.15;
                 gun.coreMesh.scale.multiplyScalar(0.35 + 0.65 * share / half);
                 gun.coreMesh.rotation.y += w.time * 0.8;
-
-                const it = w.inspectT;
-                if (it >= 0) {
-                    const d = s * 0.1;
-                    const env = K.e('inOutCubic', it, 0, 0.45) * (1 - K.e('inOutCubic', it, 2.65, 3.2));
-                    g.position.x -= sign * env * 0.06;
-                    g.position.y += env * 0.07;
-                    g.position.z += env * 0.03;
-                    const flip = K.e('inOutCubic', it, 1.3 + d, 1.95 + d);
-                    g.rotation.y += -sign * env * 1.0 * (1 - 2 * flip);
-                    gun.twirl += K.e('inOutCubic', it, 0.45 + d, 1.15 + d) * Math.PI * 4;
-                    g.rotation.x += gun.twirl;
-                    g.rotation.z += sign * env * 0.1;
-                    // A peek: the cylinder flicks out and snaps back.
-                    gun.open = Math.max(gun.open, K.hump(it, 2.05 + d, 2.45 + d) * 0.45);
-                    gun.port.emissiveIntensity += K.hump(it, 2.05 + d, 2.45 + d) * 2.5;
-                }
 
                 if (r < 0) {
                     this.swing(gun, sign);
@@ -1245,7 +1197,6 @@
         handPose(w, H) {
             const K = WeaponKit;
             const T = this.throwT;
-            const it = w.inspectT;
             const r = w.reloadT;
             w.parts.guns.forEach((gun, s) => {
                 const hand = s ? H.right : H.left;
@@ -1254,9 +1205,6 @@
                 gun.hold.rotation.copy(g.rotation);
                 gun.hold.rotation.x -= gun.twirl;
                 let open = 0;
-                if (it >= 0) {
-                    open = K.hump(it, 0.45 + s * 0.1, 1.15 + s * 0.1);
-                }
                 if (r >= 0) {
                     const d = this.tl(s).d;
                     open = Math.max(open, K.hump(r, d, 0.45 + d));
