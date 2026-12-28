@@ -9,13 +9,14 @@ const Game = {
     el: {},
 
     init() {
-        for (const id of ['mainMenu', 'multiMenu', 'hostMenu', 'joinMenu', 'lobbyMenu', 'profileMenu', 'optionsMenu', 'pauseMenu', 'mapScreen', 'boardScreen', 'invScreen', 'endScreen', 'deadScreen', 'deadInfo', 'creditsScreen', 'quitScreen', 'hud', 'tip', 'mapBackBtn', 'stageLabel', 'warn', 'pauseTitle', 'pauseNote']) {
+        for (const id of ['mainMenu', 'multiMenu', 'hostMenu', 'joinMenu', 'lobbyMenu', 'profileMenu', 'optionsMenu', 'pauseMenu', 'mapScreen', 'boardScreen', 'invScreen', 'endScreen', 'deadScreen', 'deadInfo', 'creditsScreen', 'leaderMenu', 'quitScreen', 'hud', 'tip', 'mapBackBtn', 'stageLabel', 'warn', 'pauseTitle', 'pauseNote']) {
             this.el[id] = document.getElementById(id);
         }
         Input.init();
         Keys.init();
         Settings.init();
         Profile.init();
+        Leaderboard.init();
         Net.init();
         Lobby.init();
         Coop.init();
@@ -51,6 +52,8 @@ const Game = {
         on('multiBtn', () => Lobby.openMulti());
         on('profileBtn', () => Profile.open());
         on('profileBackBtn', () => this.setState('menu'));
+        on('leaderBtn', () => Leaderboard.open());
+        on('leaderBackBtn', () => this.setState('menu'));
         on('optionsBtn', () => this.openOptions('menu'));
         on('creditsBtn', () => this.setState('credits'));
         on('creditsBackBtn', () => this.setState('menu'));
@@ -147,6 +150,7 @@ const Game = {
             complete: 'endScreen',
             dead: 'deadScreen',
             credits: 'creditsScreen',
+            leaderboard: 'leaderMenu',
             quit: 'quitScreen'
         };
         for (const id of new Set(Object.values(screens))) {
@@ -257,6 +261,7 @@ const Game = {
             }
         }
         Loadout.reset(all);
+        Leaderboard.begin();
         this.openMap();
     },
 

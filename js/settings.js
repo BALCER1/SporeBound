@@ -276,6 +276,7 @@ const Settings = {
 
     apply() {
         const v = this.values;
+        RunStats.dev = RunStats.dev || v.devMode;   // this run stays off the leaderboard
         // Antialiasing is fixed per canvas, so a change swaps in a new renderer on the spot.
         if (DETAIL.preset(v.quality).antialias !== DETAIL.antialias) {
             rebuildRenderer(DETAIL.preset(v.quality).antialias);

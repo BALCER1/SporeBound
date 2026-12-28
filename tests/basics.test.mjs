@@ -1,5 +1,40 @@
 // The quick checks that need no room: game data, item pictures, the map, the item grid, saved settings.
 export default async function (t) {
+    // The first connection attempt has to be over before the test pretends to be online.
+    await t.until(() => DB.status === 'offline' && !DB.busy);
+    t.report(await t.page(async () => {
+        const real = { rpc: DB.rpc, status: DB.status, lookUp: Leaderboard.lookUp };
+        const sent = [];
+        DB.status = 'online';
+        DB.rpc = async (name, args) => {
+            sent.push([name, args]);
+            return { data: name === 'get_leaderboard' ? [{ place: 1, name: '<b>Al</b>', country: 'PL', value: 1234, me: true }] : 'id' };
+        };
+        Leaderboard.lookUp = async () => 'PL';
+        const run = async dev => {
+            Game.startRun(5, 'normal');
+            Settings.set('devMode', dev);
+            Settings.set('devMode', false);
+            RunMap.layers.forEach(l => {
+                l[0].visited = true;
+            });
+            RunStats.hit(12.4);
+            sent.length = 0;
+            RunStats.show('end', false);
+            await new Promise(ok => setTimeout(ok, 50));
+            return sent.map(s => s[0]).join();
+        };
+        const r = [['a dev mode run is not sent to the leaderboard', await run(true) === '']];
+        const names = await run(false);
+        const a = (sent[0] || [])[1] || {};
+        r.push(['a won run is sent once with its floors and damage', names === 'finish_run' && a.p_run === 'id' && a.p_won && a.p_floors === CONFIG.stages - 1 && a.p_damage === 12, sent]);
+        await Leaderboard.load('damage');
+        const row = [...document.querySelectorAll('#leaderList li span')].map(s => s.textContent).join('|');
+        r.push(['the leaderboard lists place, country, username and damage', row === '1|\u{1F1F5}\u{1F1F1} Poland|<b>Al</b>|1,234', row]);
+        Object.assign(DB, { rpc: real.rpc, status: real.status });
+        Leaderboard.lookUp = real.lookUp;
+        return r;
+    }));
     t.report(await t.page(() => {
         const r = [];
         const ids = Items.order;

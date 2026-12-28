@@ -90,6 +90,7 @@
       <div id="menuDiff" aria-label="Singleplayer difficulty" title="Singleplayer difficulty"></div>
       <button id="multiBtn" data-sfx="open">Multiplayer</button>
       <button id="profileBtn" data-sfx="open">Profile</button>
+      <button id="leaderBtn" data-sfx="open">Leaderboard</button>
       <button id="optionsBtn" data-sfx="open">Settings</button>
       <button id="creditsBtn" data-sfx="open">Credits</button>
       <button id="quitBtn" class="danger" data-sfx="back">Quit</button>
@@ -493,6 +494,7 @@
     <p class="endLead">You beat the boss.</p>
     <div id="endStats" class="runStats"></div>
     <div id="endSeed" class="runSeed"></div>
+    <p id="endBoard" class="runBoard" aria-live="polite"></p>
     <button id="endMenuBtn" class="primary" data-sfx="back">Main Menu</button>
   </div>
 </div>
@@ -503,8 +505,25 @@
     <p id="deadInfo"></p>
     <div id="deadStats" class="runStats"></div>
     <div id="deadSeed" class="runSeed"></div>
+    <p id="deadBoard" class="runBoard" aria-live="polite"></p>
     <button id="deadMenuBtn" class="danger" data-sfx="back">Main Menu</button>
   </div>
+</div>
+
+<div id="leaderMenu" class="screen sheet glass home" hidden>
+  <h1>Leaderboard</h1>
+  <div class="panel">
+    <div id="leaderTabs" class="diffPick" role="group" aria-label="Section">
+      <button type="button" data-section="damage">Damage dealt</button>
+      <button type="button" data-section="floors">Floors completed</button>
+      <button type="button" data-section="fastest">Fastest run</button>
+    </div>
+    <p id="leaderHint"></p>
+    <div id="leaderHead" hidden><span>#</span><span>Country</span><span>Username</span><span id="leaderUnit"></span></div>
+    <ol id="leaderList"></ol>
+    <p id="leaderMsg" class="msg" aria-live="polite"></p>
+  </div>
+  <button id="leaderBackBtn" class="ghost" data-sfx="back">Back</button>
 </div>
 
 <div id="creditsScreen" class="screen sheet glass home" hidden>
@@ -546,6 +565,7 @@
       <li><a href="https://opengameart.org/content/various-sound-effects" target="_blank" rel="noopener">Various Sound Effects</a><span>laleksic</span><i>CC0</i></li>
       <li><a href="https://opengameart.org/content/wolfclone-sound-pack" target="_blank" rel="noopener">WolfClone Sound Pack</a><span>A Dev's Diary</span><i>CC0</i></li>
     </ul>
+    <p class="creditFlags">Country flags: <a href="https://github.com/twitter/twemoji" target="_blank" rel="noopener">Twemoji</a> by Twitter, Inc and other contributors, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, as a font by <a href="https://github.com/talkjs/country-flag-emoji-polyfill" target="_blank" rel="noopener">TalkJS</a>.</p>
   </div>
   <button id="creditsBackBtn" data-sfx="back">Back</button>
 </div>
@@ -641,6 +661,7 @@
 <script src="js/loading.js"></script>
 <script src="js/intro.js"></script>
 <script src="js/run-stats.js"></script>
+<script src="js/leaderboard.js"></script>
 <script src="js/menus.js"></script>
 <script src="js/game.js"></script>
 </body>

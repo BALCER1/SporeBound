@@ -4,11 +4,15 @@
 //   on a death.
 // - Kills: the local player's own kills. `Enemies.dealt` sees every enemy a local shot killed
 //   (singleplayer and host), and guests get theirs back in the host's `hm` reply (Coop.hitReport).
+// - Damage: health the local player's own hits took off enemies, counted in the same two places.
+//   Only the leaderboard uses it (js/leaderboard.js).
 // - Seed: `Rng.seed`, the number the dev seed box accepts.
 const RunStats = {
     t0: 0,
     t1: 0,
     kills: 0,
+    damage: 0,
+    dev: false,         // dev mode was on at some point in this run (Settings.apply)
     seed: 0,
     running: false,
 
@@ -16,6 +20,8 @@ const RunStats = {
         this.t0 = performance.now();
         this.t1 = 0;
         this.kills = 0;
+        this.damage = 0;
+        this.dev = Settings.values.devMode;
         this.seed = seed >>> 0;
         this.running = true;
     },
@@ -23,6 +29,12 @@ const RunStats = {
     kill() {
         if (this.running) {
             this.kills++;
+        }
+    },
+
+    hit(amount) {
+        if (this.running) {
+            this.damage += amount;
         }
     },
 
@@ -46,7 +58,10 @@ const RunStats = {
     },
 
     time() {
-        const s = Math.max(0, Math.floor(((this.t1 || performance.now()) - this.t0) / 1000));
+        return this.clock(Math.max(0, Math.floor(((this.t1 || performance.now()) - this.t0) / 1000)));
+    },
+
+    clock(s) {
         const h = Math.floor(s / 3600);
         const m = Math.floor(s / 60) % 60;
         const two = n => String(n).padStart(2, '0');
@@ -78,6 +93,7 @@ const RunStats = {
         btn.textContent = 'Copy';
         btn.addEventListener('click', () => this.copy(code, btn));
         seedEl.append(code, btn);
+        Leaderboard.finish(document.getElementById(prefix + 'Board'), !died, this.rooms(died));
     },
 
     async copy(code, btn) {

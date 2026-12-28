@@ -1145,6 +1145,103 @@ html:not(.in-run) #optionsMenu.glass {
     width: 16rem;
 }
 
+/* Leaderboard (js/leaderboard.js) and its line on the death and run complete screens.
+   The font holds only country flags (Twemoji, CC BY 4.0) and loads when the first flag shows. */
+@font-face {
+    font-family: "Flags";
+    src: url("../media/fonts/flags.woff2") format("woff2");
+    unicode-range: U+1F1E6-1F1FF;
+    font-display: swap;
+}
+
+#leaderMenu .panel {
+    width: min(42rem, 92vw);
+    padding: 1.2rem 1.4rem;
+}
+
+#leaderHint {
+    margin: .8rem 0;
+    font: 400 .85rem var(--font-ui);
+    color: var(--muted);
+}
+
+#leaderHead,
+#leaderList li {
+    display: grid;
+    grid-template-columns: 2.6rem minmax(0, 1fr) minmax(0, 1.2fr) 6.5rem;
+    gap: .75rem;
+    align-items: center;
+    padding: .5rem .75rem;
+}
+
+#leaderHead[hidden] {
+    display: none;
+}
+
+#leaderHead {
+    padding-top: 0;
+    padding-right: 1.35rem;
+    font: 600 .75rem var(--font-ui);
+    color: var(--faint);
+}
+
+#leaderList {
+    max-height: 50vh;
+    margin: 0;
+    padding: 0 .6rem 0 0;
+    overflow-y: auto;
+    list-style: none;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, .25) transparent;
+}
+
+#leaderList li {
+    font: 400 .95rem/1.25 var(--font-ui);
+    border-top: 1px solid var(--g-line);
+}
+
+#leaderList li.me {
+    background: color-mix(in srgb, var(--tier) 16%, transparent);
+    border-radius: var(--g-radius-sm);
+}
+
+#leaderList span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#leaderList span:nth-child(1) {
+    color: var(--muted);
+}
+
+/* Solid text colour: a see-through one fades the flags too. */
+#leaderList span:nth-child(2) {
+    font-family: "Flags", var(--font-ui);
+}
+
+#leaderList span:nth-child(3) {
+    font-weight: 600;
+}
+
+#leaderList span:nth-child(1),
+#leaderList span:nth-child(4) {
+    font: italic 700 1.15rem var(--font-num);
+    font-variant-numeric: tabular-nums;
+}
+
+#leaderHead span:last-child,
+#leaderList span:last-child {
+    text-align: right;
+}
+
+.glass .runBoard {
+    margin: .2rem 0 .4rem;
+    font: 400 .82rem var(--font-ui);
+    text-align: center;
+    color: var(--muted);
+}
+
 #creditsScreen .panel {
     width: min(46rem, 92vw);
     padding: 1.2rem 1.4rem;
@@ -1154,6 +1251,10 @@ html:not(.in-run) #optionsMenu.glass {
     margin: 0 0 .9rem;
     font: 400 .9rem/1.45 var(--font-ui);
     color: var(--muted);
+}
+
+#creditsScreen .panel p.creditFlags {
+    margin: .9rem 0 0;
 }
 
 #creditsScreen a {

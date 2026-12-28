@@ -300,6 +300,8 @@ const DB = {
             no_profile: 'Your profile was not found. Reload the page and try again.',
             not_signed_in: 'You are not signed in. Reload the page and try again.',
             PGRST202: 'The server is missing an update. The latest database migration has not been run yet.',
+            run_unknown: 'this run was not counted because the server did not see it start.',
+            run_invalid: 'this run was not counted because its numbers did not add up.',
             lobby_name_invalid: 'Lobby names are 3-24 characters: letters, numbers, spaces and simple punctuation.',
             lobby_password_invalid: 'Lobby passwords need 4 to 64 characters.',
             lobby_peer_invalid: 'Could not set up the connection. Try again.',

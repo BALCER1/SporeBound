@@ -2410,6 +2410,7 @@ const Enemies = {
         if (!who || who === Players.local) {
             DamageNumbers.add(e.id, amount, point, kind);
             Twists.onMyDamage(amount);
+            RunStats.hit(amount);
             if (kind === 'kill' && !e.def.noKill) {
                 RunStats.kill();
                 Twists.onMyKill();

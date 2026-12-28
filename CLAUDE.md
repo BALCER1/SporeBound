@@ -22,7 +22,7 @@ saves and the lobby list. Co-op is host-based over PeerJS (WebRTC).
 - If Supabase is unreachable, the game must still be playable (show "offline", skip saving).
 - Co-op design: host-authoritative over PeerJS (WebRTC). The host runs enemy AI and spawns; guests
   run only their own movement and weapons and render enemies from host snapshots. Supabase is only
-  used for accounts, saves and the lobby list, never for live gameplay traffic. Singleplayer is a
+  used for accounts, saves, the leaderboard and the lobby list, never for live gameplay traffic. Singleplayer is a
   host with nobody connected, not a separate code path.
 - Co-op habits for all new code:
   - Enemies target players through a function, never `Player` directly.
@@ -129,6 +129,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/loading.js` | `Loading`: loading screen on every room entry (see "Loading screen and intro"). Pictures in `media/loading/`. Tunables in `CONFIG.loading` |
 | `js/intro.js` | `Intro`: SporeBound title card (HTML and CSS, no image) over the main menu when the page opens. Tunables in `CONFIG.intro` |
 | `js/run-stats.js` | `RunStats`: run time, rooms cleared, the local player's kills and the seed on the death and run complete screens |
+| `js/leaderboard.js` | `Leaderboard`: the global leaderboard screen (state `leaderboard`, main menu) and sending finished runs. See "Leaderboard" |
 | `js/menus.js` | `Menus`: interface sounds for buttons and screen changes, `html.in-run` for options over a run |
 | `js/game.js` | `Game`: states, screens, room lifecycle, main loop |
 
@@ -1590,6 +1591,22 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
 - Run stats (`RunStats`): `Game.startRun` starts it, `Game.die` / `Game.finishRun` fill
   `#deadStats` / `#endStats` and the seed line. Kills are the local player's own: `Enemies.dealt`
   (local shots) and `Coop.hitReport` (a guest's kills reported back by the host).
+
+## Leaderboard
+
+`js/leaderboard.js`, migration `20261228120000_leaderboard.sql`. Three sections: total damage, total floors (rooms
+cleared) and fastest win, each with country and username. Solo, co-op and every difficulty share one board.
+
+- `Game.startRun` -> `begin` -> `start_run` (a run id; the server's clock starts). `RunStats.show` -> `finish` ->
+  `finish_run` once per run, on dying or winning; quitting sends nothing. What came of it is on `#deadBoard` / `#endBoard`.
+- Not sent: runs with dev mode on at any point (`RunStats.dev`, set by `Settings.apply`), the dev starts' short maps,
+  runs without a run id (offline).
+- Damage is `RunStats.damage`: `RunStats.hit` beside every `Twists.onMyDamage` (`Enemies.dealt`, `Coop.hitReport`).
+- Tables `leaderboard` and `leaderboard_runs` have RLS and no policies. `finish_run` limits floors and damage and never
+  takes a time more than 10 s faster than its own clock. `max_floors` there is `CONFIG.stages` - 1: change both together.
+- Country: Cloudflare's `cf-ipcountry` request header, else what `lookUp` read from `/cdn-cgi/trace` on the Supabase
+  address. Shown as a flag emoji and the name. No address is stored. Windows has no flag emoji, so `media/fonts/flags.woff2`
+  (flags only, from country-flag-emoji-polyfill 0.1.10) draws them; Twemoji's licence needs its line on the Credits screen.
 
 ## Lobby waiting room
 
