@@ -702,7 +702,8 @@ const Twists = {
         this.cardW = this.won.offsetWidth / 1.3;     // without the glow's padding
         this.slide(0);
         if (!Settings.stillCards()) {
-            Sfx.clip('twist-rise', null, { gain: 0.5 });
+            // It swells up to the moment the card lands.
+            Sfx.clip('twist-rise', null, { gain: 0.5, endAt: CONFIG.twists.spin });
         }
     },
 

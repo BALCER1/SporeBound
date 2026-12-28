@@ -160,6 +160,7 @@ Everything except Esc can be rebound in Settings. Phones and tablets get basic t
 - [x] Spores, the shop, rerolls, levels and the Unique room
 - [x] Room twists, a random rule in half of the fights, marked on the map
 - [x] Automated tests on every push
+- [x] Real sound effects instead of placeholders
 
 ### Next
 
@@ -170,7 +171,7 @@ Everything except Esc can be rebound in Settings. Phones and tablets get basic t
 
 - [ ] New enemy variants, and new moves deeper in the run
 - [ ] Something worth finding in the treasure, rest, event and cellar rooms, which are mostly empty for now
-- [ ] Real room art, item art and sound effects
+- [ ] Real room art and item art
 - [ ] Two more chapters, each with its own boss
 
 Plans can change as I go.
@@ -217,6 +218,10 @@ Press the red DEV button in the top left of the main menu. A list appears next t
 - **Slay the Spire**, for the branching map where you choose your route
 - **Risk of Rain 2**, for the fast movement, the alt fires that play completely differently and the difficulty that never stops climbing
 - **Mushroom themed games** in general, for the glowy spore look
+
+## Sounds
+
+The sound effects come from free sound packs and open-source games like Red Eclipse, MegaGlest, LibreQuake and Unvanquished, cut and edited to fit. Everyone who made them is in [the sound credits](media/audio/CREDITS.md).
 
 ## Author
 

@@ -185,7 +185,6 @@ Weapons.register('sniper', {
             spent: false,       // it has been fired and there is no new one yet
             grown: 1            // how much of the one in the clips is there
         });
-        Sfx.preload(['hammer-hit', 'hammer-impact']);
     },
 
     move() {
@@ -249,7 +248,6 @@ Weapons.register('sniper', {
             d.spent = true;
             d.loaded = false;
             d.grown = 0;
-            this.clang(w, 'hammer-impact', 0.9, 0.8);
         }
         if (!w.remote) {
             Enemies.shake(this.shake[stake ? 1 : 0]);
@@ -258,10 +256,6 @@ Weapons.register('sniper', {
 
     cancel(w) {
         w.data.buffer = 0;
-    },
-
-    clang(w, name, gain, rate) {
-        Sfx.clip(name, w.remote ? w.worldPos(w.parts.muzzle) : null, { gain: gain * (w.remote ? 0.6 : 1), rate, gap: 0.05 });
     },
 
     // How far down the barrel the stake is, 0..1: a push, a harder one, and a last blow that seats it.
@@ -494,15 +488,12 @@ Weapons.register('sniper', {
         }
         // Forcing the stake in: scraped sparks with every shove, a burst of them as it seats.
         if (w.state === 'ram') {
-            if (w.atAct(0.3)) {
-                this.clang(w, 'sniper-ready', 0.5, 1.25);
-            }
             this.ram.beats.forEach((at, i) => {
                 if (!w.atAct(at)) {
                     return;
                 }
                 const last = i === 2;
-                this.clang(w, last ? 'hammer-hit' : 'sniper-ready', last ? 0.9 : 0.6, last ? 0.85 : 0.75 - i * 0.08);
+                w.sound('ram' + (i + 1));
                 if (!w.remote) {
                     Enemies.shake(last ? 0.5 : 0.12 + i * 0.08);
                 }
@@ -605,7 +596,7 @@ const Stakes = {
         }
         Enemies.fx.burst(p, 16, this.tint, 5, 0.45, { grav: 6 });
         Enemies.shake(0.7, p);
-        Sfx.clip('hammer-hit', p, { rate: 0.8 });
+        Sfx.clip('sniper-stuck', p);
     },
 
     home() {

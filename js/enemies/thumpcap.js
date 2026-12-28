@@ -33,7 +33,7 @@
 // so it can shell a player an ally has spotted, at the position their shared memory predicts.
 // Shells are `EnemyShots` kinds (`tc-shell`, `tc-heavy`, `tc-point`): finned seed husks with a spore
 // trail that burst in a spore mushroom cloud (`GroundFX` flash, ring, crack and chunks). Every hit on
-// a player goes through `Players.hurt` with knockback. Each launch and impact plays a synthesized
+// a player goes through `Players.hurt` with knockback. Each launch and impact plays a
 // sound (`Sfx.at`). Numbers are in `CONFIG.thumpcap`; senses in `THUMPCAP_DEF.brain`.
 // Loads after hoardmane.js and reuses `HoardmaneMind`, `Hoardmane.prototype.walkTo`,
 // `HoardmaneKit.shade`, `hmEase`, `hmLerp`, `hmBump`, `CaplingKit.paint` / `merge` / `flat` /

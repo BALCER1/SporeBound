@@ -1145,6 +1145,63 @@ html:not(.in-run) #optionsMenu.glass {
     width: 16rem;
 }
 
+#creditsScreen .panel {
+    width: min(46rem, 92vw);
+    padding: 1.2rem 1.4rem;
+}
+
+#creditsScreen .panel p {
+    margin: 0 0 .9rem;
+    font: 400 .9rem/1.45 var(--font-ui);
+    color: var(--muted);
+}
+
+#creditsScreen a {
+    color: var(--tier);
+    text-decoration: none;
+}
+
+#creditsScreen a:hover,
+#creditsScreen a:focus-visible {
+    text-decoration: underline;
+}
+
+#creditList {
+    max-height: 56vh;
+    margin: 0;
+    padding: 0 .6rem 0 0;
+    overflow-y: auto;
+    list-style: none;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, .25) transparent;
+}
+
+#creditList li {
+    display: grid;
+    grid-template-columns: 1.2fr 1.3fr 9rem;
+    gap: .2rem 1rem;
+    padding: .5rem 0;
+    font: 400 .86rem/1.35 var(--font-ui);
+    text-align: left;
+    border-top: 1px solid var(--g-line);
+}
+
+#creditList i {
+    font-style: normal;
+    color: var(--muted);
+    text-align: right;
+}
+
+@media (max-width: 640px) {
+    #creditList li {
+        grid-template-columns: 1fr;
+    }
+
+    #creditList i {
+        text-align: left;
+    }
+}
+
 /* ---------------------------------------------------------------- lobby (over the 3D stage) */
 
 #lobbyMenu.glass {

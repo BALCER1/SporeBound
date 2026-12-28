@@ -91,6 +91,7 @@
       <button id="multiBtn" data-sfx="open">Multiplayer</button>
       <button id="profileBtn" data-sfx="open">Profile</button>
       <button id="optionsBtn" data-sfx="open">Settings</button>
+      <button id="creditsBtn" data-sfx="open">Credits</button>
       <button id="quitBtn" class="danger" data-sfx="back">Quit</button>
     </nav>
     <p id="menuPlayer"><span id="menuLead">Connecting...</span><b id="menuName"></b><span id="menuTag"></span></p>
@@ -504,6 +505,49 @@
     <div id="deadSeed" class="runSeed"></div>
     <button id="deadMenuBtn" class="danger" data-sfx="back">Main Menu</button>
   </div>
+</div>
+
+<div id="creditsScreen" class="screen sheet glass home" hidden>
+  <h1>Credits</h1>
+  <div class="panel">
+    <p>The sounds come from these free packs and open-source games, edited to fit. <a href="media/audio/CREDITS.md" target="_blank" rel="noopener">Full list, sound by sound</a></p>
+    <ul id="creditList">
+      <li><a href="https://play0ad.com" target="_blank" rel="noopener">0 A.D.</a><span>Wildfire Games</span><i>CC BY-SA 3.0</i></li>
+      <li><a href="https://github.com/FreezingMoon/AncientBeast" target="_blank" rel="noopener">Ancient Beast</a><span>Freezing Moon</span><i>CC BY-SA 4.0</i></li>
+      <li><a href="https://www.wesnoth.org" target="_blank" rel="noopener">Battle for Wesnoth</a><span>Artninja, dalas, adharca</span><i>CC BY-SA 4.0, CC0</i></li>
+      <li><a href="https://github.com/Catoptromancy/blasphemer" target="_blank" rel="noopener">Blasphemer</a><span>Blasphemer project</span><i>BSD</i></li>
+      <li><a href="https://flarerpg.org" target="_blank" rel="noopener">Flare</a><span>Flare team and OpenGameArt artists</span><i>CC BY-SA 3.0</i></li>
+      <li><a href="https://github.com/freedoom/freedoom" target="_blank" rel="noopener">Freedoom</a><span>Freedoom project</span><i>BSD</i></li>
+      <li><a href="https://github.com/unfa/liblast" target="_blank" rel="noopener">Liblast</a><span>unfa</span><i>MIT</i></li>
+      <li><a href="https://github.com/lavenderdotpet/LibreQuake" target="_blank" rel="noopener">LibreQuake</a><span>LibreQuake project</span><i>BSD</i></li>
+      <li><a href="https://megaglest.org" target="_blank" rel="noopener">MegaGlest</a><span>MegaGlest Team</span><i>CC BY-SA 3.0</i></li>
+      <li><a href="https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/" target="_blank" rel="noopener">Oculus Audio Pack 1</a><span>Oculus VR, LLC</span><i>CC BY 4.0</i></li>
+      <li><a href="https://github.com/redeclipse/sounds" target="_blank" rel="noopener">Red Eclipse</a><span>Red Eclipse Team</span><i>CC BY-SA 4.0</i></li>
+      <li><a href="https://github.com/space-wizards/space-station-14" target="_blank" rel="noopener">Space Station 14</a><span>jzdnvdoosj, InspectorJ, kooust, j1987, Nox_Sound, Uzbazur</span><i>CC BY 3.0, CC BY 4.0, CC0</i></li>
+      <li><a href="https://unvanquished.net" target="_blank" rel="noopener">Unvanquished</a><span>Tremulous and Unvanquished teams</span><i>CC BY-SA 2.5</i></li>
+      <li><a href="https://github.com/ValyriaTear/ValyriaTear" target="_blank" rel="noopener">Valyria Tear</a><span>Bertram, Ogrebane, DoKashiteru, remaxim, Valyria Tear team</span><i>CC BY 3.0, CC BY-SA 3.0, CC0</i></li>
+      <li><a href="https://opengameart.org/content/100-cc0-sfx" target="_blank" rel="noopener">100 CC0 SFX</a><span>rubberduck</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/150-combat-sound-effects" target="_blank" rel="noopener">150 Combat Sound Effects</a><span>untamedpixels</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes" target="_blank" rel="noopener">20 Sword Sound Effects (Attacks and Clashes)</a><span>StarNinjas</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/balloon-sounds" target="_blank" rel="noopener">Balloon Sounds</a><span>AntumDeluge</span><i>CC0</i></li>
+      <li><a href="https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds" target="_blank" rel="noopener">Ben Burnes</a><span>Ben Burnes</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/electricity-game-sound-pack" target="_blank" rel="noopener">Electricity Game Sound Pack</a><span>faxcorp</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/electricity-sound-effects-0" target="_blank" rel="noopener">Electricity Sound Effects</a><span>BMacZero</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx" target="_blank" rel="noopener">Fantasy Sound Effects (Tinysized SFX)</a><span>Vehicle</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library" target="_blank" rel="noopener">Fantasy Weapons and Apparel SFX Library</a><span>Vehicle</span><i>CC0</i></li>
+      <li><a href="https://kenney.nl/assets" target="_blank" rel="noopener">Kenney</a><span>Kenney (kenney.nl)</span><i>CC0</i></li>
+      <li><a href="https://github.com/KenneyNL/Starter-Kit-FPS" target="_blank" rel="noopener">Kenney FPS kit</a><span>Kenney</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/monster-or-beast-sounds" target="_blank" rel="noopener">Monster or beast sounds</a><span>pauliuw</span><i>CC0</i></li>
+      <li><a href="https://github.com/Barty-Bart/motion-graphics" target="_blank" rel="noopener">Motion graphics kit</a><span>Kenney and Freesound recordists</span><i>CC0</i></li>
+      <li><a href="https://github.com/OpenHV/OpenHV" target="_blank" rel="noopener">OpenHV</a><span>OpenHV sound artists</span><i>CC0, Public domain</i></li>
+      <li><a href="https://opengameart.org/content/rpg-sound-pack" target="_blank" rel="noopener">RPG Sound Pack</a><span>artisticdude</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/sound-effects-from-monster-rpg-2" target="_blank" rel="noopener">Sound Effects from Monster RPG 2</a><span>troutsneeze</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/superpowers-assets-sound-effects" target="_blank" rel="noopener">Superpowers assets sound effects</a><span>MedicineStorm</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/various-sound-effects" target="_blank" rel="noopener">Various Sound Effects</a><span>laleksic</span><i>CC0</i></li>
+      <li><a href="https://opengameart.org/content/wolfclone-sound-pack" target="_blank" rel="noopener">WolfClone Sound Pack</a><span>A Dev's Diary</span><i>CC0</i></li>
+    </ul>
+  </div>
+  <button id="creditsBackBtn" data-sfx="back">Back</button>
 </div>
 
 <div id="quitScreen" class="screen glass home" hidden>

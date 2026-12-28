@@ -21,15 +21,13 @@ const CONFIG = {
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
     // Title card (js/intro.js): fade-out seconds, and the minimum time shown after Game.init.
     intro: { fade: 0.6, settle: 0.6 },
-    // Interface sounds (js/sfx.js): overall level, shortest gap between repeats of a sound, the
-    // low-pass that keeps them warm (Hz), and the room reverb (wet level, length in seconds).
-    // `world`: gameplay sounds placed in the room (`Sfx.at`): full volume within `near` m of the
-    // camera, silent at `far`, and the low-pass falls from `bright` to `dull` Hz with distance.
-    // `clips`: level of the recorded sounds (`Sfx.clip`, media/audio). `music`: level under the
-    // Music slider, fade-in and fade-out seconds.
+    // Sounds (js/sfx.js). `gap`: shortest time between repeats of a menu sound. `world`: sounds placed in
+    // the room: full volume within `near` m of the camera, silent at `far`, and a low-pass that falls from
+    // `bright` to `dull` Hz with distance. `clips`: level of all gameplay sounds. `music`: level under
+    // the Music slider, fade-in and fade-out seconds.
     sfx: {
-        level: 1, gap: { any: 0.04, hover: 0.06 }, warmth: 3200, reverb: 0.22, room: 1.1,
-        world: { near: 6, far: 70, bright: 2600, dull: 450 },
+        gap: { any: 0.04, hover: 0.06 },
+        world: { near: 6, far: 70, bright: 18000, dull: 450 },
         clips: 0.9,
         // Weapon sounds (media/audio/sfx/<weapon>-<name>): level in your own hands, level of a
         // teammate's before distance, and random pitch spread (0.08 = 4% either way).

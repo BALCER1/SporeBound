@@ -1027,7 +1027,7 @@ class HoardKing extends Hoardmane {
                 if (s > 0 && s < a.dist) {
                     // The roll's rumble follows the log; a knock at every bounce.
                     if ((this.logT -= dt) <= 0) {
-                        this.logT = 0.2;
+                        this.logT = 0.6;
                         this.snd('logRoll', this.log.position);
                     }
                     const b = Math.floor(s * 0.7 / Math.PI);
@@ -1225,7 +1225,7 @@ class HoardKing extends Hoardmane {
                 Sfx.at('mortarHeavy', this.pos);
                 this.snd('growl');
                 if (Math.random() < 0.5) {
-                    Sfx.clip('charge', this.pos, { reach: 2.5 });
+                    Sfx.clip('charge', this.pos, { reach: 2.5, gap: 5 });
                 }
             }
             if (beat(2, a.wind + 0.12)) {
@@ -1276,7 +1276,7 @@ class HoardKing extends Hoardmane {
             }
             if (beat(8, 0)) {
                 this.snd('growl');
-                Sfx.clip('charge', this.pos, { reach: 2.5 });
+                Sfx.clip('charge', this.pos, { reach: 2.5, gap: 5 });
             }
             if (beat(2, a.rel)) {
                 Sfx.at('mortarHeavy', this.pos);
@@ -1357,7 +1357,7 @@ class HoardKing extends Hoardmane {
         // Tumbling: the junk churns as it rolls (and roars, the sound following the wall).
         this.tsu.children[0].position.y = 0.15 * Math.sin(a.t * 14);
         if ((this.tsuT -= dt) <= 0) {
-            this.tsuT = 0.2;
+            this.tsuT = 0.6;
             this.snd('junkWave', this.tsu.position);
         }
         const n = Math.min(8, Math.round(dt * 60 * DETAIL.particles));
@@ -1443,7 +1443,7 @@ class HoardKing extends Hoardmane {
                 if (beat(16, 0)) {
                     this.snd('growl');
                     if (Math.random() < (a.kind === 'wreck' ? 0.5 : 0.3)) {
-                        Sfx.clip('charge', this.pos, { reach: 2.5 });
+                        Sfx.clip('charge', this.pos, { reach: 2.5, gap: 5 });
                     }
                 }
                 if (beat(1, a.wind)) {
@@ -1474,7 +1474,7 @@ class HoardKing extends Hoardmane {
             this.snd('growl');
         } else if (a.name === 'rush' && beat(1, 0)) {
             // Bull rush: the charge sting and a growl as it breaks into a run.
-            Sfx.clip('charge', this.pos, { reach: 2.5 });
+            Sfx.clip('charge', this.pos, { reach: 2.5, gap: 5 });
             this.snd('growl');
         } else if (a.name === 'skid' && beat(1, 0)) {
             this.snd('skid');

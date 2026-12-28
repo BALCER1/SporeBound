@@ -64,6 +64,9 @@ export default async function (t) {
     }))).then(a => a.filter(Boolean)));
     t.equal('every item picture loads', missing, []);
 
+    t.equal('every sound file is there', await t.page(() => Promise.all(Object.values(Sfx.files).flat().map(url =>
+        fetch(url, { method: 'HEAD' }).then(r => r.ok ? null : url))).then(a => a.filter(Boolean))), []);
+
     t.equal('weapons stick to a few colours', await t.page(() => Weapons.order.filter(id => {
         const skin = Object.values(Weapons.create(id, {}).b.mats).find(m => m.map);
         const c = skin && skin.map.image;

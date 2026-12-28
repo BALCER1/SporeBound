@@ -1160,13 +1160,18 @@ class Weapon {
         }
         const C = CONFIG.sfx.weapons;
         const pos = this.remote ? _wv.setFromMatrixPosition((this.root.parent || this.root).matrixWorld) : null;
-        Sfx.clip(key, pos, Object.assign({ gap: 0.03, gain: this.remote ? C.others : C.own, rate: 1 + (Math.random() - 0.5) * C.vary }, o));
+        this.sounding = Sfx.clip(key, pos, Object.assign({ gap: 0.03, gain: this.remote ? C.others : C.own, rate: 1 + (Math.random() - 0.5) * C.vary }, o));
         return true;
     }
 
     setState(s, blend = true) {
         if (s !== this.state) {
-            this.sound(s);
+            // Letting go of a charge ends its sound. The end of a reload plays `ready` itself.
+            if (this.state === 'charge') {
+                Sfx.fade(this.charging, 0.08);
+            }
+            const heard = s !== 'ready' && this.sound(s);
+            this.charging = heard && s === 'charge' ? this.sounding : null;
         }
         this.state = s;
         this.actT = 0;
@@ -1274,6 +1279,8 @@ class Weapon {
 
     clearEffects() {
         this.pending = null;
+        Sfx.fade(this.charging, 0.08);
+        this.charging = null;
         if (this.def.cancel) {
             this.def.cancel(this);
         }

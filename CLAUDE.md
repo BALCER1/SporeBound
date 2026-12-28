@@ -77,7 +77,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/batch.js` | `MeshBatch`: merges a model into few draw calls, one per material (guns, hands and enemies, every detail level). Opt-in `colors` also merges vertex-coloured meshes (Capling). A mesh with `userData.bones` bends with several joints (the golem's skin) |
 | `css/*.css` | All page styles, linked from `Proj.html` in this order: `base.css` (palette variables (only the dark one is used), fonts, screens, buttons, panels, form controls, cursors, transitions, reduced motion), `menu.css` (main menu, quit, loading screen, intro), `options.css`, `lobby.css` (multiplayer, host, join, lobby, profile), `map.css`, `screens.css` (pause, run complete, death, run stats, event board, inventory, item pictures), `hud.css` (HUD, FPS counter, party board, item row, room cleared note, `--hud-*` and `--dmg-*` variables), `glass.css` (last: the dark frosted glass menu look, see "Glass menus"). See "Menus, settings and audio" |
 | `js/keys.js` | `Keys`: rebindable controls (saved as `sporebound.keys`), key-bind list on the Controls page, `Keys.resetDefaults(msg)` |
-| `js/sfx.js` | `Sfx`: synthesized interface sounds (Web Audio). Not `Audio`, which is the browser's own constructor |
+| `js/sfx.js` | `Sfx`: every sound, all mp3 files (Web Audio). Not `Audio`, which is the browser's own constructor |
 | `js/crosshair.js` | `Crosshair`: builds the `#cross` SVG and the options preview from the crosshair settings |
 | `js/settings.js`, `js/perf.js` | Settings screen (`Settings`, saved as `sporebound.settings`; pages and fields under "Menus, settings and audio"), FPS counter (`Perf`: Off / Basic one line / Detailed monitor with graph; colour white, black or inverted; position. `Arsenal.render` calls `Perf.pass()` after each render pass for draw calls and triangles. A counter in a top corner sets `--perf-l` / `--perf-r`, which push the stage label, party list and dev panel down) |
 | `js/rooms/room-kit.js` | `Rooms` registry, `Door`, `RoomKit` (procedural room pieces) |
@@ -578,7 +578,7 @@ numbers).
   `media/twists/marker.png`, everything in the room and the HUD in `media/twists/fx/`. Each card's glow is a
   picture behind it (`fx/card-glow-bad|good|gold.png`, `Twists.tone`, `.twCard` padding in hud.css), so a
   redrawn card keeps it; `gold: true` on a def gives gold instead of green (golden runner). The user redraws these:
-  never draw anything over a card. Sounds: `media/audio/sfx/twist-*` (`twist-rise` lasts as long as `spin`).
+  never draw anything over a card. Sounds: `media/audio/sfx/twist-*` (`twist-rise` starts late enough to end when the card lands).
 - To add one: `add(...)` in twist-rules.js, its numbers in `CONFIG.twists.fx`, its card. A new twist changes
   every seed's rolls, so bump `CONFIG.netVersion`.
 
@@ -1176,9 +1176,7 @@ the top. No drawn pictures on models, outlines, charms, stitching, rivets or fan
   called by `fire` (the mode's own sound, else `fire`), `setState` (a state's name: `reload`, `charge`,
   `throw`, `slam`...), the end of a reload (`ready`), and a melee or thrown hit (`hit`). So a new attack or
   state only needs a file with its name and its take count in `Sfx.files`. `weapon-draw` plays on a switch.
-- The files are placeholders from `weapon-sounds.js`, `render-weapons.mjs` and `encode-weapons.py` in
-  `Downloads/sporebound-sound-tools`. Never run that folder's older `encode.py` for them: it deletes every
-  mp3 in `media/audio/sfx/` first.
+- Leaving the state `charge` (or switching weapons) fades its sound out (`Weapon.charging`).
 
 ## Enemy slows and bleeding
 
@@ -1363,7 +1361,7 @@ anywhere in the game any more (the user found it useless); `Arsenal.setFov` only
   Each client draws its own, held by the part it went into, or by the body once that part has broken off. It sits at a
   `slant` and glows, or it could not be seen from where it was fired. Warmed in `Loading.warmEffects`.
 - Host check (`validate`): at least `stake.gap` s between two stakes.
-- The thumps while ramming and on the hit borrow the hammer's sounds until the rifle has its own.
+- Its own sounds: `sniper-ram1`, `ram2`, `ram3` (one per shove, on `ram.beats`), `sniper-stake` (the shot, played by `fire`), `sniper-stuck`.
 
 ## Rootbound Spear (throw)
 
@@ -1550,48 +1548,42 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   not read (settings and binds reset once).
 - Sliders and checkboxes are tables in `Settings` (`ranges`: id, value, format; `toggles`). A new
   slider needs its `<input>` and an `<output id="<id>Out">`, plus a row in `ranges`.
-- Audio (`js/sfx.js`): `Sfx.play(name)` for `hover`, `click`, `back`, `open`, `close`, `error`,
-  `join`, `leave`, `start`, `complete`, `death`. Soft and warm on purpose: low notes in D major
-  pentatonic, `mallet` (round note, faint overtone, low body) and `thump` (short pitch-drop) voices,
-  little noise. One bus (master x interface volume) -> low-pass (`CONFIG.sfx.warmth`) -> dry plus a
-  generated room reverb (`reverb`, `room`) -> soft compressor. The `AudioContext` is created on the
-  first pointer or key gesture and never before; with no Web Audio everything is a no-op. Music
-  volume is saved but nothing uses it yet. Tunables in `CONFIG.sfx`.
-- Gameplay sounds: `Sfx.at(name, pos)` plays one of `Sfx.world` (`mortar`, `mortarHeavy`, `boom`,
-  `boomHeavy`, all from the Spitecap) at a point in the room on a second bus, `Sfx.fx` (master x
-  effects volume, `volSfx`), into the same warm filter and reverb. It is quieter, duller and panned
-  with distance from the camera (`CONFIG.sfx.world`: full within `near`, silent at `far`, low-pass
-  `bright` to `dull`). `tone` and `noise` connect to `Sfx.dest` (a per-sound gain, filter and panner)
-  while `at` runs, otherwise to the interface bus. Every client plays its own copy.
-- New sounds are mp3 files, never synthesized in code (the menu and Spitecap sounds predate this).
-  Files are listed in `Sfx.files` (a name -> one path, or several takes; `clip` picks a take at
-  random). `Sfx.preload(names)` fetches and decodes (`Sfx.group(prefix)` lists names; an enemy's
-  constructor preloads what it needs); `Sfx.clip(name, pos, { gain, rate, reach, gap })` plays one
-  placed in the room on the `clean` bus (effects volume x `CONFIG.sfx.clips`, no warm filter: the
-  files have it baked in). `Sfx.music(name)` (idempotent, so call it every frame) fades a looping
-  track in over `CONFIG.sfx.music.fadeIn` on the music bus (master x Music slider x `music.level`,
-  straight to the speakers); `Sfx.stopMusic(fade)` fades it out. `Game.unloadRoom` and `Game.die`
-  stop it. A take that fails to load is skipped; a sound with no takes loaded stays silent.
-  `Sfx.at(name, pos, reach)` still plays the old synthesized `world` sounds.
-- The user will replace every sound effect with their own files eventually: the generated ones are
-  placeholders. Keep each sound one clearly named file or set of numbered takes in `Sfx.files`, so
-  replacing a file (same name) is all it takes.
-- Hoardmane and Hoard King effects: `media/audio/sfx/hm-*` and `hk-*` (`<name>-<take>.mp3`), made
-  outside the repo by a generator the user keeps in `Downloads/sporebound-sound-tools` (rendered
-  offline, encoded with lameenc). `Hoardmane.snd(name, pos)` plays its def's set (`def.sfx`: 'hm',
-  or 'hk' for the King, falling back to 'hm') with a little pitch variation, `def.earshot` x the
-  distances. Sounds live in `beats` / `kingBeats` / `clubBeats` (cosmetic moments every client
-  works out from the action), footfalls in `drawPose`, impacts in the `EnemyShots` / `Hazards`
-  looks. Moving sounds (the rolling log, the trash tsunami) are short takes replayed every 0.2 s at
-  the moving position.
+- Audio (`js/sfx.js`): every sound is an mp3 in `media/audio`, listed in `Sfx.files` (a name -> one path, or several
+  takes; one is picked at random). Never make sounds in code: the user had all of those replaced. The user picked each
+  one from free packs and open-source games; a file that comes from somewhere new needs its line in the credits.
+  - `Sfx.play(name)` plays the menu file `menu-<name>`: `hover`, `click`, `back`, `open`, `close`, `error`, `join`,
+    `leave`, `start`, `complete`, `death`. Interface volume.
+  - `Sfx.clip(name, pos, { gain, rate, reach, delay, endAt, gap })` plays a gameplay sound (effects volume x
+    `CONFIG.sfx.clips`), placed in the room: quieter, duller and panned with distance (`CONFIG.sfx.world`); `pos` null =
+    everywhere. It returns a handle for `Sfx.fade(handle, seconds)`. `Sfx.at(name, pos, reach)` is the short form for the
+    blasts (`mortar`, `mortarHeavy`, `boom`, `boomHeavy`). Every client plays its own copy.
+  - `Sfx.preload(names)` fetches and decodes (`Sfx.group(prefix)` lists names; an enemy's constructor preloads what it
+    needs; menu sounds and blasts load with the context). A take that fails to load is skipped; a sound with none is silent.
+  - `Sfx.music(name)` (idempotent, so call it every frame) fades a looping track in over `CONFIG.sfx.music.fadeIn` on the
+    music bus (master x Music slider x `music.level`, straight to the speakers); `Sfx.stopMusic(fade)` fades it out.
+    `Game.unloadRoom` and `Game.die` stop it.
+  - The `AudioContext` is created on the first pointer or key gesture and never before; with no Web Audio everything is a
+    no-op. Tunables in `CONFIG.sfx`.
+- Changing a sound: the user's library and picker page are in `Downloads/sporebound-sound-library` (outside the repo:
+  `Open sound picker.bat`, choices in `picks.json`). Its `tools/bake.mjs` cuts and levels the picks (each as loud as the old
+  sound it replaced), `encode.py` makes the mp3s (needs `lameenc`; its info frame removes the 25 ms of silence mp3s start
+  with, so shots are heard at once), `credits.mjs` writes the credits. Or just replace a file under the same name.
+- Hoardmane and Hoard King effects: `hm-*` and `hk-*`. `Hoardmane.snd(name, pos)` plays its def's set (`def.sfx`: 'hm', or
+  'hk' for the King, falling back to 'hm') with a little pitch variation, `def.earshot` x the distances. The King's steps,
+  grunts and growls are the Hoardmane's, 20% deeper (the user's choice). Sounds live in `beats` / `kingBeats` / `clubBeats`
+  (cosmetic moments every client works out from the action), footfalls in `drawPose`, impacts in the `EnemyShots` /
+  `Hazards` looks. Moving sounds (the rolling log, the trash tsunami) are 1 s pieces with soft ends, one every 0.6 s at the
+  moving position.
 - The Hoard King's audio: `music-hoardking` from the wake until it dies (`musicFx`, while
   `Game.present`), the `roar` recording at the intro and when the Ruin starts (`roarSound`), the
-  `charge` recording on a bull rush, a bowl, sometimes a tsunami, wreck or barrage throw. The Falling's
+  `charge` horn on a bull rush, a bowl, sometimes a tsunami, wreck or barrage throw. The Falling's
   `hk-fall` X plays `hk-fallwarn` when it appears and `hk-whistle` 0.75 s before impact (not for the
   loading sample, id -1).
 - Sounds come from: `Menus` (hover and click on any `.screen` control, pause opening, run start
   from the menu or lobby, death, run complete), `Lobby.say` / `Profile.say` (error messages),
   `Lobby.showLobby` (roster grew or shrank, someone readied or un-readied), `Lobby.leave`, `MapView` (node hover and pick).
+- Credits screen (`#creditsScreen`, state `credits`, main menu): who made the sounds; the long list per file is
+  `media/audio/CREDITS.md`. Both are written by the user's `tools/credits.mjs` (see Audio); several licences need them.
 - Join rows: LAN tag, padlock, name, host name and
   player count from `list_lobbies`. There is no ping column: nothing measures the round trip to a
   host before joining without a protocol change.

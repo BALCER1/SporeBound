@@ -9,7 +9,7 @@ const Game = {
     el: {},
 
     init() {
-        for (const id of ['mainMenu', 'multiMenu', 'hostMenu', 'joinMenu', 'lobbyMenu', 'profileMenu', 'optionsMenu', 'pauseMenu', 'mapScreen', 'boardScreen', 'invScreen', 'endScreen', 'deadScreen', 'deadInfo', 'quitScreen', 'hud', 'tip', 'mapBackBtn', 'stageLabel', 'warn', 'pauseTitle', 'pauseNote']) {
+        for (const id of ['mainMenu', 'multiMenu', 'hostMenu', 'joinMenu', 'lobbyMenu', 'profileMenu', 'optionsMenu', 'pauseMenu', 'mapScreen', 'boardScreen', 'invScreen', 'endScreen', 'deadScreen', 'deadInfo', 'creditsScreen', 'quitScreen', 'hud', 'tip', 'mapBackBtn', 'stageLabel', 'warn', 'pauseTitle', 'pauseNote']) {
             this.el[id] = document.getElementById(id);
         }
         Input.init();
@@ -52,6 +52,8 @@ const Game = {
         on('profileBtn', () => Profile.open());
         on('profileBackBtn', () => this.setState('menu'));
         on('optionsBtn', () => this.openOptions('menu'));
+        on('creditsBtn', () => this.setState('credits'));
+        on('creditsBackBtn', () => this.setState('menu'));
         on('quitBtn', () => this.quit());
         on('resumeBtn', () => this.lock());
         on('pauseOptionsBtn', () => this.openOptions('paused'));
@@ -144,6 +146,7 @@ const Game = {
             inventory: 'invScreen',
             complete: 'endScreen',
             dead: 'deadScreen',
+            credits: 'creditsScreen',
             quit: 'quitScreen'
         };
         for (const id of new Set(Object.values(screens))) {
