@@ -4,7 +4,8 @@ Almost every sound in SporeBound comes from a free sound pack or an open-source 
 All of them were edited for this game: cut, changed in pitch and volume, and saved as mp3. The files made from
 CC BY-SA sounds stay under that same licence.
 
-`music-hoardking.mp3` is not part of this list.
+`music-hoardking.mp3` and `music-mushrooms.mp3` are not part of this list. The second is "Mushrooms" by Scott Lloyd Shelly,
+from the Terraria Official Soundtrack.
 
 ## 0 A.D.
 
@@ -249,6 +250,15 @@ By StarNinjas. [CC0](https://creativecommons.org/publicdomain/zero/1.0/). <https
 | sword.6 | `pistols-hit-1` |
 | sword.8 | `pistols-hit-2` |
 
+## 68 Workshop Sounds
+
+By bart. [CC0](https://creativecommons.org/publicdomain/zero/1.0/). <https://opengameart.org/content/68-workshop-sounds>
+
+| Original | Used as |
+|---|---|
+| workshop - ratchet1 | `cart-clack-1`, `cart-clack-2`, `cart-clack-3` |
+| workshop - clink thud | `cart-catch-1` |
+
 ## Balloon Sounds
 
 By AntumDeluge. [CC0](https://creativecommons.org/publicdomain/zero/1.0/). <https://opengameart.org/content/balloon-sounds>
@@ -313,6 +323,11 @@ By Kenney (kenney.nl). [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
 | impactWood_heavy_004 | `staff-hit-2` |
 | impactBell_heavy_003 | `magic-full-1` |
 | impactGlass_heavy_001 | `twist-shield-1` |
+| impactMetal_light_002 | `cart-clack-1`, `cart-clack-3` |
+| impactMetal_light_004 | `cart-clack-2` |
+| impactMetal_medium_001 | `cart-clack-3` |
+| impactMetal_medium_002 | `cart-clack-2`, `cart-catch-1` |
+| impactMetal_medium_004 | `cart-clack-1`, `cart-catch-1` |
 
 ## Kenney FPS kit
 

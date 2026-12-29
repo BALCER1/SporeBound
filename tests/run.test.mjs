@@ -1,4 +1,4 @@
-// A short piece of a real run: a fight, its rewards, the event board, then the shop.
+// A short piece of a real run: a fight, its rewards, the event board, the shop, then the start room's way out.
 export default async function (t) {
     await t.page(() => {
         CONFIG.twists.chance = 1;
@@ -155,4 +155,18 @@ export default async function (t) {
         r.push(['the weapon stall sells one weapon', Loadout.own.length === 3 && Spores.total === has - CONFIG.loadout.price]);
         return r;
     }));
+
+    t.section('Start room');
+    await t.enterRoom(31337, 'start');
+    t.ok('the minecart waits for two weapons', await t.page(() => {
+        CONFIG.startRoom.ride = 0.8;
+        const cart = Game.room.door;
+        cart.board();
+        const stood = cart.t < 0 && cart.locked;
+        Loadout.startOffer().slice(0, 2).forEach(id => Loadout.toggle(id));
+        Game.updateRoom(0);
+        cart.board();
+        return stood && cart.t === 0;
+    }));
+    t.ok('and takes you up to the map', await t.until(() => Game.state === 'map'));
 }

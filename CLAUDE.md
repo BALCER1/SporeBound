@@ -82,6 +82,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/settings.js`, `js/perf.js` | Settings screen (`Settings`, saved as `sporebound.settings`; pages and fields under "Menus, settings and audio"), FPS counter (`Perf`: Off / Basic one line / Detailed monitor with graph; colour white, black or inverted; position. `Arsenal.render` calls `Perf.pass()` after each render pass for draw calls and triangles. A counter in a top corner sets `--perf-l` / `--perf-r`, which push the stage label, party list and dev panel down) |
 | `js/rooms/room-kit.js` | `Rooms` registry, `Door`, `RoomKit` (procedural room pieces) |
 | `js/rooms/*.js` | One `Rooms.register(type, { build(b, node) })` per room type |
+| `js/rooms/start.js` | `Hideout`, `HideoutKit`, `MineCart` and the start room. See "Start room". Tunables in `CONFIG.startRoom`; pictures in `media/start/` |
 | `js/rooms/devarena.js` | `DevArena` and the `devarena` room: the DEV seed's test arena (see "DEV seed test arena"). Tunables in `CONFIG.devArena` |
 | `js/rooms/devtwists.js` | `DevTwists` and the `devtwists` room: every room twist on demand (see "DEV seed test arena"). Tunables in `CONFIG.devTwists` |
 | `js/rooms/events.js` | `Events`: registry of room events (`register`, `pick(node)`, `devSeed`, `fromSeed`), used by Event rooms and by the Boss room for chapter bosses. See "Event rooms and the Hoard King" |
@@ -141,7 +142,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Shade`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`, `RagKit`, `RagDoll`, `RagDollMind`, `Puppets`, `Loadout`, `PixelSkin`, `PixelTiles`, `WeaponModels`, `Stakes`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Shade`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`, `RagKit`, `RagDoll`, `RagDollMind`, `Puppets`, `Loadout`, `PixelSkin`, `PixelTiles`, `WeaponModels`, `Stakes`, `Hideout`, `HideoutKit`, `MineCart`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -496,9 +497,9 @@ Tunables in `CONFIG.unique`. Dev: "Unique room" in the dev start list (`DevArena
 - `own` is the local player's weapons in the order found: what the wheel and keys 1-8 go through (`list()`).
   `all` true gives every weapon: before the first run and in the one-room DEV starts. No carry limit. They are
   kept on bleed-out. Dev console: `Loadout.gain(id)`.
-- Start room (`js/rooms/start.js`): a stand each for `choices` (5) weapons, this player's own draw; E takes one of
-  them up to `start` (2) or puts it back. The door stays locked until then (`lockText` on a room def is the door's
-  tip while locked). `enter(node)`, from `Game.buildRoom`, hands the first ones of the offer to anyone who gets to
+- Start room (`js/rooms/start.js`): a spot each (`Hideout.SPOTS`) for `choices` (5) weapons, this player's own draw; E
+  takes one of them up to `start` (2) or puts it back. The cart out stays locked until then (`lockText` on a room def is
+  the door's tip while locked). `enter(node)`, from `Game.buildRoom`, hands the first ones of the offer to anyone who gets to
   another room with fewer (a guest moved on by the party, which gets `CONFIG.board.coopWait` s while `choosing()`;
   tests and scripts that enter a room directly).
 - Unarmed (`armed()` false): `Arsenal.current` is still a `Weapon`, but nothing draws it, input and the ammo HUD
@@ -518,6 +519,66 @@ Tunables in `CONFIG.unique`. Dev: "Unique room" in the dev start list (`DevArena
 - A weapon def needs `about` { kind, main, alt } (short, shown on stands, cards and the stall; `alt` follows the key's
   name) and a picture `media/weapons/icons/<id>.png` (384 x 192, transparent, the user may redraw them).
 - Dev: "Weapon run" in the dev start list: the start room, the weapon elite and a shop in a row (`RunMap.line`).
+
+## Start room
+
+`js/rooms/start.js`: a looters' hideout in an old mine, shaped like an aircraft hangar (the user's wish): a half round vault
+on timber ribs, with the crashed cart on a hoist beside the gravel-filled tunnel it came out of, and the home of one survivor. A round hole in the
+end wall leads to the mine station, a smaller vault, and its tunnel. Looks only: picking weapons is `Loadout`'s ("Finding
+weapons").
+
+- Small floor on purpose (the user found the first version too big and open), high roof: the hideout is 14 x 12 m and 7.6 m
+  high, the station 8 x 10 m and 5.6 m. `DEN`, `SHAFT`, `BORE`, `HOLE` at the top of `Hideout`: radius and the height of
+  the upright part.
+- Everything in it (`junk`) is placed by hand and has a reason: bed and radio in the warm corner, food on the shelf, washing
+  over the fire, a generator whose cable feeds the bulbs, spare pit props, rails in the station. The user turned down the
+  version before it: random odd things in piles, left mirroring right, one orange
+  light everywhere, and lines that tried to sound mysterious. So no random clutter and no mirrored halves.
+  No daylight either (an air shaft was tried, the user had it removed).
+- The weapons must be easy to find, and all five are shown the same way (the user asked for both): the picture level on painted
+  boards, a big name board `SIGN` below it (`tag`, dark with a pale rim, "Taken" once it is gone) and a yellow arrow `PICK`
+  above it (`picks`) while it can still be had, light from one of the `LANTERNS`. Four are on the wall facing the spawn, one on
+  the left wall; only the furniture under them differs. Keep big things out of the line from the spawn to them, and strings
+  of bulbs off the arrows and the sign over the hole.
+- `cave(k)`: the blocked tunnel in the back wall (`CAVE`). Its gravel is a mesh of its own (`gravel.png`); a solid box keeps
+  players off the slope.
+- Carts (`tub`): industrial yellow with chipped paint, hazard stripes and couplings; the wreck is the same one, dented.
+  The plates lean outward, so a post closes each corner.
+  `paint.png` holds plates, stripes and plain paint, `box`'s `at` picks the part. No lit face of the headlamp may point back
+  at the rider: it sits in the corner of their view.
+- Chain lift: `winch` (motor and stand, fixed) and `lift` (the chain, whose picture slides, and the winch's turning wheel;
+  no wheel at the top, the user had it removed: the chain runs on into the dark). `MineCart.way`
+  is the cart's path over the ride: it rolls to the hook, then goes as steadily as the chain (`haul`). `clack` plays
+  `cart-catch` when the chain takes the cart and `cart-clack` every `NOTCH` metres, for teammates' carts too; with Reduced
+  motion only the catch.
+- Neon blue mushrooms (`SHROOMS`; the user wanted them like Terraria's): two crossed pictures each, drawn by us, with a blue light in
+  `lights`, a glow and rising spores. Only in damp spots, away from the weapons.
+- Music: `music-mushrooms` while the player is in the room, faded out near the end of the ride (`leaving`).
+- `HideoutKit` collects everything that never moves into one mesh per material: `box`, `drum`, `flat`, `wire`, `block`
+  (a box that wears a picture, so a radio or a bed is not flat), and for the round shapes `vault` (inside of a hall), `gable` (end wall with a hole), `arch` (a rib) and `sheet` (tin bent under a
+  vault), all of them a `weave` along `arc`. `warp` pushes corners about, for rock: less than a rib is thick, or the rock
+  swallows it.
+- The light of the fire and the lamps is worked out for every corner once (`Hideout.lights`) and kept in the
+  vertex colours. Unlit materials, so no real lamps: keep it so.
+- Cheap on purpose: about 31 draw calls and 14.7k triangles on High, 12.5k on Low. Sides nobody sees can be left out (`faces`), but
+  materials are one-sided: a missing side that can be seen is a hole (the user found some in the cart). Think of every angle,
+  also looking back and down during the ride.
+  Rock and floor are drawn last (`renderOrder`). The tags are one mesh (`tags`), the weapons' lights, the bulbs with the
+  signal, and dust with embers one draw call each.
+- What stops the player follows the curve in steps, in front of the rock. Shots hit the rock itself; other things have a
+  plain hidden box (`HideoutKit.solid`, `ray`), whose colour is the floor colour effects use.
+- Pictures (`media/start/`): `rock`, `dirt`, `wood`, `iron`, `gravel` are 64 px tiles (32 px a metre), `paint` and `chain` belong to the
+  carts and the lift, `hoard.png` is one sheet with
+  every flat thing (places in `Hideout.SHEET`: move one there and here), `fire` has four frames side by side, `pick` is
+  the arrow.
+- `MineCart` stands in for the room's `Door` (`near`, `open`, `passed`, `locked`, `isOpen`). E in the room's own prompt
+  starts the ride (`CONFIG.startRoom.ride` s, E skips, `calm` s with Reduced motion): it sets `Player.pos` each frame after
+  `Player.update`, while the fog closes in, and ends like a door that was passed. `isOpen` stays false, so a teammate
+  leaving moves nobody else; teammates on the track get a cart of their own from their position (`others`).
+- The survivor (`scavenger()`): a person with a miner's helmet, beard and green coat, no gear on them since they are at home (a mushroom person was tried twice, the
+  user had it replaced), jointed, in the weapons' pixels (`PixelSkin`), unlit, with the light of the room in the vertex
+  colours; made once per detail level. `Hideout.update` moves the head, the arm with the stick and the blink. What they
+  say: `Hideout.LINES`, plain things a person would say, one per run seed, and another line once the cart is ready.
 
 ## Room twists
 
@@ -1110,8 +1171,8 @@ proportions, rig points and springs in `TC`.
     enemy rows, event `g`); it was 35 for the twin swords and the turret kinds (sword mode `wave`, event `b`, `tp` carries `k`, `tl` rows two more fields and the marks `m`, `tf` carries `e`, message `th`); it was 36 for
     the magic weapons (message `rg`, events `l` and `r`, wand and staff in `sh`); it was 37 for the symbol hands and the
     doll (events `y`, `i`, `c`, enemy type `ragdoll`); it was 38 since weapons are found (message `arm`, `buy` kind
-    `weapon`, map layer 6 is elite); it is 39 since the rifle's stake (event `j`, sniper
-    mode `stake`; state bit 16, the old scope, is free).
+    `weapon`, map layer 6 is elite); it was 39 for the rifle's stake (event `j`, sniper
+    mode `stake`; state bit 16, the old scope, is free); it is 40 since the start room became the hideout (its size and way out).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown and mandibles
@@ -1569,6 +1630,8 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   `Open sound picker.bat`, choices in `picks.json`). Its `tools/bake.mjs` cuts and levels the picks (each as loud as the old
   sound it replaced), `encode.py` makes the mp3s (needs `lameenc`; its info frame removes the 25 ms of silence mp3s start
   with, so shots are heard at once), `credits.mjs` writes the credits. Or just replace a file under the same name.
+  The `cart-*` sounds and `music-mushrooms` were added by hand, not through the picker: running `credits.mjs` again drops their
+  lines from `CREDITS.md` and the Credits screen, so put them back.
 - Hoardmane and Hoard King effects: `hm-*` and `hk-*`. `Hoardmane.snd(name, pos)` plays its def's set (`def.sfx`: 'hm', or
   'hk' for the King, falling back to 'hm') with a little pitch variation, `def.earshot` x the distances. The King's steps,
   grunts and growls are the Hoardmane's, 20% deeper (the user's choice). Sounds live in `beats` / `kingBeats` / `clubBeats`

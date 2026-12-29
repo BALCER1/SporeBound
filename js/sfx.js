@@ -20,7 +20,8 @@ const Sfx = {
         const f = {
             roar: 'media/audio/roar.mp3',
             charge: 'media/audio/charge.mp3',
-            'music-hoardking': 'media/audio/music-hoardking.mp3'
+            'music-hoardking': 'media/audio/music-hoardking.mp3',
+            'music-mushrooms': 'media/audio/music-mushrooms.mp3'
         };
         // media/audio/sfx/<name>-<take>.mp3: how many takes of each.
         const takes = {
@@ -36,6 +37,8 @@ const Sfx = {
             'hk-chains': 1, 'hk-clatter': 2, 'hk-fallwarn': 2, 'hk-growl': 2, 'hk-grunt': 3, 'hk-junkwave': 6,
             'hk-logbump': 2, 'hk-logroll': 4, 'hk-rip': 1, 'hk-roar': 1, 'hk-skid': 1, 'hk-step': 2, 'hk-swing': 3,
             'hk-tear': 1, 'hk-whistle': 1, 'hk-whoosh': 2,
+            // The start room's cart on its chain lift (js/rooms/start.js).
+            'cart-catch': 1, 'cart-clack': 3,
             // Room twists (js/twists.js): the card strip, then what the twists themselves need.
             'twist-tick': 2, 'twist-rise': 1, 'twist-bad': 1, 'twist-good': 1,
             'twist-acid': 1, 'twist-boom': 1, 'twist-bounce': 1, 'twist-coin': 1, 'twist-crack': 1, 'twist-dash': 1,

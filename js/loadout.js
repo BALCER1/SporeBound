@@ -1,8 +1,8 @@
 // Loadout: which weapons the local player has this run, and where new ones come from. Tunables in
 // `CONFIG.loadout`; the pictures are media/weapons/icons/<id>.png (flat, 384 x 192).
 //
-// - The start room has a stand for each of `choices` weapons, drawn for each player on their own; two of
-//   them (`start`) are taken with E, and put back with E. The door stays locked until then. Whoever is moved
+// - The start room (js/rooms/start.js) has a spot for each of `choices` weapons, drawn for each player on their own; two of
+//   them (`start`) are taken with E, and put back with E. The cart out stays locked until then. Whoever is moved
 //   on by the party before that gets the first ones on offer (`enter`).
 // - Every path passes the elite room on map layer `layer` (`node.arms`). Its event board has a page of
 //   `pick` weapons the player does not have yet, before the usual items (`Board`).
@@ -27,7 +27,6 @@ const Loadout = {
     sold: {},           // host: guest id -> Set of shops it bought its weapon in
     busy: false,        // a guest's purchase is waiting for the host
     row: '',            // what the HUD row shows
-    tex: {},            // card textures, cached for the session
 
     init() {
         Net.on('arm', (msg, from) => this.fromGuest(msg, from));
@@ -276,73 +275,35 @@ const Loadout = {
         return d.about.main + '\n' + Keys.key('alt') + ': ' + d.about.alt;
     },
 
-    // A stand's card: name, kind, and whether it is taken.
+    // The board under a weapon: its name, or that it is taken.
     card(id, mine) {
-        const key = id + '|' + mine;
-        if (this.tex[key]) {
-            return this.tex[key];
-        }
-        const def = Weapons.get(id);
-        const c = document.createElement('canvas');
-        c.width = 256;
-        c.height = 128;
-        const g = c.getContext('2d');
-        const color = this.css(id);
-        g.fillStyle = mine ? '#1d3028' : '#1b2030';
-        g.fillRect(0, 0, 256, 128);
-        g.strokeStyle = mine ? '#8fe0b8' : color;
-        g.lineWidth = 6;
-        g.strokeRect(3, 3, 250, 122);
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillStyle = '#f2efe6';
-        let size = 32;
-        g.font = 'bold ' + size + 'px sans-serif';
-        while (size > 14 && g.measureText(def.name).width > 228) {
-            size -= 2;
-            g.font = 'bold ' + size + 'px sans-serif';
-        }
-        g.fillText(def.name, 128, 42);
-        g.font = '600 24px sans-serif';
-        g.fillStyle = mine ? '#8fe0b8' : '#a3acbc';
-        g.fillText(mine ? 'Yours' : def.about.kind, 128, 88);
-        const t = new THREE.CanvasTexture(c);
-        this.tex[key] = t;
-        return t;
+        return Hideout.tag(Weapons.get(id).name, mine);
     },
 
-    // The start room's stands: a plinth each with its card, the weapon's picture floating above it and a
-    // faint beam. Every material exists at build, so the loading screen compiles them.
+    // The start room's weapons (`Hideout.SPOTS`): the picture on the painted boards, a soft
+    // light in its colour behind it and its name. Every material exists at build, so the loading screen compiles them.
     build(b) {
-        const room = { stands: [], sign: null };
+        const room = { stands: [], sign: null, tags: Hideout.tags(b) };
+        const glow = b.hide.beams.geometry.attributes.color;
         this.startOffer().forEach((id, i) => {
-            const [x, z] = CONFIG.loadout.stands[i];
-            const color = Weapons.get(id).color;
-            b.box(x, 0, z, 1.0, 0.25, 1.0, 0x8d9099);
-            b.box(x, 0.25, z, 0.7, 0.7, 0.7, 0xb4b7bf);
-            b.deco(x, 0.95, z, 0.9, 0.08, 0.9, color);
-            const card = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.48), new THREE.MeshBasicMaterial({ map: this.card(id, false) }));
-            card.position.set(x, 0.66, z + 0.37);
-            b.group.add(card);
-            const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85),
-                new THREE.MeshBasicMaterial({ map: Shop.texture(this.picture(id)), alphaTest: 0.4, side: THREE.DoubleSide }));
-            pic.position.set(x, 1.62, z);
-            b.group.add(pic);
-            const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 2.6, 16, 1, true),
-                new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-            beam.position.set(x, 1.03 + 1.3, z);
-            b.group.add(beam);
-            room.stands.push({ id, x, z: z + 0.9, card, pic, beam, phase: i * 1.7 });
+            const S = Hideout.SPOTS[i];
+            const [x, y, z] = S.at;
+            const out = [Math.sin(S.yaw), Math.cos(S.yaw)];
+            const pic = Hideout.pic(b, id, 2.05, 1.025, x + out[0] * 0.12, y, z + out[1] * 0.12, false, Shop.texture(this.picture(id)));
+            pic.material.alphaTest = 0.4;
+            pic.rotation.y = S.yaw;
+            const c = new THREE.Color(Weapons.get(id).color);
+            glow.setXYZ(i, c.r, c.g, c.b);
+            room.stands.push({ id, x: S.stand[0], z: S.stand[1], pic, yaw: S.yaw, color: c });
         });
-        room.sign = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1.09), new THREE.MeshBasicMaterial({ map: this.sign(), side: THREE.DoubleSide }));
-        room.sign.position.set(0, 3.35, CONFIG.loadout.stands[2][1] - 0.6);
-        b.group.add(room.sign);
+        room.sign = Hideout.pic(b, 'sign', 2.7, 0.675, 0, 4.08, Hideout.WALL + 0.98, false, this.sign());
+        room.sign.rotation.z = -0.03;
         b.arms = room;
     },
 
     sign() {
         const left = CONFIG.loadout.start - this.own.length;
-        return DevArena.sign(left <= 0 ? 'Good to go' : this.own.length ? 'Take ' + left + ' more' : 'Take ' + left + ' weapons', left <= 0 ? 0x8fe0b8 : 0xe0b95a);
+        return Hideout.board(left <= 0 ? 'Take the cart' : this.own.length ? 'Take ' + left + ' more' : 'Take ' + left + ' weapons', left <= 0);
     },
 
     // Every frame in the start room.
@@ -351,18 +312,26 @@ const Loadout = {
         const n = this.own.join();
         if (arms.drawn !== n) {
             arms.drawn = n;
-            for (const s of arms.stands) {
+            // The tag, the light and the arrow of each (js/rooms/start.js).
+            const { beams, picks } = room.hide;
+            const glow = beams.geometry.attributes.color;
+            const pick = picks.geometry.attributes.position;
+            arms.stands.forEach((s, i) => {
                 s.mine = this.own.includes(s.id);
-                s.card.material.map = this.card(s.id, s.mine);
+                arms.tags.set(i, this.card(s.id, s.mine));
                 s.pic.visible = !s.mine;
-            }
+                const k = s.mine ? 0 : 1;
+                glow.setXYZ(i, s.color.r * k, s.color.g * k, s.color.b * k);
+                pick.setXYZ(i, s.pic.position.x, s.mine ? -9 : s.pic.position.y + Hideout.PICK, s.pic.position.z);
+            });
+            glow.needsUpdate = pick.needsUpdate = true;
             arms.sign.material.map = this.sign();
         }
-        const now = performance.now() / 1000;
+        room.hide.beams.material.opacity = 0.32 + 0.07 * Math.sin(performance.now() / 1000 * 1.8);
         for (const s of arms.stands) {
-            s.pic.rotation.y = Math.atan2(camera.position.x - s.pic.position.x, camera.position.z - s.pic.position.z);
-            s.pic.position.y = 1.62 + Math.sin(now * 1.5 + s.phase) * 0.05;
-            s.beam.material.opacity = s.mine ? 0.01 : 0.05 + 0.02 * Math.sin(now * 1.8 + s.phase);
+            // It hangs on the boards and only turns a little toward the camera: more would push its end into them.
+            const to = wrapAngle(Math.atan2(camera.position.x - s.pic.position.x, camera.position.z - s.pic.position.z) - s.yaw);
+            s.pic.rotation.y = s.yaw + Math.max(-0.2, Math.min(0.2, to));
         }
         room.door.locked = this.choosing();
         let best = null;

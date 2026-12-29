@@ -261,6 +261,7 @@ const Game = {
             }
         }
         Loadout.reset(all);
+        Hideout.preload();
         Leaderboard.begin();
         this.openMap();
     },
