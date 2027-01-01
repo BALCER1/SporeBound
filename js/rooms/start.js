@@ -3,27 +3,47 @@
 // wall, on a cart that climbs a track into the dark (`MineCart`, which stands in for the room's door).
 //
 // Looks only, and cheap: everything that never moves is one mesh per material (`HideoutKit`), textured with 64 px
-// tiles (media/start: rock, dirt, wood, iron, gravel, paint, 32 px a metre) or, for the hoard, pictures cut from one sheet
-// (hoard.png, places in `Hideout.SHEET`). There are no lamps: the light of the fire, the lanterns and the coloured
+// tiles (media/start: rock, dirt, wood, iron, gravel, paint, 32 px a metre)
+// or hand-drawn pictures, a file each in media/start/draw (`Hideout.DRAWN`,
+// `Hideout.POSES`). There are no lamps: the light of the fire, the lanterns and the coloured
 // bulbs is worked out once per corner when the room is built and kept in the vertex colours. What glows on top is
 // points and pictures. Every client builds the same room (its own random stream, not the world's).
 const Hideout = {
-    // hoard.png: x, y, width, height of each picture.
-    SHEET: {
-        tin: [0, 0, 88, 64], boards: [89, 0, 138, 54], shovel: [228, 0, 12, 46], blanket: [0, 65, 56, 42],
-        pickaxe: [57, 65, 30, 42], wheel: [88, 65, 40, 40], shrooms: [129, 65, 34, 36], johns: [164, 65, 18, 34],
-        map: [183, 65, 44, 32], shirt: [0, 108, 28, 28], sack: [29, 108, 20, 24], pot: [50, 108, 18, 18],
-        case: [69, 108, 28, 18], photo: [98, 108, 14, 18], sprouts: [113, 108, 26, 16], arrow: [140, 108, 30, 16],
-        bucket: [171, 108, 14, 14], boots: [186, 108, 18, 14], socks: [205, 108, 16, 14], jars: [0, 137, 60, 14],
-        radio: [61, 137, 22, 14], tins: [84, 137, 64, 12]
+    // The hand-drawn pictures, a file each (media/start/draw/<name>.png, any size of the same shape). They are put together
+    // on one sheet of 256 x `TALL` when a run starts: x, y, width, height there, 8 pixels of the file each and mostly 64 to a metre.
+    // The last one, if any, is the colour under what must not have holes. Planks, rods and logs are 3D and wear theirs
+    // (`stick`, `drum`). The arrow over the weapons and the chain (a tile) are files of their own, arrow.png and chain.png,
+    // as are the fire (four drawings side by side) and all that is written: sign-*, name-<weapon> and line-*.
+    DRAWN: {
+        'mushrooms': [0, 0, 68, 72], 'poster-map': [69, 0, 88, 64], 'shirt': [158, 0, 56, 56], 'long-johns': [215, 0, 36, 68],
+        'crate-1': [0, 73, 48, 48, '#5f4c42'], 'crate-2': [49, 73, 48, 48, '#5f4c42'], 'crate-top': [98, 73, 48, 48, '#5f4c42'],
+        'mushrooms-small': [147, 73, 52, 32], 'photo': [200, 73, 28, 36],
+        'suitcase': [0, 122, 56, 36, '#6e3f33'], 'sign-up': [57, 122, 60, 32], 'socks': [118, 122, 32, 28],
+        'jars': [0, 159, 120, 28], 'tins': [121, 159, 128, 24],
+        'boards': [0, 188, 138, 54], 'name-sign': [151, 122, 80, 20], 'sack-1': [188, 188, 32, 36], 'sack-2': [221, 188, 32, 36],
+        'boots': [188, 225, 36, 28], 'radio': [225, 225, 28, 18, '#000000'],
+        'blanket': [139, 188, 48, 54, '#1e2c28'], 'pillow': [228, 73, 28, 14, '#463e38'], 'mattress': [151, 143, 48, 14, '#422e22'],
+        'plank': [0, 243, 80, 12, '#301e18'], 'rod': [81, 243, 56, 8, '#1e2028'], 'log': [139, 243, 48, 12, '#301e18'], 'log-end': [232, 122, 16, 16, '#301e18'],
+        'shovel': [0, 257, 14, 46], 'barrel': [15, 257, 48, 36, '#301e18'], 'barrel-end': [15, 294, 20, 20, '#301e18'],
+        'fuel-can-1': [64, 257, 24, 32, '#1e2028'], 'fuel-can-2': [89, 257, 24, 32, '#1e2028'], 'can-top': [64, 290, 24, 8],
+        'generator': [114, 257, 40, 32, '#1e2028'], 'gen-tank': [114, 290, 48, 14, '#1e2028'], 'alternator': [155, 257, 32, 20, '#1e2028'],
+        'alternator-end': [188, 257, 16, 16, '#1e2028'], 'lantern': [205, 257, 16, 26, '#1e2028'], 'lantern-cap': [89, 290, 24, 8, '#1e2028'],
+        'lamp-shade': [64, 299, 48, 16, '#1e2028'], 'lamp-shade-end': [36, 294, 16, 16, '#1e2028'], 'bucket': [222, 257, 28, 27], 'pot': [222, 285, 32, 28],
+        'buffer': [0, 321, 80, 54, '#301e18'], 'winch-base': [0, 376, 56, 8, '#1e2028'], 'winch-wheel': [81, 321, 40, 40],
+        'winch-motor': [122, 321, 40, 36, '#1e2028'], 'vice': [163, 321, 40, 36], 'nail-tin': [204, 321, 20, 24], 'pickaxe': [225, 321, 30, 42],
+        'cart-logo': [163, 364, 24, 19], 'stone': [189, 364, 28, 19, '#1e1a20'], 'tin-sheet': [0, 385, 64, 44], 'cart-wheel': [65, 385, 32, 32],
+        'brace': [98, 385, 40, 32, '#1e2028'], 'snacks': [139, 385, 64, 22],
+        'hoist-beam': [204, 385, 48, 12, '#1e2028'], 'hoist': [204, 398, 26, 26, '#1e2028'], 'hoist-chain': [231, 398, 8, 34], 'hoist-hook': [240, 398, 16, 22]
     },
+    TALL: 432,
+    // The man by the fire, a file for each pose (man-<pose>.png), and how big one is in the room, in metres.
+    POSES: ['sit', 'cook', 'talk-1', 'talk-2', 'wave-1', 'wave-2'],
+    // The order they go through while he talks.
+    TALK: ['talk-1', 'talk-2', 'sit', 'talk-1', 'sit', 'talk-2'],
+    POSE: [1.68, 2.1],
     BULBS: [0xff7a62, 0xffc05e, 0x86d99a, 0x7fb4ff, 0xf08fd0],
     WARM: 0xffc98a,
-    LINES: [
-        'Take two. I need the rest.', 'Watch the cart, it\'s sharp.', 'Soup\'s not ready.', 'Leave me one I can chop wood with.',
-        'Don\'t touch the washing.', 'That rope\'s older than me.', 'Find any coffee, bring it back.', 'My brakes went too.',
-        'Still raining up there?', 'Third cart this month.'
-    ],
+    LINES: 19,        // what he says: line-01.png to line-19.png, the bubble with its text (and line-cart.png)
     // Where the weapons are: the middle of the picture, the way it faces, and where one stands. All five are shown the same
     // way: on the painted boards, `SIGN` below it the name, `PICK` above it the arrow. Only what stands under them differs.
     SPOTS: [
@@ -60,10 +80,18 @@ const Hideout = {
     tex: {},
 
     texture(name) {
+        if (!this.tex[name] && (name === 'drawn' || name === 'man')) {
+            this.tex[name] = name === 'man' ? this.gather(512 * this.POSES.length, 640, this.POSES.map((n, i) => ['man-' + n, i * 512, 0, 512, 640])) :
+                this.gather(2048, this.TALL * 8, Object.entries(this.DRAWN).map(([n, [x, y, w, h, under]]) => [n, x * 8, y * 8, w * 8, h * 8, under]));
+        }
         if (!this.tex[name]) {
             const t = new THREE.TextureLoader().load('media/start/' + name + '.png', x => renderer.initTexture(x));
+            if (name.startsWith('draw/')) {
+                t.wrapS = t.wrapT = THREE.RepeatWrapping;
+                return (this.tex[name] = t);
+            }
             t.magFilter = THREE.NearestFilter;
-            if (['rock', 'dirt', 'wood', 'iron', 'gravel', 'paint', 'chain'].includes(name)) {
+            if (['rock', 'dirt', 'wood', 'iron', 'gravel', 'paint'].includes(name)) {
                 t.wrapS = t.wrapT = THREE.RepeatWrapping;
             } else {
                 t.minFilter = THREE.NearestFilter;
@@ -77,109 +105,48 @@ const Hideout = {
         return this.tex[name];
     },
 
+    // One texture out of many drawings, each [name, x, y, width, height, colour under it]. Half the size on Low. Bright pink
+    // (#ff00ff) counts as see-through, for a painting program that cannot leave a background empty.
+    gather(w, h, list) {
+        const k = DETAIL.enemies === 'potato' ? 0.5 : 1;
+        const c = document.createElement('canvas');
+        c.width = w * k;
+        c.height = h * k;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        const t = new THREE.CanvasTexture(c);
+        Promise.all(list.map(([name, ...at]) => new Promise(done => {
+            const img = new Image();
+            img.onerror = done;
+            img.onload = () => {
+                const [px, py, pw, ph] = at.slice(0, 4).map(v => v * k);
+                g.drawImage(img, px, py, pw, ph);
+                const d = g.getImageData(px, py, pw, ph);
+                for (let i = 0; i < d.data.length; i += 4) {
+                    if (d.data[i] > 235 && d.data[i + 1] < 40 && d.data[i + 2] > 235) {
+                        d.data[i + 3] = 0;
+                    }
+                }
+                g.putImageData(d, px, py);
+                if (at[4]) {
+                    g.globalCompositeOperation = 'destination-over';
+                    g.fillStyle = at[4];
+                    g.fillRect(px, py, pw, ph);
+                    g.globalCompositeOperation = 'source-over';
+                }
+                done();
+            };
+            img.src = 'media/start/draw/' + name + '.png';
+        }))).then(() => {
+            t.needsUpdate = true;
+            renderer.initTexture(t);
+        });
+        return t;
+    },
+
     // Called when a run starts, so the pictures are here before the room is.
     preload() {
-        ['rock', 'dirt', 'wood', 'iron', 'gravel', 'paint', 'chain', 'hoard', 'fire', 'glow', 'bulb', 'pick'].forEach(n => this.texture(n));
-        // The writing on the signs: a canvas only uses a font that is already here.
-        document.fonts.load('700 40px "Barlow Condensed"').catch(() => {});
-        Sfx.preload(['hk-chains', 'hk-logroll', 'cart-catch', 'cart-clack', 'music-mushrooms']);
-    },
-
-    // A picture with writing on it. `draw(g)` paints it; kept for the session.
-    canvas(key, w, h, draw) {
-        if (!this.tex[key]) {
-            const c = document.createElement('canvas');
-            c.width = w;
-            c.height = h;
-            draw(c.getContext('2d'));
-            this.tex[key] = new THREE.CanvasTexture(c);
-        }
-        return this.tex[key];
-    },
-
-    write(g, text, x, y, size, most, color) {
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillStyle = color;
-        do {
-            g.font = '700 ' + size + 'px "Barlow Condensed", sans-serif';
-            size -= 2;
-        } while (size > 12 && g.measureText(text).width > most);
-        g.fillText(text, x, y);
-    },
-
-    // A plate of coarse pixels: body, a lighter top edge, a darker bottom one.
-    plate(g, w, h, body, lit, dark, px = 8) {
-        g.fillStyle = body;
-        g.fillRect(0, 0, w, h);
-        g.fillStyle = dark;
-        g.fillRect(0, h - px, w, px);
-        g.fillStyle = lit;
-        g.fillRect(0, 0, w, px);
-        for (const x of [0, w - px]) {
-            g.clearRect(x, 0, px, px);
-            g.clearRect(x, h - px, px, px);
-        }
-    },
-
-    // The painted board over the broken wall.
-    board(text, good) {
-        return this.canvas('board:' + text, 512, 128, g => {
-            this.plate(g, 512, 128, '#5f4c42', '#7a6554', '#453731');
-            this.write(g, text, 256, 66, 78, 460, good ? '#a9d8bd' : '#e6d6ae');
-        });
-    },
-
-    // The board with a weapon's name: dark with a pale rim, so it stands out from the painted boards and the rock alike.
-    tag(name, mine) {
-        return this.canvas('tag:' + name + mine, 512, 128, g => {
-            const rim = mine ? '#5f584e' : '#f0e4c0';
-            this.plate(g, 512, 128, rim, rim, rim);
-            g.fillStyle = mine ? '#2e2b2a' : '#2a2320';
-            g.fillRect(12, 12, 488, 104);
-            this.write(g, mine ? 'Taken' : name, 256, 67, 76, 464, mine ? '#8a8378' : '#fff3cf');
-        });
-    },
-
-    // The tags of all the weapons are one mesh with one picture; `set(i, tag)` puts one on it.
-    tags(b) {
-        const n = this.SPOTS.length;
-        const map = this.canvas('tags', 512, 128 * n, () => {});
-        const g = new THREE.BufferGeometry();
-        const pos = [];
-        const uv = [];
-        const M = new THREE.Matrix4();
-        this.SPOTS.forEach((S, i) => {
-            const [x0, y0, z0] = S.at;
-            M.makeRotationY(S.yaw).setPosition(x0 + Math.sin(S.yaw) * 0.08, y0 - this.SIGN, z0 + Math.cos(S.yaw) * 0.08);
-            for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
-                pos.push(...new THREE.Vector3(x * 0.98, y * 0.245, 0).applyMatrix4(M).toArray());
-                uv.push((x + 1) / 2, 1 - (i + (1 - y) / 2) / n);
-            }
-        });
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, alphaTest: 0.5 }));
-        m.raycast = () => {};
-        b.group.add(m);
-        return {
-            set(i, tag) {
-                const c = map.image.getContext('2d');
-                c.clearRect(0, i * 128, 512, 128);
-                c.drawImage(tag.image, 0, i * 128);
-                map.needsUpdate = true;
-            }
-        };
-    },
-
-    words(text) {
-        return this.canvas('say:' + text, 512, 128, g => {
-            this.plate(g, 512, 100, '#c1b79d', '#d8d0b8', '#b3a98f');
-            g.fillStyle = '#c1b79d';
-            g.fillRect(240, 100, 24, 8);
-            g.fillRect(248, 108, 8, 8);
-            this.write(g, text, 256, 52, 54, 470, '#2a2524');
-        });
+        ['rock', 'dirt', 'wood', 'iron', 'gravel', 'paint', 'draw/chain', 'drawn', 'man', 'draw/fire', 'glow', 'bulb', 'draw/arrow', 'draw/sign-take-2', 'draw/sign-take-1', 'draw/sign-cart', 'draw/name-taken', 'draw/line-cart'].forEach(n => this.texture(n));
+        Sfx.preload(['man-talk', 'hk-chains', 'hk-logroll', 'cart-catch', 'cart-clack', 'music-mushrooms']);
     },
 
     // ------------------------------------------------------------------ building
@@ -278,18 +245,24 @@ const Hideout = {
 
     // A lantern hanging on a hook, with its glow.
     lantern(k, x, y, z) {
-        k.box('iron', x, y + 0.16, z, 0.2, 0.05, 0.2, {});
-        k.box('iron', x, y - 0.19, z, 0.2, 0.05, 0.2, {});
-        k.box('wood', x, y - 0.14, z, 0.13, 0.3, 0.13, { flat: 0xffdf9a, faces: '><+-' });
+        const ry = Math.sin(x * 3 + z) * 0.4;          // no two hang the same way
+        k.block(this.DRAWN.lantern, x, y - 0.2, z, 0.21, 0.37, 0.21, { ry, mat: 'drawn', full: '><+-', own: 1.15 });
+        k.drum('drawn', x, y + 0.22, z, 0.19, 0.05, 0.1, { ry: ry + Math.PI / 4, sides: 4, pic: 'lantern-cap', up: true, round: 1 });
+        k.drum('drawn', x, y - 0.215, z, 0.155, 0.172, 0.05, { ry: ry + Math.PI / 4, sides: 4, pic: 'lantern-cap', up: true, round: 1 });
         k.box('iron', x, y + 0.2, z, 0.03, 0.35, 0.03, { faces: '><+-' });
         this.lamps.push([x, y, z]);
     },
 
-    crate(k, x, y, z, s, yaw = 0, tint = 0xffffff) {
-        k.box('wood', x, y, z, s, s, s, { ry: yaw, tint, faces: '><+-' });
-        for (const h of [0, s - s * 0.16]) {
-            k.box('wood', x, y + h - 0.01, z, s * 1.06, s * 0.16, s * 1.06, { ry: yaw, tint: 0xd8c8b8, faces: h ? '><+-^' : '><+-' });
-        }
+    // A wooden box with the drawn sides (`kind` 1 or 2) and lid.
+    crate(k, x, y, z, s, yaw = 0, kind = 1) {
+        k.block(this.DRAWN['crate-' + kind], x, y, z, s, s, s, { ry: yaw, mat: 'drawn', full: '><+-^', top: this.DRAWN['crate-top'] });
+    },
+
+    // A barrel, widest in the middle.
+    barrel(k, x, z, r, h) {
+        const ry = x + z;
+        k.drum('drawn', x, h / 4, z, r * 0.86, r, h / 2, { ry, sides: 8, pic: 'barrel', up: true, round: 2, part: [0, 0.5] });
+        k.drum('drawn', x, h * 0.75, z, r, r * 0.86, h / 2, { ry, sides: 8, pic: 'barrel', up: true, round: 2, part: [0.5, 1] });
     },
 
     // A place on the inside of a rib of the hideout (`a` in degrees, 0 right, 90 the top), for what hangs there.
@@ -307,7 +280,7 @@ const Hideout = {
         const rib = (z, [r, knee], w, t, joints) => {
             k.arch('wood', z, [r, knee, 0], { w, t, n, tint: 0xe6d8cc });
             for (const a of joints) {
-                k.arch('iron', z, [r, knee, 0], { w: w + 0.07, t: t + 0.03, n: 1, span: [a - 0.014, a + 0.014], tint: 0xcfc4bb });
+                k.brace(z, [r - t, knee, 0], w + 0.07, t, n, a);
             }
         };
         this.RIBS.forEach(z => rib(z, [DEN[0] - 0.08, DEN[1]], 0.4, 0.42, [0.02, 0.21, 0.4, 0.6, 0.79, 0.98]));
@@ -321,13 +294,13 @@ const Hideout = {
             k.box('wood', x, y - 0.1, (L + WALL) / 2, 0.22, 0.2, L - WALL, { rz: (a - 90) * Math.PI / 180, faces: '_><', seg: 1.7, tint: 0xc2b2a6 });
         }
         for (const [z, a, turn] of [[7.3, 0.31, 0], [3.8, 0.43, 1], [1, 0.72, 0]]) {
-            k.sheet(this.SHEET.tin, z, [DEN[0] - 0.42, DEN[1], 0], a, turn);
+            k.sheet(z, [DEN[0] - 0.42, DEN[1], 0], a, turn);
         }
-        k.sheet(this.SHEET.tin, -6.9, [SHAFT[0] - 0.36, SHAFT[1], 0], 0.68, 0);
+        k.sheet(-6.9, [SHAFT[0] - 0.36, SHAFT[1], 0], 0.68, 0);
 
         // Lamps: a tin shade on a rod from the ridge; lanterns over the weapons, in the station.
         for (const [x, y, z] of this.HUNG) {
-            k.drum('iron', x, y + 0.14, z, 0.46, 0.1, 0.26, { sides: 8, tint: 0xb9c4b4 });
+            k.drum('drawn', x, y + 0.14, z, 0.46, 0.1, 0.26, { sides: 8, pic: 'lamp-shade', up: true, round: 2 });
             k.box('wood', x, y - 0.1, z, 0.15, 0.13, 0.15, { flat: 0xffdf9a, faces: '><+-_' });
             k.box('iron', x, y + 0.26, z, 0.04, this.on(z, Math.acos(x / 6.5) * 180 / Math.PI)[1] - y - 0.2, 0.04, { faces: '><+-', seg: 9 });
             this.lamps.push([x, y, z]);
@@ -343,35 +316,50 @@ const Hideout = {
 
         // The hoist: a rail under the ribs, a block that runs on it, and the chain down to the wreck.
         const [x, y] = [-4.4, 4.95];
-        for (const h of [0, 0.2]) {
-            k.box('iron', x, y + h, 4.4, 0.2, 0.05, 9.2, { faces: '><_^', seg: 2.4 });
+        for (let z = 0.6; z < 9; z += 1.55) {
+            k.stick('hoist-beam', x, y, z, 0.2, 0.26, 1.55, {});
         }
-        k.box('iron', x, y + 0.05, 4.4, 0.06, 0.15, 9.2, { faces: '><', seg: 2.4 });
-        k.box('iron', x, y - 0.32, 8.2, 0.34, 0.34, 0.42, { tint: 0xe0a060 });
+        k.block(this.DRAWN.hoist, x, y - 0.34, 8.2, 0.36, 0.36, 0.42, { mat: 'drawn', full: '><+-_' });
+        // Two chains, each of two crossed strips, a few links at a time.
+        const [sx, sy, sw, sh] = this.DRAWN['hoist-chain'];
+        const white = new THREE.Color(0xffffff);
+        const [top, parts] = [y - 0.32, 4];
+        const len = (top - 2.14) / parts;
         for (const side of [-1, 1]) {
-            k.box('iron', x + side * 0.08, 1.75, 8.2, 0.05, y - 2, 0.05, { faces: '><+-', seg: 1.6, tint: 0xb0aaa4 });
+            for (const turn of [0.4, 0.4 + Math.PI / 2]) {
+                const [dx, dz] = [Math.cos(turn) * 0.075, Math.sin(turn) * 0.075];
+                for (let i = 0; i < parts; i++) {
+                    k.weave('drawn', 1, 1, (u, v) => new THREE.Vector3(x + side * 0.1 + (u * 2 - 1) * dx, top - (i + 1 - v) * len, 8.2 + (u * 2 - 1) * dz),
+                        (u, v) => HideoutKit.spot('drawn', sx + u * sw, sy + sh - v * sh), white, { both: true });
+                }
+            }
         }
-        k.box('iron', x, 1.45, 8.2, 0.24, 0.32, 0.12, { rz: 0.2, tint: 0xe0a060 });
+        // The hook: three cuts of it side by side make it thick.
+        for (const i of [-1, 0, 1]) {
+            k.flat(this.DRAWN['hoist-hook'], x + i * 0.02, 1.52, 8.2 - i * 0.02, 2.35, { mat: 'drawn', s: 1, tint: i ? 0xffffff : 0x55524e });
+        }
     },
 
     // Sleepers and rails, the trestle under the climb, and the tunnel. Everything follows `MineCart.height`.
     track(k) {
         const at = MineCart.height;
-        const rail = (a, c) => {
-            const len = Math.hypot(a - c, at(c) - at(a));
-            for (const x of [-0.5, 0.5]) {
-                k.box('iron', x, (at(a) + at(c)) / 2 + 0.06, (a + c) / 2, 0.08, 0.1, len + 0.04, { rx: Math.atan2(at(c) - at(a), a - c), tint: 0xd8d4cf, faces: '><+^_', seg: 1.7 });
-            }
-        };
+        // Each rail is one strip over the whole way: separate pieces would cut into each other at every joint.
+        const zs = [-3.125, -4.3];
+        for (let z = MineCart.BEND + 1.6; z > MineCart.BEND - 2; z -= 0.3) {
+            zs.push(z);
+        }
+        while (zs[zs.length - 1] > -37) {
+            zs.push(zs[zs.length - 1] - 1.6);
+        }
+        const edge = [[-0.04, 0.06], [-0.04, 0.16], [0.04, 0.16], [0.04, 0.06], [-0.04, 0.06]];
+        const steel = new THREE.Color(0xd8d4cf);
+        for (const x of [-0.5, 0.5]) {
+            k.weave('iron', 4, zs.length - 1, (i, j) => new THREE.Vector3(x + edge[i][0], at(zs[j]) + edge[i][1], zs[j]), (i, j) => [i * 0.05, zs[j] / 2], steel, {});
+        }
         for (let z = -3.5, i = 0; z > -38; z -= 0.75, i++) {
             k.box('wood', 0, at(z) - 0.02, z, 1.5, 0.1, 0.24, { ry: Math.sin(i * 7) * 0.05, rx: MineCart.tilt(z), tint: 0xc8b8a8, faces: z < MineCart.BEND && z > -12 ? '><+-^_' : '><+-^' });
-            // Short rails in the bend, long ones where the track is straight.
-            const bend = z < MineCart.BEND + 2 && z > MineCart.BEND - 2;
-            if (bend || i % 2 === 0) {
-                rail(z + 0.375, z - (bend ? 0.375 : 1.125));
-            }
         }
-        k.box('wood', 0, 0, -3.1, 1.7, 0.45, 0.22, {});                             // buffer stop
+        k.block(this.DRAWN.buffer, 0, 0, -3.1, 1.7, 0.45, 0.24, { ry: 0.03, mat: 'drawn', wrap: true, ends: this.DRAWN['log-end'] });      // buffer stop
         // The signal's post (its light: `folk`).
         k.box('wood', 1.75, 0, -6.6, 0.16, 1.9, 0.16, {});
         k.box('iron', 1.75, 1.88, -6.6, 0.3, 0.34, 0.2, {});
@@ -428,15 +416,15 @@ const Hideout = {
         k.solid(cx, 0, L - 0.7, 3.6, 3, 1.5, 0x5f5b60);
 
         for (const [x, y, z, s] of [[1.75, 0.28, 10.1, 0.42], [-1.65, 0.3, 10.2, 0.5], [-0.4, 0.62, 10.3, 0.34], [0.55, 1, 10.7, 0.3], [-0.6, 1.75, 11.5, 0.4],
-            [2.4, -0.03, 9.75, 0.26], [1.15, -0.03, 8.95, 0.2], [-1.25, -0.02, 9.25, 0.24], [0.6, 0, 9.05, 0.13], [-2.65, -0.03, 9.7, 0.3]]) {
+            [2.4, -0.03, 9.75, 0.26], [1.15, -0.03, 8.95, 0.2], [-1.25, -0.02, 9.25, 0.24], [0.75, 0, 9.05, 0.13], [-2.65, -0.03, 9.7, 0.3]]) {
             k.box('rock', cx + x, y, z, s * 1.2, s, s, { ry: x * 5, rx: 0.25, rz: z - 10, warp: 0.1 });
         }
-        k.box('wood', cx - 0.95, 0.05, 10.35, 0.24, 2.3, 0.24, { rx: 0.5, rz: -0.42 });
+        k.stick('plank', cx - 0.95, 1.08, 10.35, 0.24, 0.24, 2.3, { rx: -0.93, ry: 0.75 });
         for (const s of [-1, 1]) {
-            k.box('iron', cx + s * 0.5, 0.05, 8.85, 0.08, 0.1, 2.2, { rx: s > 0 ? 0 : -0.1, ry: s > 0 ? -0.03 : -0.16 });
+            k.stick('rod', cx + s * 0.5, s > 0 ? 0.083 : 0.142, 8.85, 0.08, 0.1, 2.2, { rx: s > 0 ? 0 : -0.05, ry: s > 0 ? -0.03 : -0.16 });
         }
         for (const [z, ry] of [[9.1, 0.04], [8.4, -0.12], [7.85, 0.3]]) {
-            k.box('wood', cx, -0.02, z, 1.5, 0.1, 0.24, { ry });
+            k.stick('plank', cx, -0.02, z, 0.24, 0.1, 1.5, { ry: ry + Math.PI / 2 });
         }
     },
 
@@ -475,24 +463,42 @@ const Hideout = {
             }
         }
         iron(0, 0.3, 0, 1.24, 0.08, 1.74, { tint: 0x9a948c });
+        // On both sides the drawn wheels, and an old painted mushroom across plate, rib and plate.
+        const [lx, ly, lw, lh] = this.DRAWN['cart-logo'];
+        const white = new THREE.Color(0xffffff);
+        for (const s of [-1, 1]) {
+            for (const z of [-0.55, 0.55]) {
+                k.flat(this.DRAWN['cart-wheel'], s * 0.558, 0, z, s * Math.PI / 2, { mat: 'drawn', s: 0.42, m });
+            }
+            const M = k.matrix(s * 0.66, 0.77, 0, { rz: -s * 0.13, m });
+            for (const [a, c, out] of [[-0.4, -0.03, 0.041], [-0.03, 0.07, 0.102], [0.07, 0.4, 0.041]]) {
+                // From left to right as one looks at it.
+                const z = i => s > 0 ? c + (a - c) * i : a + (c - a) * i;
+                k.weave('drawn', 1, 1, (i, j) => k.push(new THREE.Vector3(s * (out + dent * 0.12), -0.34 + j * 0.633, z(i)).applyMatrix4(M), dent),
+                    (i, j) => HideoutKit.spot('drawn', lx + (0.5 - s * z(i) / 0.8) * lw, ly + (1 - j) * lh), white, {});
+            }
+        }
     },
 
     // The winch that pulls the carts up: motor and gears in a yellow housing, a big chain wheel on a stand (it turns, so
     // it is made in `lift`), the shaft to the pit between the rails where the chain comes up.
     winch(k) {
         const [x, y, z] = MineCart.DRIVE;
-        const paint = (px, py, pz, w, h, d, u, v, o = {}) => k.box('paint', px, py, pz, w, h, d, Object.assign({ at: [u, v] }, o));
-        k.box('iron', 0, 0, -6.42, 0.46, 0.13, 0.4, { tint: 0x8a8682 });
-        k.box('iron', (x - 0.2) / 2, 0.02, -6.42, -x - 0.2, 0.1, 0.12, { tint: 0x8a8682 });
+        const R = Math.PI / 2;
+        const up = (px, py, pz, w, len, lean) => k.stick('rod', px, py + len / 2 - w / 2, pz, w, w, len, { rx: lean - R });
+        k.stick('rod', 0, 0, -6.42, 0.4, 0.13, 0.46, { ry: R });
+        // The shaft to the pit: under the rail, between two sleepers.
+        k.stick('rod', (x - 0.2) / 2, -0.05, -6.24, 0.1, 0.1, -x - 0.2, { ry: R });
+        k.stick('rod', x, -0.045, -6.6, 0.1, 0.1, 0.72, {});
         for (const s of [-1, 1]) {
-            k.box('iron', x + s * 0.17, 0, z + 0.16, 0.07, y + 0.08, 0.09, { rx: -0.13, tint: 0xa8a4a0 });
-            k.box('iron', x + s * 0.17, 0, z - 0.16, 0.07, y + 0.08, 0.09, { rx: 0.13, tint: 0xa8a4a0 });
+            up(x + s * 0.17, 0, z + 0.16, 0.09, y + 0.08, -0.13);
+            up(x + s * 0.17, 0, z - 0.16, 0.09, y + 0.08, 0.13);
         }
-        k.box('iron', x, y - 0.05, z, 0.5, 0.1, 0.1, { tint: 0x8a8682 });
-        paint(x, 0, z + 1.4, 0.62, 0.12, 1.05, 0, 0);
-        paint(x, 0.12, z + 1.4, 0.5, 0.5, 0.6, 0.05, 0.53);
-        k.drum('iron', x, 0.8, z + 1.4, 0.19, 0.19, 0.56, { sides: 8, rz: Math.PI / 2, tint: 0xb0aca6 });
-        k.box('iron', x - 0.1, 0.98, z + 1.6, 0.07, 0.5, 0.07, { tint: 0x7a7672 });
+        k.stick('rod', x, y - 0.05, z, 0.1, 0.1, 0.5, { ry: R });
+        k.stick('winch-base', x, 0, z + 1.4, 0.62, 0.12, 1.05, {});
+        k.block(this.DRAWN['winch-motor'], x, 0.12, z + 1.4, 0.5, 0.5, 0.6, { mat: 'drawn', full: '><+-^' });
+        k.drum('drawn', x, 0.8, z + 1.4, 0.19, 0.19, 0.56, { sides: 8, rz: R, pic: 'alternator', round: 2 });
+        up(x - 0.1, 0.98, z + 1.6, 0.07, 0.5, 0.2);
         // The belt from the motor to the wheel's axle.
         for (const s of [-1, 1]) {
             k.wire(new THREE.Vector3(x + 0.24, 0.8 + s * 0.14, z + 1.4), new THREE.Vector3(x + 0.24, y + s * 0.12, z), 0.035);
@@ -517,16 +523,16 @@ const Hideout = {
         }
         const white = new THREE.Color(0xffffff);
         for (const flat of [1, 0]) {
-            k.weave('chain', 1, zs.length - 1, (i, j) => new THREE.Vector3((i - 0.5) * 0.25 * flat, at(zs[j]) + MineCart.CHAIN + (i - 0.5) * 0.25 * (1 - flat), zs[j]),
+            k.weave('draw/chain', 1, zs.length - 1, (i, j) => new THREE.Vector3((i - 0.5) * 0.25 * flat, at(zs[j]) + MineCart.CHAIN + (i - 0.5) * 0.25 * (1 - flat), zs[j]),
                 (i, j) => [i, run[j] / MineCart.LINK + (1 - flat) * 0.5], white, { both: true });
         }
-        const chain = k.finish().chain.material;
+        const chain = k.finish()['draw/chain'].material;
         const wheel = new THREE.Group();
         wheel.position.set(...MineCart.DRIVE);
         const w = new HideoutKit({ group: wheel }, this.lights(), wheel.position);
         // Five discs side by side make it as thick as a real one.
         for (let i = -2; i <= 2; i++) {
-            w.flat(this.SHEET.wheel, i * 0.022, -MineCart.WHEEL, 0, Math.PI / 2, { s: MineCart.WHEEL / 0.625, tint: Math.abs(i) === 2 ? 0xffffff : 0x8a8682 });
+            w.flat(this.DRAWN['winch-wheel'], i * 0.022, -MineCart.WHEEL, 0, Math.PI / 2, { mat: 'drawn', s: MineCart.WHEEL / 0.625, tint: Math.abs(i) === 2 ? 0xffffff : 0x55524e });
         }
         w.finish();
         b.group.add(wheel);
@@ -548,66 +554,57 @@ const Hideout = {
 
     // What holds each weapon, and the fire.
     places(k) {
-        const wood = (...a) => k.box('wood', ...a);
+        const R = Math.PI / 2;
         // The boards the weapons hang on: two on each side of the hole, a shorter piece on the left wall.
-        this.flat(k, 'boards', -4.2, 1, 0.2, 0);
-        this.flat(k, 'boards', 4.2, 1, 0.2, 0);
-        const [sx, sy, , sh] = this.SHEET.boards;
-        k.flat([sx, sy, 75, sh], -6.6, 1, 3.9, Math.PI / 2, {});
+        this.flat(k, 'boards', -4.2, 1, 0.2, 0, { s: 2 });
+        this.flat(k, 'boards', 4.2, 1, 0.2, 0, { s: 2 });
+        const [sx, sy, , sh] = this.DRAWN.boards;
+        k.flat([sx, sy, 75, sh], -6.6, 1, 3.9, Math.PI / 2, { mat: 'drawn' });
+        // The signs for the names, as bright everywhere so that they are easy to find.
+        for (const { at: [x, y, z], yaw } of this.SPOTS) {
+            this.flat(k, 'name-sign', x + Math.sin(yaw) * 0.06, y - this.SIGN - 0.245, z + Math.cos(yaw) * 0.06, yaw, { s: 1.568, own: 1 });
+        }
 
         // Under the left ones a workbench: a vice, a tin of nails, offcuts under it.
-        for (const [z, tint] of [[0.38, 0xffffff], [0.68, 0xe9ddd2], [0.98, 0xffffff]]) {
-            wood(-4.1, 0.86, z, z > 0.9 ? 4.2 : 4.3, 0.09, 0.29, { tint });
+        // Its top is three rows of two planks, none sawn to the same length.
+        for (const [z, a, cut, c, y] of [[0.38, -6.25, -3.9, -1.95, 0.86], [0.68, -6.2, -4.55, -1.92, 0.868], [0.98, -6.23, -3.6, -2, 0.855]]) {
+            k.stick('plank', (a + cut) / 2, y, z, 0.3, 0.09, cut - a - 0.02, { ry: R });
+            k.stick('plank', (cut + c) / 2, y - 0.006, z, 0.29, 0.09, c - cut - 0.02, { ry: R + 0.006 });
         }
-        for (const x of [-6, -4.3, -2.2]) {
-            wood(x, 0, 0.95, 0.14, 0.86, 0.14, { faces: '><+-' });
+        for (const [x, lean] of [[-6, 0.03], [-4.3, -0.02], [-2.2, 0.04]]) {
+            k.stick('plank', x, 0.36, 0.95, 0.15, 0.15, 0.87, { rx: lean - R });
         }
-        wood(-4.1, 0.24, 0.85, 4, 0.12, 0.08, {});
-        k.box('iron', -4.2, 0.95, 0.95, 0.16, 0.2, 0.3, {});
-        k.box('iron', -4.2, 1.05, 1.17, 0.24, 0.12, 0.08, {});
-        k.box('iron', -4.2, 1.02, 1.24, 0.34, 0.03, 0.03, {});
-        k.drum('iron', -5.75, 1.02, 0.95, 0.07, 0.07, 0.15, { sides: 6, tint: 0xd8a090 });
-        for (const [y, z, ry] of [[0, 0.5, 0.05], [0.13, 0.52, -0.04], [0, 0.72, -0.08]]) {
-            wood(-5.1, y, z, 1.5, 0.12, 0.17, { ry, tint: 0xd8c4b0 });
+        k.stick('plank', -5.15, 0.24, 0.84, 0.08, 0.13, 1.72, { ry: R });
+        k.stick('plank', -3.25, 0.22, 0.84, 0.08, 0.13, 2.1, { ry: R + 0.02 });
+        this.flat(k, 'vice', -2.2, 0.93, 0.98, 0.2, { s: 0.75 });
+        this.flat(k, 'nail-tin', -5.72, 0.93, 0.95, -0.15, { s: 0.75 });
+        for (const [y, z, ry] of [[0, 0.5, 0.05], [0.13, 0.52, -0.04], [0, 0.75, 0.04]]) {
+            k.stick('plank', -5.1, y, z, 0.17, 0.12, 1.5, { ry: ry + Math.PI / 2 });
         }
         k.solid(-4.1, 0, 0.55, 4.4, 0.95, 1.1);
 
         // Under the right ones the big box the scavenger keeps the tools in, a barrel and flour.
         this.crate(k, 2.95, 0, 0.75, 0.86, 0.04);
-        wood(2.15, 0, 0.62, 0.62, 0.5, 0.62, { ry: -0.2 });
+        this.crate(k, 2.15, 0, 0.62, 0.56, -0.2, 2);
         k.solid(2.8, 0, 0.7, 1.75, 0.88, 1.15);
-        k.drum('wood', 5.95, 0.45, 0.75, 0.4, 0.4, 0.9, { sides: 8 });
-        for (const y of [0.18, 0.72]) {
-            k.drum('iron', 5.95, y, 0.75, 0.42, 0.42, 0.07, { sides: 8 });
-        }
-        this.flat(k, 'sack', 4.95, 0, 0.9, -0.15, { s: 1.15 });
-        this.flat(k, 'sack', 4.35, 0, 0.7, 0.25);
+        this.barrel(k, 5.95, 0.75, 0.42, 0.9);
+        this.flat(k, 'sack-1', 4.95, 0, 0.9, -0.15, { s: 1.5 });
+        this.flat(k, 'sack-2', 4.3, 0, 0.7, 0.25, { s: 1.3 });
         k.solid(5.2, 0, 0.6, 2.4, 0.9, 1.05);
-        // Fire: stones, logs, a pot on three poles.
+        // Fire: a ring of stones and three logs.
         const [fx, fz] = this.FIRE;
-        [[0, 0.4, 0.26], [0.62, 0.3, 0.2], [1.15, 0.44, 0.3], [1.9, 0.34, 0.22], [2.55, 0.42, 0.24], [3.3, 0.28, 0.2], [3.9, 0.4, 0.3], [4.75, 0.36, 0.2], [5.5, 0.44, 0.27]].forEach(([a, w, h]) => {
-            k.box('rock', fx + Math.cos(a) * 0.76, -0.05, fz + Math.sin(a) * 0.76, 0.3, h, w, { ry: -a, warp: 0.1 });
+        [[0.2, 0.44, 0.24], [1.2, 0.5, 0.3], [2.3, 0.42, 0.22], [3.3, 0.5, 0.28], [4.3, 0.44, 0.24], [5.3, 0.48, 0.26]].forEach(([a, w, h]) => {
+            k.block(this.DRAWN.stone, fx + Math.cos(a) * 0.72, -0.05, fz + Math.sin(a) * 0.72, 0.3, h, w, { ry: -a, rx: Math.sin(a * 9) * 0.1, warp: 0.1, mat: 'drawn', full: '><+-^' });
         });
-        // Three poles, a chain and the soup.
-        for (const a of [0.5, 2.6, 4.7]) {
-            const [x, z] = [Math.cos(a) * 0.62, Math.sin(a) * 0.62];
-            k.wire(new THREE.Vector3(fx + x, 0, fz + z), new THREE.Vector3(fx - x * 0.08, 1.95, fz - z * 0.08), 0.045);
-        }
-        k.wire(new THREE.Vector3(fx, 1.85, fz), new THREE.Vector3(fx + 0.01, 1.45, fz), 0.025);
-        k.drum('iron', fx, 1.26, fz, 0.17, 0.23, 0.3, { sides: 8, tint: 0x9a9490 });
-        k.drum('iron', fx, 1.42, fz, 0.26, 0.26, 0.04, { sides: 8 });
-        for (let i = 0; i < 4; i++) {
-            k.drum('wood', fx, 0.16, fz, 0.09, 0.08, 1.15, { rz: Math.PI / 2 - 0.12, ry: i * 0.8 + 0.3, tint: 0x9a8478 });
+        for (let i = 0; i < 3; i++) {
+            k.drum('drawn', fx, 0.15, fz, 0.1, 0.09, 1.05, { rz: Math.PI / 2 - 0.12, ry: i * 1.05 + 0.3, pic: 'log', round: 1 });
         }
         k.solid(fx, 0, fz, 1.5, 1.3, 1.5);
-        // The box the scavenger sits on.
-        const [mx, mz] = this.MAN;
-        this.crate(k, mx - 0.05, 0, mz + 0.03, 0.48, Math.atan2(fx - mx, fz - mz));
     },
 
-    // One picture of the hoard, `y` its lower edge.
+    // One drawn picture, `y` its lower edge.
     flat(k, name, x, y, z, yaw = 0, o = {}) {
-        k.flat(this.SHEET[name], x, y, z, yaw, o);
+        k.flat(this.DRAWN[name], x, y, z, yaw, Object.assign({}, o, { mat: 'drawn', s: (o.s || 1) / 2 }));
     },
 
     // How the scavenger lives. Everything has its place for a reason, none of it is strewn by chance: they sleep in the
@@ -619,97 +616,128 @@ const Hideout = {
         const wood = (...a) => k.box('wood', ...a);
         const pic = (...a) => this.flat(k, ...a);
 
-        // Bed: a pallet, a mattress of sacks, the blanket pulled up askew, a rolled coat for a pillow. Boots beside it.
+        // Bed: a pallet, an old mattress, the blanket pulled up askew, a pillow. Boots beside it.
         for (const z of [8.75, 9.4, 10.05]) {
-            wood(5.6, 0, z, 1.25, 0.16, 0.14, { faces: '><+-' });
+            k.stick('plank', 5.6, 0, z, 0.14, 0.16, 1.25, { ry: R });
         }
-        wood(5.6, 0.16, 9.4, 1.3, 0.06, 1.95, {});
-        k.block(this.SHEET.sack, 5.6, 0.22, 9.4, 1.1, 0.16, 1.85, { crop: [6, 9, 5, 9] });
-        k.block(this.SHEET.blanket, 5.58, 0.26, 9.12, 1.2, 0.17, 1.35, { ry: 0.05, full: '^' });
-        k.block(this.SHEET.shirt, 5.62, 0.38, 10.08, 0.75, 0.17, 0.32, { ry: -0.12, crop: [8, 4, 5, 20] });
+        k.stick('plank', 5.6, 0.16, 9.4, 1.3, 0.06, 1.95, {});
+        k.block(this.DRAWN.mattress, 5.6, 0.22, 9.4, 1.12, 0.2, 1.87, { mat: 'drawn', full: '><+-^' });
+        k.block(this.DRAWN.blanket, 5.58, 0.28, 9.1, 1.2, 0.18, 1.35, { ry: R * 2 + 0.05, mat: 'drawn', full: '^' });
+        k.block(this.DRAWN.pillow, 5.62, 0.4, 10.05, 0.8, 0.14, 0.4, { ry: -0.12, mat: 'drawn', full: '^' });
         k.solid(5.6, 0, 9.4, 1.3, 0.5, 1.95, 0x807564);
         pic('boots', 4.75, 0, 9, -2.1, { s: 0.8 });
-        // By the head of it a box with the radio, and the one photograph.
-        this.crate(k, 4.55, 0, 10.05, 0.5, 0.1);
-        k.block(this.SHEET.radio, 4.55, 0.5, 10.05, 0.42, 0.27, 0.16, { ry: R * 2 - 0.25, full: '+' });
+        // By the head of it a box with the radio. The one photograph is pinned to the rib.
+        this.crate(k, 4.55, 0, 10.05, 0.5, 0.1, 2);
+        k.block(this.DRAWN.radio, 4.55, 0.5, 10.05, 0.42, 0.27, 0.16, { ry: R * 2 - 0.25, mat: 'drawn', full: '+' });
         k.wire(new THREE.Vector3(4.72, 0.76, 10.05), new THREE.Vector3(4.95, 1.3, 10.12), 0.012);
-        pic('photo', 6.42, 1.2, 9.5, -R, { roll: 0.06, s: 0.62 });
+        // The rib is made of straight pieces, longer ones on Low: where its face is at the photograph's two edges.
+        const { at } = HideoutKit.arc([this.DEN[0] - 0.5, this.DEN[1], 0]);
+        const n = low ? 9 : 14;
+        const face = y => {
+            let i = 1;
+            while (at(i / n)[1] < y) {
+                i++;
+            }
+            const [[x0, y0], [x1, y1]] = [at((i - 1) / n), at(i / n)];
+            return x0 + (x1 - x0) * (y - y0) / (y1 - y0);
+        };
+        pic('photo', Math.min(face(1.2), face(1.38) + 0.022) - 0.03, 1.2, 8.7, -R, { roll: 0.06, s: 0.66, tilt: Math.atan((face(1.2) - face(1.55)) / 0.35) });
+        k.box('iron', face(1.53) - 0.02, 1.52, 8.69, 0.03, 0.03, 0.03, { tint: 0xd8d0c8 });
+
+        // A small shelf behind the bed, for what gets eaten at night.
+        for (const [y, ry] of [[1.02, 0.01], [1.48, -0.012]]) {
+            k.stick('plank', 6.5, y, 9.92, 0.3, 0.05, 1.5, { ry });
+        }
+        for (const [z, lean] of [[9.27, -0.015], [10.56, 0.02]]) {
+            k.stick('plank', 6.58, 0.84, z, 0.11, 0.11, 1.8, { rx: lean - R });
+        }
+        pic('snacks', 6.44, 1.07, 9.9, -R, { s: 1.15 });
+        const [jx, jy, , jh] = this.DRAWN.jars;
+        k.flat([jx + 62, jy, 58, jh], 6.44, 1.53, 10.18, -R, { s: 0.36 });
+        const [tx, ty, , th] = this.DRAWN.tins;
+        k.flat([tx, ty, 60, th], 6.45, 1.53, 9.5, -R, { s: 0.34 });
 
         // Washing on a line over the warm side of the fire.
         const [a, c] = [new THREE.Vector3(6.35, 2.5, 5.6), new THREE.Vector3(6.25, 2.45, 8.6)];
         k.wire(a, c, 0.018);
         pic('shirt', 6.24, 1.62, 6.25, -R - 0.08);
-        pic('johns', 6.22, 1.42, 7.15, -R + 0.06);
+        pic('long-johns', 6.22, 1.42, 7.15, -R + 0.06);
         pic('socks', 6.22, 2.03, 7.8, -R, { s: 0.95 });
 
         // Pantry: two shelves between the ribs, water and a bucket under them.
-        for (const [y, w] of [[1.12, 2.9], [1.72, 2.9]]) {
-            wood(6.32, y, 3.9, 0.36, 0.06, w, { faces: '<^_+-' });
+        for (const [y, z, ry] of [[1.12, 3.9, 0.008], [1.72, 3.93, -0.01]]) {
+            k.stick('plank', 6.32, y, z, 0.36, 0.06, 2.9, { ry });
         }
-        for (const z of [2.62, 5.18]) {
-            wood(6.4, 0, z, 0.12, 2.3, 0.12, { faces: '><+-' });
+        for (const [z, lean] of [[2.62, 0.015], [5.18, -0.02]]) {
+            k.stick('plank', 6.42, 1.08, z, 0.13, 0.13, 2.3, { rx: lean - R });
         }
         pic('tins', 6.26, 1.18, 3.55, -R, { s: 0.75 });
         pic('jars', 6.26, 1.78, 4.3, -R, { s: 0.75 });
         pic('tins', 6.28, 1.78, 2.98, -R, { s: 0.6 });
-        pic('pot', 6.2, 1.18, 4.75, -R, { s: 0.8 });
-        k.drum('wood', 6.05, 0.45, 3.3, 0.36, 0.36, 0.9, { sides: 8 });
-        k.drum('iron', 6.05, 0.72, 3.3, 0.38, 0.38, 0.06, { sides: 8 });
-        pic('bucket', 5.62, 0, 4.15, -R + 0.5, { s: 1.05 });
+        pic('pot', 6.2, 1.18, 4.75, -R, { s: 0.85 });
+        this.barrel(k, 6.05, 3.3, 0.38, 0.88);
+        pic('bucket', 5.62, 0, 4.15, -R + 0.5, { s: 1.1 });
         k.solid(6.15, 0, 3.9, 0.8, 1.8, 2.8);
 
-        // Spare pit props, stacked and wedged, the plan of the mine over them.
+        // Spare pit props, stacked and wedged, a sign on two posts behind them.
         for (const [x, y, z] of [[-6.15, 0.17, 6.9], [-5.8, 0.17, 6.95], [-5.45, 0.17, 6.82], [-5.98, 0.47, 6.86], [-5.63, 0.47, 6.95]]) {
-            k.drum('wood', x, y, z, 0.17, 0.165, 2.1, { sides: low ? 6 : 8, rx: R, tint: x > -5.7 ? 0xd8c8bc : 0xf0e4da });
+            k.drum('drawn', x, y, z, 0.17, 0.165, 2.1, { sides: low ? 6 : 8, rx: R, pic: 'log', round: 2 });
         }
         wood(-5.24, 0, 6.3, 0.1, 0.12, 0.2, { rz: 0.5 });
         k.solid(-5.8, 0, 6.9, 1.05, 0.66, 2.1, 0x5f4c42);
-        pic('map', -6.4, 1.3, 7, R, { roll: 0.03, s: 1.05 });
+        for (const [z, lean] of [[6.55, 0.02], [7.48, -0.03]]) {
+            k.stick('plank', -6.48, 1.06, z, 0.13, 0.1, 2.3, { rx: lean - R });
+        }
+        pic('poster-map', -6.4, 1.3, 7, R, { roll: 0.03, s: 1.05 });
 
         // The generator that feeds the bulbs: skids, engine, tank, pipe, its cable up the wall (`strings`), fuel beside it.
         const [gx, gz] = [1.5, 9.95];
         for (const z of [gz - 0.25, gz + 0.25]) {
-            wood(gx, 0, z, 1.5, 0.1, 0.12, {});
+            k.stick('plank', gx, 0, z, 0.12, 0.1, 1.5, { ry: R });
         }
-        k.box('iron', gx - 0.25, 0.1, gz, 0.6, 0.5, 0.5, {});
-        k.drum('iron', gx + 0.35, 0.38, gz, 0.23, 0.23, 0.55, { sides: 8, rz: R, tint: 0xd8d0c8 });
-        k.box('iron', gx - 0.2, 0.62, gz, 0.72, 0.2, 0.4, { tint: 0xd88a6a });
-        k.box('iron', gx - 0.52, 0.5, gz + 0.18, 0.07, 1.5, 0.07, { faces: '><+-', tint: 0x9a9490 });
+        k.block(this.DRAWN.generator, gx - 0.25, 0.1, gz, 0.62, 0.52, 0.5, { mat: 'drawn', full: '><+-^' });
+        k.drum('drawn', gx + 0.35, 0.38, gz, 0.23, 0.23, 0.55, { sides: 8, rz: R, pic: 'alternator', round: 2 });
+        k.block(this.DRAWN['gen-tank'], gx - 0.2, 0.62, gz, 0.74, 0.2, 0.4, { ry: 0.04, mat: 'drawn', full: '><+-^' });
+        k.stick('rod', gx - 0.42, 1.35, gz + 0.06, 0.08, 0.08, 1.26, { rx: 0.03 - R });       // out of the top, clear of the sides
         k.solid(gx, 0, gz, 1.5, 0.85, 0.75, 0x4b535c);
-        k.box('iron', 2.62, 0, 9.98, 0.34, 0.46, 0.2, { ry: 0.3, tint: 0xd88a6a });
-        k.box('iron', 2.98, 0, 10.06, 0.34, 0.46, 0.2, { ry: -0.15, tint: 0xb8c0a0 });
+        for (const [n, x, z, ry] of [[1, 2.6, 9.96, 0.3], [2, 3, 10.06, -0.15]]) {
+            k.block(this.DRAWN['fuel-can-' + n], x, 0, z, 0.35, 0.44, 0.2, { ry: ry + R * 2, mat: 'drawn', full: '+-' });
+            pic('can-top', x, 0.43, z, ry + R * 2, { s: 0.9 });
+        }
 
         // What was in the cart when it came down.
-        k.block(this.SHEET.case, -3.2, 0, 6.95, 0.8, 0.2, 0.52, { ry: 0.7, full: '^' });
-        pic('shovel', -1.4, 0.42, 9.95, 2.9, { roll: 0.3 });     // left where somebody gave up digging
-        // Duckboards over the mud, from the wreck to the hole.
-        for (const [x, z, len, ry] of [[-1.5, 7.5, 2.1, -1.1], [-0.35, 6.2, 2.4, -0.18], [0.02, 6.35, 2.2, -0.12], [-0.12, 3.8, 2.4, 0.05], [0.27, 4.05, 2.3, 0.02], [-0.02, 1.5, 2.3, -0.03], [0.36, 1.35, 1.9, 0.04]]) {
-            wood(x, -0.02, z, 0.33, 0.08, len, { ry, faces: '><+-^', tint: 0xcabcae });
+        k.block(this.DRAWN.suitcase, -3.2, 0, 6.95, 0.8, 0.2, 0.52, { ry: 0.7, mat: 'drawn', full: '^' });
+        pic('shovel', -1.4, 0.42, 9.95, 2.9, { roll: 0.3, s: 2 });     // left where somebody gave up digging
+        // Duckboards over the mud, from the wreck to the hole. Where two cross they must not be level, or they flicker.
+        for (const [x, z, len, ry, y] of [[-1.04, 7.26, 1.05, -1.1, -0.04], [-0.35, 6.2, 2.4, -0.18, -0.02], [0.02, 6.35, 2.2, -0.12, -0.038], [-0.12, 3.8, 2.4, 0.05, -0.04], [0.27, 4.05, 2.3, 0.02, -0.025], [-0.02, 1.5, 2.3, -0.03, -0.018], [0.36, 1.35, 1.9, 0.04, -0.036]]) {
+            k.stick('plank', x, y, z, 0.33, 0.08, len, { ry });
         }
 
         // The station: rails and sleepers for repairs, tools against the wall, two boxes that wait to go up.
         for (const [x, y, ry] of [[-3.35, 0, 0.02], [-3.1, 0, -0.01], [-3.22, 0.11, 0.05]]) {
-            k.box('iron', x, y, -7.6, 0.1, 0.11, 3.3, { ry });
+            k.stick('rod', x, y, -7.6, 0.1, 0.11, 3.3, { ry });
         }
         for (const [y, ry] of [[0, 0.06], [0.13, -0.1], [0.26, 0.03]]) {
-            wood(-3.15, y, -4.1, 1.5, 0.12, 0.25, { ry: ry + R });
-            wood(-2.8, y, -4.15, 1.5, 0.12, 0.25, { ry: -ry + R });
+            k.stick('plank', -3.15, y, -4.1, 0.25, 0.12, 1.5, { ry });
+            k.stick('plank', -2.8, y, -4.15, 0.25, 0.12, 1.5, { ry: -ry * 0.2 });
         }
         k.solid(-3.05, 0, -4.1, 0.85, 0.4, 1.5);
         k.solid(-3.2, 0, -7.6, 0.6, 0.25, 3.3);
-        pic('pickaxe', 3.55, 0, -7.1, -R, { roll: -0.14, s: 0.95 });
-        pic('shovel', 3.55, 0.02, -7.7, -R, { roll: 0.1 });
+        pic('pickaxe', 3.55, 0, -7.1, -R, { roll: -0.14, s: 1.9 });
+        pic('shovel', 3.55, 0.02, -7.7, -R, { roll: 0.1, s: 2 });
         this.crate(k, 3.1, 0, -4.3, 0.9, -0.12);
-        this.crate(k, 3.2, 0, -3.25, 0.7, 0.2);
-        k.block(this.SHEET.case, 3.1, 0.9, -4.3, 0.78, 0.2, 0.5, { ry: 1.35, full: '^' });
+        this.crate(k, 3.2, 0, -3.25, 0.7, 0.2, 2);
+        k.block(this.DRAWN.suitcase, 3.1, 0.9, -4.3, 0.78, 0.2, 0.5, { ry: 1.35, mat: 'drawn', full: '^' });
         k.solid(3.15, 0, -3.9, 1, 1, 1.9, 0x5f4c42);
-        pic('arrow', -2.5, 2.2, -10.42, 0, { s: 1.3, roll: 0.07 });
+        pic('sign-up', -2.66, 2.2, -10.96, 0, { s: 1.3, roll: 0.07 });
+        // The sign hangs from two pegs in the wall.
         for (const x of [-1.05, 1.05]) {
-            k.box('iron', x, 4.3, this.WALL + 0.96, 0.03, 2, 0.03, { faces: '><+-', seg: 9 });      // the sign's chains
+            pic('hoist-chain', x, 5.1, this.WALL + 0.96, 0, { s: 1.9 });
+            k.stick('rod', x, 6.02, this.WALL + 0.75, 0.1, 0.1, 0.6, {});
         }
         // Two pictures crossed, so they are not flat from the side.
         for (const [x, y, z, yaw, size] of this.SHROOMS) {
-            const name = size < 1 ? 'sprouts' : 'shrooms';
+            const name = size < 1 ? 'mushrooms-small' : 'mushrooms';
             pic(name, x, y - 0.03, z, yaw, { s: size < 1 ? size * 1.15 : size, own: 1.1 });
             pic(name, x, y - 0.03, z, yaw + 1.3, { s: (size < 1 ? size * 1.15 : size) * 0.92, own: 0.85 });
         }
@@ -753,7 +781,7 @@ const Hideout = {
             if (colors) {
                 g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
             }
-            const p = new THREE.Points(g, new THREE.PointsMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: !!colors }, o)));
+            const p = new THREE.Points(g, new THREE.PointsMaterial(Object.assign({ fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: !!colors }, o)));
             p.raycast = () => {};
             p.frustumCulled = false;
             b.group.add(p);
@@ -785,15 +813,19 @@ const Hideout = {
             // A soft light in each weapon's colour (js/loadout.js).
             beams: points(this.SPOTS.map(S => S.at), this.SPOTS.map(() => 0).flatMap(() => [0, 0, 0]), { size: 2.4, map: this.texture('glow') }),
             // An arrow hopping over every weapon still to be had.
-            picks: points(this.SPOTS.map(S => S.at), null, { size: 0.66, map: this.texture('pick'), blending: THREE.NormalBlending, alphaTest: 0.5, transparent: false, depthWrite: true, fog: false }),
+            picks: points(this.SPOTS.map(S => S.at), null, { size: 0.66, map: this.texture('draw/arrow'), blending: THREE.NormalBlending, alphaTest: 0.5, transparent: false, depthWrite: true, fog: false }),
             life: motes.slice(0, 16).map((e, i) => i / 16)
         };
+    },
+
+    line(n) {
+        return this.texture('draw/line-' + String(n % this.LINES + 1).padStart(2, '0'));
     },
 
     // A flat picture on its own; `add`: it only adds light.
     pic(b, name, w, h, x, y, z, add, map = this.texture(name)) {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial(add ?
-            { map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending } : { map, alphaTest: 0.5, side: THREE.DoubleSide }));
+            { map, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending } : { map, alphaTest: 0.5, side: THREE.DoubleSide }));
         m.position.set(x, y, z);
         m.raycast = () => {};
         b.group.add(m);
@@ -804,140 +836,24 @@ const Hideout = {
     folk(b) {
         const h = b.hide;
         const [fx, fz] = this.FIRE;
-        const fire = this.texture('fire');
+        const fire = this.texture('draw/fire');
         fire.repeat.set(1 / 4, 1);
         h.fire = this.pic(b, 'fire', 0.95, 1.18, fx, 0.63, fz, false, fire);
         h.heat = this.pic(b, 'glow', 3.2, 3.2, fx, 0.8, fz, true);
         h.heat.material.color.setHex(0xff8a3c);
         const [mx, mz] = this.MAN;
-        h.man = this.scavenger();
-        h.man.position.set(mx, 0, mz);
-        h.man.rotation.y = Math.atan2(fx - mx, fz - mz);
-        b.group.add(h.man);
-        [h.body, h.head, h.arm, h.eyes] = [h.man.children[0], h.man.children[1], h.man.children[2], h.man.children[1].getObjectByName('eyes')];
+        const poses = this.texture('man');
+        poses.repeat.set(1 / this.POSES.length, 1);
+        h.man = this.pic(b, 'man', ...this.POSE, mx, this.POSE[1] / 2, mz, false, poses);
+        h.pose = '';
+        h.talk = h.wave = 0;
+        h.voice = null;
         b.solid(mx, 0, mz, 1, 1.7, 1);
-        const line = this.LINES[Rng.hash(Rng.seed + '/hideout') % this.LINES.length];
-        h.lines = [this.words(line), this.words('Cart\'s yours. Arms in.')];
-        h.say = this.pic(b, '', 1.9, 0.475, mx, 2.2, mz, false, h.lines[0]);
+        h.line = Rng.hash(Rng.seed + '/hideout') % this.LINES;
+        h.next = 0;
+        h.say = this.pic(b, '', 2.1, 0.656, mx, this.POSE[1] + 0.48, mz, false, this.line(h.line));
         h.say.visible = false;
         h.ready = null;
-    },
-
-    // The scavenger, sitting, facing +z: body, head (with `eyes`) and the arm with the stick, in the weapons' pixels
-    // (js/weapons/pixel-skin.js). Unlit like the room: the light of the fire goes into the vertex colours. Made once
-    // per detail level.
-    scavenger() {
-        const lod = DETAIL.enemies;
-        this.men = this.men || {};
-        if (this.men[lod]) {
-            return this.men[lod].clone();
-        }
-        const b = new WeaponBuilder(lod);
-        const px = new PixelSkin(b, { texel: 0.02, mats: {
-            coat: { ramp: [0x25332f, 0x374a43, 0x4f655b, 0x6b8175, 0x8b9f90], pat: 'steel' },
-            jeans: { ramp: [0x232c38, 0x344152, 0x495a70, 0x63768d, 0x8294a8], pat: 'steel' },
-            fur: { ramp: [0x5a4d40, 0x7d6c59, 0xa08d75, 0xbfae95, 0xdacdb6], pat: 'fur' },
-            skin: { ramp: [0x5e3a2e, 0x855544, 0xab735c, 0xc89379, 0xdeb299] },
-            hair: { ramp: [0x2a1c17, 0x412b22, 0x5d3f30, 0x7b5843, 0x99745b], pat: 'fur' },
-            hat: { ramp: [0x5d4120, 0x8a6430, 0xb58a43, 0xd2ab62, 0xe8cb8c], pat: 'steel' },
-            cloth: { ramp: [0x4e2a2c, 0x743c3b, 0x9a5450, 0xb87a70, 0xd2a496], pat: 'steel' },
-            dark: { ramp: [0x1c1b20, 0x2a292f, 0x3b3a41, 0x504f57, 0x6a6972], pat: 'steel' },
-            wood: { ramp: [0x2e2523, 0x453731, 0x5f4c42, 0x7a6554, 0x96816b], pat: 'wood' },
-            lit: { ramp: [0x9a5a22, 0xc98a35, 0xefb84e, 0xffe08a, 0xfff6d0], base: 3 }
-        } });
-        const man = b.group();
-        const body = b.group(man);
-        const head = b.group(man, [0, 1.17, 0.13]);
-        const arm = b.group(man, [0.27, 1.02, 0.1]);
-        const eyes = b.group(head, [0, 0.165, 0.135]);
-        eyes.name = 'eyes';
-        const up = { cut: 0.42, ends: true, axis: [0, 1, 0] };
-        const ring = (y, w, d = w, z = 0) => [0, y, z, w, d];
-        const limb = { sides: 6, ends: true };
-
-        // Coat: leaning toward the fire, belted, its skirt over the box; a patch and a line of buttons.
-        const front = c => (c.p.z > 0.12 && Math.abs(c.p.x) < 0.014 ? { mat: 'dark', step: 1 } :
-            c.p.z > 0 && Math.abs(c.p.x - 0.13) < 0.05 && Math.abs(c.p.y - 0.84) < 0.045 ? { mat: 'cloth', step: 2 } :
-            c.p.y < 0.35 ? { mat: 'coat', step: 0 } : 0);
-        px.prism([ring(0.3, 0.29, 0.2, -0.06), ring(0.52, 0.25, 0.21, -0.02), ring(0.7, 0.2, 0.155, 0.02), ring(0.95, 0.25, 0.17, 0.08), ring(1.1, 0.2, 0.13, 0.11)], 'coat', body, Object.assign({ draw: front }, up));
-        px.prism([ring(0.66, 0.222, 0.178, 0.01), ring(0.725, 0.222, 0.178, 0.02)], 'dark', body, up);
-        px.box(0.08, 0.075, 0.03, 'hat', body, [0, 0.69, 0.19]);
-        // Fur collar and what shows of a red scarf.
-        px.prism([ring(1.03, 0.235, 0.18, 0.1), ring(1.12, 0.21, 0.185, 0.11), ring(1.2, 0.145, 0.14, 0.11)], 'fur', body, up);
-        px.box(0.12, 0.17, 0.05, 'cloth', body, [0.02, 0.98, 0.265], [-0.12, 0, 0.12]);
-        // Legs, knee pads, boots.
-        for (const s of [-1, 1]) {
-            px.prism([[s * 0.12, 0.55, 0.02, 0.105, 0.1], [s * 0.17, 0.57, 0.5, 0.085, 0.085]], 'jeans', body, { cut: 0.4, ends: true });
-            px.prism([[s * 0.17, 0.62, 0.47, 0.08, 0.08], [s * 0.185, 0.16, 0.42, 0.07, 0.075]], 'jeans', body, { cut: 0.4, axis: [0, -1, 0] });
-            px.box(0.15, 0.17, 0.05, 'dark', body, [s * 0.172, 0.53, 0.575], [0.12, 0, 0], { base: 1 });
-            px.prism([ring(0.12, 0.092, 0.1), ring(0.28, 0.098, 0.105)].map(q => [s * 0.185, q[1], 0.42, q[3], q[4]]), 'wood', body, { cut: 0.4, ends: true, axis: [0, 1, 0] });
-            px.prism([[s * 0.185, 0.09, 0.32, 0.085, 0.07], [s * 0.19, 0.09, 0.52, 0.09, 0.07], [s * 0.2, 0.07, 0.68, 0.08, 0.05]], 'wood', body, { cut: 0.4, ends: true });
-            px.box(0.18, 0.035, 0.38, 'dark', body, [s * 0.192, 0.018, 0.5], [0, s * 0.04, 0]);
-        }
-        // The arm that rests on the knee, its glove. Braces over the back.
-        px.bar([[-0.25, 1.02, 0.1], [-0.36, 0.78, 0.2], [-0.2, 0.7, 0.47]], 0.088, 0.066, 'coat', body, limb);
-        px.box(0.12, 0.1, 0.16, 'hair', body, [-0.17, 0.685, 0.53], [0, 0.4, 0], { base: 1 });
-
-        // Head: jaw, brow, nose, ears; a beard and moustache; tired eyes.
-        px.prism([ring(-0.08, 0.07, 0.07, -0.02), ring(0.03, 0.075, 0.075, 0)], 'skin', head, { cut: 0.4, axis: [0, 1, 0], base: -1 });
-        px.prism([ring(0.0, 0.08, 0.075, 0.03), ring(0.06, 0.105, 0.105, 0.015), ring(0.18, 0.115, 0.12, 0.01), ring(0.27, 0.11, 0.115, 0)], 'skin', head, Object.assign({}, up, { cut: 0.34 }));
-        px.prism([ring(-0.055, 0.055, 0.045, 0.075), ring(0.0, 0.1, 0.09, 0.045), ring(0.075, 0.117, 0.118, 0.018), ring(0.13, 0.119, 0.09, -0.02)], 'hair', head, Object.assign({}, up, { ends: [true, false] }));
-        px.box(0.13, 0.032, 0.03, 'hair', head, [0, 0.093, 0.138], null, { base: 1 });
-        px.box(0.036, 0.07, 0.045, 'skin', head, [0, 0.135, 0.145], [-0.15, 0, 0], { base: 1 });
-        for (const s of [-1, 1]) {
-            px.box(0.024, 0.055, 0.04, 'skin', head, [s * 0.122, 0.145, -0.005]);
-            px.box(0.062, 0.02, 0.022, 'hair', head, [s * 0.052, 0.2, 0.135], [0, 0, s * -0.16], { base: -1 });
-            px.box(0.044, 0.03, 0.012, 'fur', eyes, [s * 0.052, 0, 0], null, { base: 2, bare: true, rim: 0, draw: () => ({ mat: 'fur', step: 4 }) });
-            px.box(0.018, 0.03, 0.014, 'dark', eyes, [s * 0.05, 0, 0.002], null, { bare: true, rim: 0, draw: () => ({ mat: 'dark', step: 0 }) });
-        }
-        // Miner's helmet, dented, with a lit lamp.
-        px.prism([ring(0.215, 0.155, 0.17, 0.01), ring(0.24, 0.155, 0.17, 0.01)], 'hat', head, Object.assign({ base: -1 }, up));
-        px.prism([ring(0.235, 0.137, 0.148), ring(0.315, 0.125, 0.135), ring(0.37, 0.075, 0.085)], 'hat', head, Object.assign({}, up, { cut: 0.5 }));
-        px.box(0.035, 0.03, 0.22, 'hat', head, [0, 0.372, 0], null, { base: 1 });
-        px.box(0.17, 0.02, 0.07, 'hat', head, [0, 0.222, 0.195], [0.15, 0, 0]);
-        px.prism([[0, 0.3, 0.19, 0.046, 0.046], [0, 0.3, 0.11, 0.04, 0.04]], 'dark', head, { cut: 0.58, ends: true, base: 1 });
-        px.prism([[0, 0.3, 0.198, 0.034, 0.034], [0, 0.3, 0.185, 0.034, 0.034]], 'lit', head, { cut: 0.58, ends: true, bare: true, rim: 0 });
-
-        // The other arm, and the stick with a mushroom roasting at its end.
-        px.bar([[0, 0, 0], [0.1, -0.24, 0.12], [-0.05, -0.27, 0.42]], 0.088, 0.066, 'coat', arm, limb);
-        px.box(0.12, 0.11, 0.15, 'hair', arm, [-0.07, -0.27, 0.47], null, { base: 1 });
-        px.bar([[-0.07, -0.31, 0.34], [-0.15, -0.16, 1.1]], 0.02, 0.014, 'wood', arm, { sides: 4, ends: true });
-        px.prism([[-0.15, -0.2, 1.08, 0.032, 0.032], [-0.15, -0.14, 1.09, 0.078, 0.078], [-0.15, -0.08, 1.1, 0.036, 0.036]], 'cloth', arm, { cut: 0.5, ends: true, axis: [0, 1, 0], base: 1 });
-        px.finish(man);
-
-        // One mesh a part, lit by the fire where they sit.
-        for (const g of [body, head, arm]) {
-            const home = g.position.clone();
-            g.position.set(0, 0, 0);
-            man.remove(g);
-            g.updateMatrixWorld(true);
-            b.compact([g], g === head ? [eyes] : []);
-            g.position.copy(home);
-            man.add(g);
-        }
-        head.userData.y = head.position.y;
-        const [mx, mz] = this.MAN;
-        const kit = new HideoutKit({ group: new THREE.Group() }, this.lights());
-        const place = new THREE.Matrix4().makeRotationY(Math.atan2(this.FIRE[0] - mx, this.FIRE[1] - mz)).setPosition(mx, 0, mz);
-        const flat = new THREE.MeshBasicMaterial({ map: px.picture, vertexColors: true });
-        man.updateMatrixWorld(true);
-        man.traverse(m => {
-            if (!m.isMesh) {
-                return;
-            }
-            const M = place.clone().multiply(m.matrixWorld);
-            const turn = new THREE.Matrix3().getNormalMatrix(M);
-            const { position, normal, color } = m.geometry.attributes;
-            for (let i = 0; i < position.count; i++) {
-                const p = new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(M);
-                const n = new THREE.Vector3().fromBufferAttribute(normal, i).applyMatrix3(turn).normalize();
-                const c = kit.light(p, n);
-                color.setXYZ(i, ...[c.r, c.g, c.b].map(v => 0.16 + v / (1 + v * 0.45)));
-            }
-            m.material = flat;
-        });
-        this.men[lod] = man;
-        return man.clone();
     },
 
     // ------------------------------------------------------------------ every frame, looks only
@@ -956,32 +872,57 @@ const Hideout = {
             m.rotation.y = Math.atan2(eye.x - m.position.x, eye.z - m.position.z);
         };
         face(h.fire);
+        face(h.man);
         if (h.say.visible) {
             face(h.say);
         }
         h.heat.quaternion.copy(camera.quaternion);
         h.fire.material.map.offset.x = Math.floor(h.t * 8) % 4 / 4;
-        // The scavenger breathes, blinks, turns the stick now and then, and looks at whoever is near.
-        const to = wrapAngle(Math.atan2(eye.x - h.man.position.x, eye.z - h.man.position.z) - h.man.rotation.y);
+        // The man talks when somebody comes near. Else he mumbles to himself and lifts his stick now and then, and breathes.
+        h.talk = Math.max(0, h.talk - dt);
+        h.wave = Math.max(0, h.wave - dt);
+        // He says it through his mask: nobody gets a word, the bubble has it. `wave`: he lifts his hand first.
+        const speak = wave => {
+            h.wave = wave ? 1.2 : 0;
+            Sfx.fade(h.voice, 0.1);
+            h.voice = Sfx.clip('man-talk', h.man.position, { gain: 0.9, rate: 0.95 + Math.random() * 0.1, delay: wave ? 0.5 : 0, gap: 0 });
+            h.talk = (wave ? 0.5 : 0) + (h.voice ? h.voice.src.buffer.duration : 2);
+        };
         const c = h.t % 9;
-        const watch = Math.abs(to) < 2 && !(c > 6.4 && c < 7.8);
-        const turn = 1 - Math.exp(-5 * dt);
-        h.head.rotation.y += ((watch ? Math.max(-1.15, Math.min(1.15, to)) : 0) - h.head.rotation.y) * turn;
-        h.head.rotation.x += ((watch ? -0.2 : 0.16) - h.head.rotation.x) * turn;
-        const breath = Math.sin(h.t * 1.8);
-        h.body.scale.y = 1 + breath * 0.008;
-        h.head.position.y = h.head.userData.y + breath * 0.008;
-        h.arm.rotation.x = Math.sin(h.t * 0.7) * 0.03 - (c > 6.4 && c < 7.8 ? Math.sin((c - 6.4) / 1.4 * Math.PI) * 0.16 : 0);
-        h.eyes.scale.y = h.t % 3.7 < 0.13 ? 0.12 : 1;
+        const mumble = (c > 1.2 && c < 2.5) || (c > 3.5 && c < 4.2);
+        const pose = h.wave > 0 ? 'wave-' + (1 + Math.floor(h.wave * 5) % 2) : h.talk > 0 || mumble ? this.TALK[Math.floor(h.t * (h.talk > 0 ? 7 : 5)) % this.TALK.length] : c > 5.6 && c < 8 && h.t % 1.2 < 0.6 ? 'cook' : 'sit';
+        if (h.pose !== pose) {
+            h.pose = pose;
+            h.man.material.map.offset.x = this.POSES.indexOf(pose) / this.POSES.length;
+        }
+        h.man.scale.y = 1 + Math.sin(h.t * 2.2) * 0.006;
+        h.man.position.y = this.POSE[1] / 2 * h.man.scale.y;
         h.picks.position.y = Math.abs(Math.sin(h.t * 2.6)) * 0.1;
         const near = Math.hypot(eye.x - h.man.position.x, eye.z - h.man.position.z) < 5.5;
-        if (h.say.visible !== near) {
+        // Another line every time somebody comes back, or after a while.
+        h.next -= dt;
+        if (h.say.visible !== near || (near && h.next <= 0)) {
+            if (near) {
+                h.say.material.map = this.line(h.line++);
+                this.line(h.line);       // the next one is fetched meanwhile
+                speak(!h.say.visible);
+                h.next = 8;
+            } else {
+                h.talk = h.wave = 0;
+                Sfx.fade(h.voice, 0.4);
+            }
             h.say.visible = near;
         }
         const ready = !room.door.locked;
         if (h.ready !== ready) {
             h.ready = ready;
-            h.say.material.map = h.lines[ready ? 1 : 0];
+            if (ready) {
+                h.say.material.map = this.texture('draw/line-cart');
+                h.next = 8;
+                if (near) {
+                    speak(true);
+                }
+            }
             const col = h.bulbs.geometry.attributes.color;
             const c = new THREE.Color(ready ? 0x6fe08a : 0xff5a48);
             col.setXYZ(col.count - 1, c.r, c.g, c.b);
@@ -1074,6 +1015,11 @@ class HideoutKit {
             c.b += l.c.b * k;
         }
         return c;
+    }
+
+    // A point of a sheet as a place in its texture. The drawn one is taller than it is wide.
+    static spot(mat, x, y) {
+        return [x / 256, 1 - y / (mat === 'drawn' ? Hideout.TALL : 256)];
     }
 
     // Smooth noise, the same for the same place, so that warped pieces still meet.
@@ -1236,33 +1182,86 @@ class HideoutKit {
     }
 
     // A picture from the sheet bent under a vault, round z and with its middle at `t` of the arc; `turn` mirrors it.
-    sheet([sx, sy, sw, sh], z, arc, t, turn, o = {}) {
+    sheet(z, arc, t, turn) {
+        const [sx, sy, sw, sh] = Hideout.DRAWN['tin-sheet'];
         const { at, length } = HideoutKit.arc(arc);
-        const [w, half] = [sw / 32, sh / 64 / length];
+        const [w, half] = [2.75, 1 / length];
         const n = this.seg > 1.5 ? 2 : 3;
-        const white = new THREE.Color(o.tint || 0xc4c0bc);
-        this.weave('hoard', n, 1, (i, j) => {
+        const white = new THREE.Color(0xe8e4e0);
+        this.weave('drawn', n, 1, (i, j) => {
             const [x, y] = at(t - half + 2 * half * i / n);
             return new THREE.Vector3(x, y, z + (0.5 - j) * w);
-        }, (i, j) => [(sx + (turn ? 1 - j : j) * sw) / 256, 1 - (sy + i / n * sh) / 256], white, { both: true, glow: o.glow });
+        }, (i, j) => HideoutKit.spot('drawn', sx + (turn ? 1 - j : j) * sw, sy + i / n * sh), white, { both: true });
     }
 
-    // A drum round (x, y, z), its axis up unless turned: barrels, logs, wheels.
+    // An iron plate bent round a roof arch: its front, and the two sides that go up to the rock. `arc`: the arch's inside,
+    // `n`: how many straight pieces it is made of, `a`: where on it (0 to 1).
+    brace(z, arc, w, t, n, a) {
+        const { at } = HideoutKit.arc(arc);
+        const on = (s, out) => {
+            const i = Math.min(n - 1, Math.floor(s * n));
+            const [[x0, y0], [x1, y1]] = [at(i / n), at((i + 1) / n)];
+            const [x, y] = [x0 + (x1 - x0) * (s * n - i), y0 + (y1 - y0) * (s * n - i)];
+            const up = Math.max(0, y - arc[1]);
+            const d = Math.hypot(x, up);
+            return [x + x / d * out, y + up / d * out];
+        };
+        const [sx, sy, sw, sh] = Hideout.DRAWN.brace;
+        const white = new THREE.Color(0xffffff);
+        const uv = (i, j) => HideoutKit.spot('drawn', sx + 0.2 + i * (sw - 0.4), sy + sh - 0.2 - j * (sh - 0.4));
+        const s = j => a + (j - 0.5) * 0.028;
+        this.weave('drawn', 1, 1, (i, j) => new THREE.Vector3(...on(s(j), -0.03), z + (i - 0.5) * w), uv, white, { both: true });
+        for (const side of [-1, 1]) {
+            this.weave('drawn', 1, 1, (i, j) => new THREE.Vector3(...on(s(j), -0.03 + i * t), z + side * w / 2), uv, white, { both: true });
+        }
+    }
+
+    // A plank or a rod in its drawn picture (`Hideout.DRAWN`), lying along z on `y`: the whole picture above and below, its
+    // lower half on the sides, a bit of its end on the ends. Every other one the other way round.
+    stick(name, x, y, z, w, h, len, o) {
+        const [sx, sy, sw, sh] = Hideout.DRAWN[name];
+        const M = this.matrix(x, y + h / 2, z, o);
+        const tint = new THREE.Color(0xffffff);
+        const n = Math.ceil(len / this.seg);
+        const flip = Math.sin(x * 57 + y * 31 + z * 99) > 0;
+        for (const f of y <= 0 && !o.rx ? '><+-^' : '><+-^_') {
+            const [a, u, v] = HideoutKit.FACES[f];
+            const [nu, nv] = [u[2] ? n : 1, v[2] ? n : 1];
+            this.weave('drawn', nu, nv, (i, j) => new THREE.Vector3((a[0] + u[0] * i / nu + v[0] * j / nv) * w, (a[1] + u[1] * i / nu + v[1] * j / nv) * h,
+                (a[2] + u[2] * i / nu + v[2] * j / nv) * len).applyMatrix4(M), (i, j) => {
+                const [s, t] = [i / nu, j / nv];
+                const [long, up] = v[2] ? [t, s] : u[2] ? [s, t / 2] : [s * 0.1, t];
+                return HideoutKit.spot('drawn', sx + 0.2 + (flip ? 1 - long : long) * (sw - 0.4), sy + sh - 0.2 - up * (sh - 0.4));
+            }, tint, o);
+        }
+    }
+
+    // A drum round (x, y, z), its axis up unless turned: barrels, logs, wheels. `pic`: the drawn picture it wears, `round` times
+    // about it, with `pic`-end on its ends; `up`: the picture stands along the axis, `part` of it from the foot up.
     drum(mat, x, y, z, r0, r1, h, o) {
         const M = this.matrix(x, y, z, o);
         const tint = new THREE.Color(o.tint === undefined ? 0xffffff : o.tint);
         const n = o.sides || 6;
+        const on = ([sx, sy, sw, sh], u, v) => HideoutKit.spot('drawn', sx + 0.2 + u * (sw - 0.4), sy + 0.2 + v * (sh - 0.4));
+        const [bark, cut] = o.pic ? [Hideout.DRAWN[o.pic], Hideout.DRAWN[o.pic + '-end'] || Hideout.DRAWN[o.pic]] : [];
+        const [p0, p1] = o.part || [0, 1];
+        // Every log lies turned its own way.
+        const roll = o.up ? 0 : Math.floor(Math.abs(Math.sin(x * 57 + y * 31 + (o.ry || 0))) * n);
+        const head = roll % 2;
         const at = (i, r, k) => new THREE.Vector3(Math.sin(i / n * Math.PI * 2) * r, k * h / 2, Math.cos(i / n * Math.PI * 2) * r).applyMatrix4(M);
         for (let i = 0; i < n; i++) {
             const [A, B, C, D] = [at(i, r0, -1), at(i + 1, r0, -1), at(i + 1, r1, 1), at(i, r1, 1)];
             const [u0, u1, v] = [i / 8, (i + 1) / 8, h / 2];
-            const uv = mat === 'wood' ? [[0, u0], [0, u1], [v, u1], [v, u0]] : [[u0, 0], [u1, 0], [u1, v], [u0, v]];
+            const a = (i + roll) * o.round / n % 1;
+            const c = a + o.round / n;
+            const uv = bark && o.up ? [on(bark, a, 1 - p0), on(bark, c, 1 - p0), on(bark, c, 1 - p1), on(bark, a, 1 - p1)] : bark ? [on(bark, head, a), on(bark, head, c), on(bark, 1 - head, c), on(bark, 1 - head, a)] : mat === 'wood' ? [[0, u0], [0, u1], [v, u1], [v, u0]] : [[u0, 0], [u1, 0], [u1, v], [u0, v]];
             this.tri(mat, [A, B, C], [uv[0], uv[1], uv[2]], tint, o);
             this.tri(mat, [A, C, D], [uv[0], uv[2], uv[3]], tint, o);
             for (const [k, r] of [[1, r1], [-1, r0]]) {
                 const mid = at(0, 0, k);
                 const e = k > 0 ? [mid, at(i, r, k), at(i + 1, r, k)] : [mid, at(i + 1, r, k), at(i, r, k)];
-                this.tri(mat, e, [[0.4, 0.4], [0.5, 0.4], [0.5, 0.5]], tint, o);
+                const rim = j => on(cut, 0.5 + Math.sin(j / n * Math.PI * 2) * 0.45, 0.5 + Math.cos(j / n * Math.PI * 2) * 0.45);
+                this.tri(mat, e, cut ? [on(cut, 0.5, 0.5), rim(k > 0 ? i : i + 1), rim(k > 0 ? i + 1 : i)] : [[0.4, 0.4], [0.5, 0.4], [0.5, 0.5]], tint, o);
             }
         }
     }
@@ -1271,28 +1270,46 @@ class HideoutKit {
     flat([sx, sy, sw, sh], x, y, z, yaw, o) {
         const s = (o.s || 1) / 32;
         const [w, h] = [sw * s, sh * s];
-        const M = this.matrix(x, y, z, { ry: yaw, rz: o.roll || 0, rx: o.floor ? -Math.PI / 2 : 0 });
+        const M = this.matrix(x, y, z, { ry: yaw, rz: o.roll || 0, rx: o.floor ? -Math.PI / 2 : o.tilt || 0, m: o.m });
         const low = o.floor ? -h / 2 : 0;
         const n = Math.max(1, Math.round(w / this.seg));
         const N = Math.max(1, Math.round(h / this.seg));
         const both = Object.assign({ both: true }, o);
         const tint = new THREE.Color(o.tint || 0xffffff);
-        const at = (i, j) => [new THREE.Vector3((i / n - 0.5) * w, low + j / N * h, 0).applyMatrix4(M), [(sx + i / n * sw) / 256, 1 - (sy + sh - j / N * sh) / 256]];
-        this.weave('hoard', n, N, (i, j) => at(i, j)[0], (i, j) => at(i, j)[1], tint, both);
+        const at = (i, j) => [new THREE.Vector3((i / n - 0.5) * w, low + j / N * h, 0).applyMatrix4(M), HideoutKit.spot(o.mat || 'drawn', sx + i / n * sw, sy + sh - j / N * sh)];
+        this.weave(o.mat || 'drawn', n, N, (i, j) => at(i, j)[0], (i, j) => at(i, j)[1], tint, both);
     }
 
     // A box that wears a picture from the sheet: whole on the sides in `full`, a strip of its edge on the others. `crop`:
-    // the part of the picture to use instead, from its left, top, right and bottom.
+    // the part of the picture to use instead, from its left, top, right and bottom; `top`: another picture for the lid;
+    // `wrap`: the picture is the back, the top and the front in one piece, so that lines go on round the edges, with `ends`.
+    // `warp`: as in `box`.
     block([sx, sy, sw, sh], x, y, z, w, h, d, o) {
         const M = this.matrix(x, y + h / 2, z, o);
         const [cl, ct, cr, cb] = o.crop || [0, 0, 0, 0];
-        const [u0, u1, v0, v1] = [(sx + cl) / 256, (sx + sw - cr) / 256, 1 - (sy + sh - cb) / 256, 1 - (sy + ct) / 256];
+        const part = (l, t, r, b) => {
+            const [[u0, v0], [u1, v1]] = [HideoutKit.spot(o.mat, l, b), HideoutKit.spot(o.mat, r, t)];
+            return [u0, u1, v0, v1];
+        };
+        const side = part(sx + cl, sy + ct, sx + sw - cr, sy + sh - cb);
         const tint = new THREE.Color(o.tint || 0xffffff);
+        const fold = [0, h, h + d, h + d + h].map(v => sy + sh * v / (h + d + h));
+        const strip = o.wrap && {
+            '+': part(sx, fold[2], sx + sw, fold[3]), '^': part(sx, fold[1], sx + sw, fold[2]), '-': part(sx + sw, fold[1], sx, fold[0]),
+            '>': part(o.ends[0], o.ends[1], o.ends[0] + o.ends[2], o.ends[1] + o.ends[3])
+        };
         for (const f of '><+-^') {
             const [a, u, v] = HideoutKit.FACES[f];
-            const at = (i, j) => new THREE.Vector3((a[0] + u[0] * i + v[0] * j) * w, (a[1] + u[1] * i + v[1] * j) * h, (a[2] + u[2] * i + v[2] * j) * d).applyMatrix4(M);
-            const top = o.full && !o.full.includes(f) ? v0 + 3 / 256 : v1;
-            this.weave('hoard', 1, 1, at, (i, j) => [i ? u1 - 0.001 : u0 + 0.001, j ? top - 0.001 : v0 + 0.001], tint, o);
+            const at = (i, j) => this.push(new THREE.Vector3((a[0] + u[0] * i + v[0] * j) * w, (a[1] + u[1] * i + v[1] * j) * h, (a[2] + u[2] * i + v[2] * j) * d).applyMatrix4(M), o.warp);
+            if (strip) {
+                const [u0, u1, v0, v1] = strip[f] || strip['>'];
+                this.weave(o.mat, 1, 1, at, (i, j) => [i ? u1 : u0, j ? v1 : v0], tint, o);
+                continue;
+            }
+            const T = f === '^' && o.top;
+            const [u0, u1, v0, v1] = T ? part(T[0], T[1], T[0] + T[2], T[1] + T[3]) : side;
+            const top = o.full && !o.full.includes(f) ? v0 + (o.mat ? 6 / Hideout.TALL : 3 / 256) : v1;
+            this.weave(o.mat || 'drawn', 1, 1, at, (i, j) => [i ? u1 - 0.001 : u0 + 0.001, j ? top - 0.001 : v0 + 0.001], tint, o);
         }
     }
 
@@ -1311,7 +1328,7 @@ class HideoutKit {
             g.setAttribute('uv', new THREE.Float32BufferAttribute(P.uv, 2));
             g.setAttribute('color', new THREE.Float32BufferAttribute(P.col, 3));
             const o = { map: Hideout.texture(name), vertexColors: true };
-            if (name === 'hoard' || name === 'chain') {
+            if (name === 'draw/chain' || name === 'drawn') {
                 Object.assign(o, { alphaTest: 0.5, side: THREE.DoubleSide });
             }
             const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial(o));
@@ -1377,7 +1394,7 @@ class MineCart {
     }
 
     static put(cart, z) {
-        cart.position.set(0, MineCart.height(z) + 0.1, z);
+        cart.position.set(0, MineCart.height(z) + 0.162, z);       // its wheels stand on the rails
         cart.rotation.x = MineCart.tilt(z);
     }
 
@@ -1492,6 +1509,10 @@ class MineCart {
         const dark = Math.max(0, (k - 0.55) / 0.45);
         this.b.fog.near = 12 * (1 - dark);
         this.b.fog.far = 52 - 51.8 * Math.pow(dark, 0.6);
+        // The glows have no fog (it would show as grey squares), so they go out with the light.
+        const h = this.b.hide;
+        [h.bulbs, h.lamps, h.motes, h.beams].forEach(p => p.material.color.setScalar(Math.max(0, 1 - dark * 1.5)));
+        h.heat.visible = !dark;
         if (this.t >= ride) {
             this.done = true;
         }
@@ -1536,7 +1557,7 @@ MineCart.HOOK = 0.24;         // of the ride: when the chain takes the cart
 MineCart.ROLL = 1.4;          // metres it rolls until then
 MineCart.NOTCH = 0.72;        // metres from one clack to the next
 MineCart.CHAIN = 0.17;        // the chain's height over the track
-MineCart.LINK = 0.25;         // metres of chain in chain.png
+MineCart.LINK = 0.25;         // metres of chain in draw/chain.png
 MineCart.DRIVE = [-1.42, 1.35, -8.75];     // the winch's wheel, in view from the cart
 MineCart.WHEEL = 0.85;        // its radius
 

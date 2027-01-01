@@ -33,6 +33,10 @@ saves and the lobby list. Co-op is host-based over PeerJS (WebRTC).
   - Items are data with an owner. Run items are lost on death; only permanent things are saved
     to Supabase.
 - Tunable gameplay numbers (co-op scaling, timers, player limits) live in `CONFIG`, not hard-coded.
+- Pictures: the user draws them by hand. Reusing their PNGs anywhere (later levels too) is fine. A new
+  picture starts as a simple placeholder: make it, then report every new one to the user (file, size,
+  where it shows, which parts are see-through) so they can draw it. Never present a placeholder as
+  final art, and never overwrite a drawing of theirs without being asked.
 - If something is ambiguous or a change would be large or risky, ask before doing it.
 
 ## Working agreement
@@ -517,7 +521,8 @@ Tunables in `CONFIG.unique`. Dev: "Unique room" in the dev start list (`DevArena
   shared, so not there.
 - The roulette twist still hands out any weapon; `check()` puts the player's own back when it lets go.
 - A weapon def needs `about` { kind, main, alt } (short, shown on stands, cards and the stall; `alt` follows the key's
-  name) and a picture `media/weapons/icons/<id>.png` (384 x 192, transparent, the user may redraw them).
+  name) and a picture `media/weapons/icons/<id>.png` (384 x 192, transparent, the user may redraw them), and its name for
+  the start room, `media/start/draw/name-<id>.png`.
 - Dev: "Weapon run" in the dev start list: the start room, the weapon elite and a shop in a row (`RunMap.line`).
 
 ## Start room
@@ -536,22 +541,25 @@ weapons").
   light everywhere, and lines that tried to sound mysterious. So no random clutter and no mirrored halves.
   No daylight either (an air shaft was tried, the user had it removed).
 - The weapons must be easy to find, and all five are shown the same way (the user asked for both): the picture level on painted
-  boards, a big name board `SIGN` below it (`tag`, dark with a pale rim, "Taken" once it is gone) and a yellow arrow `PICK`
+  boards, a big name board `SIGN` below it (`name-sign`, with the picture `name-<weapon>` or `name-taken` on it) and a yellow arrow `PICK`
   above it (`picks`) while it can still be had, light from one of the `LANTERNS`. Four are on the wall facing the spawn, one on
   the left wall; only the furniture under them differs. Keep big things out of the line from the spawn to them, and strings
   of bulbs off the arrows and the sign over the hole.
 - `cave(k)`: the blocked tunnel in the back wall (`CAVE`). Its gravel is a mesh of its own (`gravel.png`); a solid box keeps
   players off the slope.
-- Carts (`tub`): industrial yellow with chipped paint, hazard stripes and couplings; the wreck is the same one, dented.
-  The plates lean outward, so a post closes each corner.
+- Carts (`tub`): industrial yellow with chipped paint, hazard stripes and couplings, drawn wheels and a faded mushroom logo on
+  both sides; the wreck is the same one, dented. The plates lean outward, so a post closes each corner.
   `paint.png` holds plates, stripes and plain paint, `box`'s `at` picks the part. No lit face of the headlamp may point back
   at the rider: it sits in the corner of their view.
+- Rails: one strip a side, all the way through, and the wheels stand on top of them (the user kept seeing metal poke through
+  metal). Nothing else may lie in their path, and loose rails lie on top of planks.
+- The wreck hangs from a beam, a hoist, a chain and a hook (`hoist-*`). Nothing grows on it.
 - Chain lift: `winch` (motor and stand, fixed) and `lift` (the chain, whose picture slides, and the winch's turning wheel;
   no wheel at the top, the user had it removed: the chain runs on into the dark). `MineCart.way`
   is the cart's path over the ride: it rolls to the hook, then goes as steadily as the chain (`haul`). `clack` plays
   `cart-catch` when the chain takes the cart and `cart-clack` every `NOTCH` metres, for teammates' carts too; with Reduced
   motion only the catch.
-- Neon blue mushrooms (`SHROOMS`; the user wanted them like Terraria's): two crossed pictures each, drawn by us, with a blue light in
+- Neon blue mushrooms (`SHROOMS`; the user wanted them like Terraria's): two crossed pictures each, with a blue light in
   `lights`, a glow and rising spores. Only in damp spots, away from the weapons.
 - Music: `music-mushrooms` while the player is in the room, faded out near the end of the ride (`leaving`).
 - `HideoutKit` collects everything that never moves into one mesh per material: `box`, `drum`, `flat`, `wire`, `block`
@@ -560,25 +568,39 @@ weapons").
   swallows it.
 - The light of the fire and the lamps is worked out for every corner once (`Hideout.lights`) and kept in the
   vertex colours. Unlit materials, so no real lamps: keep it so.
-- Cheap on purpose: about 31 draw calls and 14.7k triangles on High, 12.5k on Low. Sides nobody sees can be left out (`faces`), but
+- Cheap on purpose: at most about 35 draw calls, 13k triangles on High and 11.8k on Low. Sides nobody sees can be left out (`faces`), but
   materials are one-sided: a missing side that can be seen is a hole (the user found some in the cart). Think of every angle,
   also looking back and down during the ride.
-  Rock and floor are drawn last (`renderOrder`). The tags are one mesh (`tags`), the weapons' lights, the bulbs with the
-  signal, and dust with embers one draw call each.
+  Rock and floor are drawn last (`renderOrder`). Each weapon's name is a picture of its own; the weapons' lights, the bulbs with
+  the signal, and dust with embers are one draw call each.
 - What stops the player follows the curve in steps, in front of the rock. Shots hit the rock itself; other things have a
   plain hidden box (`HideoutKit.solid`, `ray`), whose colour is the floor colour effects use.
-- Pictures (`media/start/`): `rock`, `dirt`, `wood`, `iron`, `gravel` are 64 px tiles (32 px a metre), `paint` and `chain` belong to the
-  carts and the lift, `hoard.png` is one sheet with
-  every flat thing (places in `Hideout.SHEET`: move one there and here), `fire` has four frames side by side, `pick` is
-  the arrow.
+- Tiles (`media/start/`): `rock`, `dirt`, `wood`, `iron`, `gravel` are 64 px tiles (32 px a metre), `paint` belongs to the carts.
+  `glow` and `bulb` are the light spots. Everything else is in `media/start/draw/`.
 - `MineCart` stands in for the room's `Door` (`near`, `open`, `passed`, `locked`, `isOpen`). E in the room's own prompt
   starts the ride (`CONFIG.startRoom.ride` s, E skips, `calm` s with Reduced motion): it sets `Player.pos` each frame after
-  `Player.update`, while the fog closes in, and ends like a door that was passed. `isOpen` stays false, so a teammate
+  `Player.update`, while the fog closes in (glows take no fog, so they are faded out with it), and ends like a door that was passed. `isOpen` stays false, so a teammate
   leaving moves nobody else; teammates on the track get a cart of their own from their position (`others`).
-- The survivor (`scavenger()`): a person with a miner's helmet, beard and green coat, no gear on them since they are at home (a mushroom person was tried twice, the
-  user had it replaced), jointed, in the weapons' pixels (`PixelSkin`), unlit, with the light of the room in the vertex
-  colours; made once per detail level. `Hideout.update` moves the head, the arm with the stick and the blink. What they
-  say: `Hideout.LINES`, plain things a person would say, one per run seed, and another line once the cart is ready.
+- Pictures (`media/start/draw/`): the user draws these in Paint. Never redraw, resize or overwrite one without being asked; the ones
+  they have not drawn yet are placeholders. A file each, any size of the same shape.
+  - `Hideout.DRAWN`: the things in the room. The place on the sheet also says how big it is there, mostly 64 to a metre. `gather` puts
+    them on one texture when a run starts, so they cost one draw call. Bright pink (#ff00ff) counts as see-through. To add one: a
+    line in `DRAWN`, the file, and `flat` or `block` with `mat: 'drawn'`.
+  - Files with a texture of their own: `arrow`, `chain` (a tile), `fire` (four frames side by side) and everything that is written.
+  - All text is pictures, none is written by code (the user asked for it): `sign-take-2`, `sign-take-1`, `sign-cart` (the big
+    sign over the hole), `name-<weapon>`, `name-taken`, and the speech bubbles `line-01` to `line-19` and `line-cart`. Another line: the next
+    number, and `Hideout.LINES` one up. A higher `CONFIG.loadout.start` needs its `sign-take-<n>`.
+  - The big sign is a dark board with yellow letters. Not red and black: that is the danger sign's (`poster-map`).
+  - Still 3D, but wearing a picture: planks, rods and beams (`stick`), logs and barrels (`drum` with `pic`; each is rolled its own way),
+    the plates on the roof arches (`brace`), bed, radio, suitcase and crates (`block`). Their pictures run to the edge, so every edge
+    of the thing gets its outline. The left wall shows `boards` only up to the line between two planks at x 600.
+- The man by the fire (`h.man`, the user's wish: no 3D figure): one flat picture that always turns to the player, a file for each
+  pose (`Hideout.POSES`: `man-sit`, `man-cook`, `man-talk-1/2`, `man-wave-1/2`), all made from the user's drawing, so a new pose keeps its
+  shape. `Hideout.update` picks the pose: when somebody comes near he waves, then talks (`TALK`); else he mumbles to himself without a
+  sound and lifts the stick now and then; breathing is a tiny stretch.
+- What he says: plain things a person would say, another bubble each time somebody comes back or after 8 s, the first one by the run
+  seed, and `line-cart` once the cart is ready. His voice is `man-talk` (five takes cut from real recordings, muffled by the mask): nobody gets a word of it,
+  the bubble has it.
 
 ## Room twists
 
@@ -1630,7 +1652,7 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   `Open sound picker.bat`, choices in `picks.json`). Its `tools/bake.mjs` cuts and levels the picks (each as loud as the old
   sound it replaced), `encode.py` makes the mp3s (needs `lameenc`; its info frame removes the 25 ms of silence mp3s start
   with, so shots are heard at once), `credits.mjs` writes the credits. Or just replace a file under the same name.
-  The `cart-*` sounds and `music-mushrooms` were added by hand, not through the picker: running `credits.mjs` again drops their
+  The `cart-*` and `man-talk` sounds and `music-mushrooms` were added by hand, not through the picker: running `credits.mjs` again drops their
   lines from `CREDITS.md` and the Credits screen, so put them back.
 - Hoardmane and Hoard King effects: `hm-*` and `hk-*`. `Hoardmane.snd(name, pos)` plays its def's set (`def.sfx`: 'hm', or
   'hk' for the King, falling back to 'hm') with a little pitch variation, `def.earshot` x the distances. The King's steps,

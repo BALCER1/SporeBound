@@ -91,13 +91,16 @@ export default async function (t) {
         return r;
     }));
 
-    const missing = await t.page(() => Promise.all(Items.order.map(id => new Promise(done => {
+    const missing = await t.page(() => Promise.all(Items.order.map(id => 'items/' + id).concat(
+        Object.keys(Hideout.DRAWN).map(n => 'start/draw/' + n), Hideout.POSES.map(n => 'start/draw/man-' + n), 'start/draw/arrow', 'start/draw/chain', 'start/draw/fire', 'start/draw/line-cart', 'start/draw/sign-cart', 'start/draw/name-taken',
+        Weapons.order.map(id => 'start/draw/name-' + id), Array.from({ length: CONFIG.loadout.start }, (e, i) => 'start/draw/sign-take-' + (i + 1)),
+        Array.from({ length: Hideout.LINES }, (e, i) => 'start/draw/line-' + String(i + 1).padStart(2, '0'))).map(id => new Promise(done => {
         const img = new Image();
         img.onload = () => done(null);
         img.onerror = () => done(id);
-        img.src = 'media/items/' + id + '.png';
+        img.src = 'media/' + id + '.png';
     }))).then(a => a.filter(Boolean)));
-    t.equal('every item picture loads', missing, []);
+    t.equal('every item and start room picture loads', missing, []);
 
     t.equal('every sound file is there', await t.page(() => Promise.all(Object.values(Sfx.files).flat().map(url =>
         fetch(url, { method: 'HEAD' }).then(r => r.ok ? null : url))).then(a => a.filter(Boolean))), []);

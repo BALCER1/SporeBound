@@ -275,15 +275,10 @@ const Loadout = {
         return d.about.main + '\n' + Keys.key('alt') + ': ' + d.about.alt;
     },
 
-    // The board under a weapon: its name, or that it is taken.
-    card(id, mine) {
-        return Hideout.tag(Weapons.get(id).name, mine);
-    },
-
     // The start room's weapons (`Hideout.SPOTS`): the picture on the painted boards, a soft
     // light in its colour behind it and its name. Every material exists at build, so the loading screen compiles them.
     build(b) {
-        const room = { stands: [], sign: null, tags: Hideout.tags(b) };
+        const room = { stands: [], sign: null };
         const glow = b.hide.beams.geometry.attributes.color;
         this.startOffer().forEach((id, i) => {
             const S = Hideout.SPOTS[i];
@@ -292,18 +287,21 @@ const Loadout = {
             const pic = Hideout.pic(b, id, 2.05, 1.025, x + out[0] * 0.12, y, z + out[1] * 0.12, false, Shop.texture(this.picture(id)));
             pic.material.alphaTest = 0.4;
             pic.rotation.y = S.yaw;
+            const tag = Hideout.pic(b, 'draw/name-' + id, 1.96, 0.49, x + out[0] * 0.08, y - Hideout.SIGN, z + out[1] * 0.08);
+            tag.rotation.y = S.yaw;
             const c = new THREE.Color(Weapons.get(id).color);
             glow.setXYZ(i, c.r, c.g, c.b);
-            room.stands.push({ id, x: S.stand[0], z: S.stand[1], pic, yaw: S.yaw, color: c });
+            room.stands.push({ id, x: S.stand[0], z: S.stand[1], pic, tag, yaw: S.yaw, color: c });
         });
-        room.sign = Hideout.pic(b, 'sign', 2.7, 0.675, 0, 4.08, Hideout.WALL + 0.98, false, this.sign());
-        room.sign.rotation.z = -0.03;
+        room.sign = Hideout.pic(b, 'sign', 2.8, 1.4, 0, 4.52, Hideout.WALL + 0.98, false, this.sign());
+        room.sign.rotation.z = -0.015;
         b.arms = room;
     },
 
+    // A picture for every number still to take, up to `CONFIG.loadout.start`.
     sign() {
         const left = CONFIG.loadout.start - this.own.length;
-        return Hideout.board(left <= 0 ? 'Take the cart' : this.own.length ? 'Take ' + left + ' more' : 'Take ' + left + ' weapons', left <= 0);
+        return Hideout.texture('draw/sign-' + (left > 0 ? 'take-' + left : 'cart'));
     },
 
     // Every frame in the start room.
@@ -318,7 +316,7 @@ const Loadout = {
             const pick = picks.geometry.attributes.position;
             arms.stands.forEach((s, i) => {
                 s.mine = this.own.includes(s.id);
-                arms.tags.set(i, this.card(s.id, s.mine));
+                s.tag.material.map = Hideout.texture('draw/name-' + (s.mine ? 'taken' : s.id));
                 s.pic.visible = !s.mine;
                 const k = s.mine ? 0 : 1;
                 glow.setXYZ(i, s.color.r * k, s.color.g * k, s.color.b * k);

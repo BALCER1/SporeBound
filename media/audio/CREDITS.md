@@ -250,6 +250,16 @@ By StarNinjas. [CC0](https://creativecommons.org/publicdomain/zero/1.0/). <https
 | sword.6 | `pistols-hit-1` |
 | sword.8 | `pistols-hit-2` |
 
+## 5 Pillager Sounds
+
+By StarNinjas. [CC0](https://creativecommons.org/publicdomain/zero/1.0/). <https://opengameart.org/content/5-pillager-sounds>
+
+| Original | Used as |
+|---|---|
+| pillager_mutter.1 | `man-talk-1`, `man-talk-4` |
+| pillager_mutter.2 | `man-talk-3`, `man-talk-5` |
+| pillager_mutter.3 | `man-talk-2`, `man-talk-4`, `man-talk-5` |
+
 ## 68 Workshop Sounds
 
 By bart. [CC0](https://creativecommons.org/publicdomain/zero/1.0/). <https://opengameart.org/content/68-workshop-sounds>
