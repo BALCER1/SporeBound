@@ -105,8 +105,9 @@ const Hideout = {
         return this.tex[name];
     },
 
-    // One texture out of many drawings, each [name, x, y, width, height, colour under it]. Half the size on Low. Bright pink
-    // (#ff00ff) counts as see-through, for a painting program that cannot leave a background empty.
+    // One texture out of many drawings, each [name, x, y, width, height, colour under it, repaint]. A name with a folder is a
+    // path under media/. Half the size on Low. Bright pink (#ff00ff) counts as see-through, for a painting program that cannot
+    // leave a background empty. `repaint(data)` may change the pixels (the treasure cave's other colours).
     gather(w, h, list) {
         const k = DETAIL.enemies === 'potato' ? 0.5 : 1;
         const c = document.createElement('canvas');
@@ -114,10 +115,15 @@ const Hideout = {
         c.height = h * k;
         const g = c.getContext('2d', { willReadFrequently: true });
         const t = new THREE.CanvasTexture(c);
-        Promise.all(list.map(([name, ...at]) => new Promise(done => {
+        const files = {};
+        const file = name => files[name] || (files[name] = new Promise(done => {
             const img = new Image();
-            img.onerror = done;
-            img.onload = () => {
+            img.onerror = () => done(null);
+            img.onload = () => done(img);
+            img.src = 'media/' + (name.includes('/') ? name : 'start/draw/' + name) + '.png';
+        }));
+        Promise.all(list.map(([name, ...at]) => file(name).then(img => {
+            if (img) {
                 const [px, py, pw, ph] = at.slice(0, 4).map(v => v * k);
                 g.drawImage(img, px, py, pw, ph);
                 const d = g.getImageData(px, py, pw, ph);
@@ -126,6 +132,9 @@ const Hideout = {
                         d.data[i + 3] = 0;
                     }
                 }
+                if (at[5]) {
+                    at[5](d.data);
+                }
                 g.putImageData(d, px, py);
                 if (at[4]) {
                     g.globalCompositeOperation = 'destination-over';
@@ -133,9 +142,7 @@ const Hideout = {
                     g.fillRect(px, py, pw, ph);
                     g.globalCompositeOperation = 'source-over';
                 }
-                done();
-            };
-            img.src = 'media/start/draw/' + name + '.png';
+            }
         }))).then(() => {
             t.needsUpdate = true;
             renderer.initTexture(t);
@@ -980,6 +987,12 @@ class HideoutKit {
         b.group.add(this.rays);
         this.c = new THREE.Color();
         this.v = new THREE.Vector3();
+        this.dark = [0.3, 0.31, 0.38];      // the light where no lamp reaches
+        this.wall = Hideout.WALL;           // the broken wall's z (null: none)
+    }
+
+    texture(name) {
+        return Hideout.texture(name);
     }
 
     // What a shot or the floor colour finds: plain boxes nobody sees.
@@ -996,7 +1009,7 @@ class HideoutKit {
 
     // The light at `p` on a side facing `n` (none: a picture, lit from everywhere).
     light(p, n) {
-        const c = this.c.setRGB(0.3, 0.31, 0.38);
+        const c = this.c.setRGB(...this.dark);
         const q = this.v;
         for (const l of this.lights) {
             q.copy(l.at).sub(p).sub(this.off);
@@ -1007,7 +1020,7 @@ class HideoutKit {
             let k = l.s / (1 + 3 * (d / l.r) * (d / l.r));
             k *= n ? 0.3 + 0.7 * Math.max(0, q.dot(n) / (d || 1)) : 0.75;
             // The broken wall keeps most of the light on its own side.
-            if ((l.at.z > Hideout.WALL) !== (p.z + this.off.z > Hideout.WALL)) {
+            if (this.wall !== null && (l.at.z > this.wall) !== (p.z + this.off.z > this.wall)) {
                 k *= 0.3;
             }
             c.r += l.c.r * k;
@@ -1017,9 +1030,9 @@ class HideoutKit {
         return c;
     }
 
-    // A point of a sheet as a place in its texture. The drawn one is taller than it is wide.
+    // A point of a sheet as a place in its texture. The drawn ones are taller than they are wide.
     static spot(mat, x, y) {
-        return [x / 256, 1 - y / (mat === 'drawn' ? Hideout.TALL : 256)];
+        return [x / 256, 1 - y / (HideoutKit.TALL[mat] || 256)];
     }
 
     // Smooth noise, the same for the same place, so that warped pieces still meet.
@@ -1327,8 +1340,8 @@ class HideoutKit {
             g.setAttribute('position', new THREE.Float32BufferAttribute(P.pos, 3));
             g.setAttribute('uv', new THREE.Float32BufferAttribute(P.uv, 2));
             g.setAttribute('color', new THREE.Float32BufferAttribute(P.col, 3));
-            const o = { map: Hideout.texture(name), vertexColors: true };
-            if (name === 'draw/chain' || name === 'drawn') {
+            const o = { map: this.texture(name), vertexColors: true };
+            if (name === 'draw/chain' || HideoutKit.TALL[name]) {
                 Object.assign(o, { alphaTest: 0.5, side: THREE.DoubleSide });
             }
             const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial(o));
@@ -1344,6 +1357,8 @@ class HideoutKit {
         return made;
     }
 }
+// Sheets of see-through drawings, and how tall they are.
+HideoutKit.TALL = { drawn: Hideout.TALL };
 // Corner, then the way across and up, as parts of the box.
 HideoutKit.FACES = {
     '>': [[0.5, -0.5, 0.5], [0, 0, -1], [0, 1, 0]],

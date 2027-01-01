@@ -170,7 +170,7 @@ Everything except Esc can be rebound in Settings. Phones and tablets get basic t
 ### Later
 
 - [ ] New enemy variants, and new moves deeper in the run
-- [ ] Something worth finding in the treasure, rest, event and cellar rooms, which are mostly empty for now
+- [ ] Something worth finding in the rest, event and cellar rooms, which are mostly empty for now
 - [ ] Real room art and item art
 - [ ] Two more chapters, each with its own boss
 
@@ -196,7 +196,7 @@ This plays the real game in headless Chrome and checks what happens. You need No
 
 ### Trying things out
 
-Press the red DEV button in the top left of the main menu. A list appears next to it that takes you straight to a test arena where you summon enemies, a room with every item, the Unique room, a short run for finding weapons, or the boss.
+Press the red DEV button in the top left of the main menu. A list appears next to it that takes you straight to a test arena where you summon enemies, a room with every item, the Unique room, the treasure room, a short run for finding weapons, or the boss.
 
 ### Where things are
 

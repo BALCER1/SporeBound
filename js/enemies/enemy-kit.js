@@ -2173,6 +2173,11 @@ const Enemies = {
                 e = o.userData.enemy;
                 break;
             }
+            if (o.userData.struck) {
+                // Something in the room that feels a shot, but is no enemy (the treasure cave's plant).
+                o.userData.struck(hit, shot);
+                return;
+            }
             o = o.parent;
         }
         if (e && !e.dead) {

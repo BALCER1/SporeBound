@@ -113,6 +113,10 @@ function colTop(c, x, z) {
     if (!s) {
         return c.max.y;
     }
+    if (s.axis === 'round') {
+        // A mound: highest in the middle (`x`, `z`), down to the floor `start` metres out.
+        return Math.max(0, Math.min(s.top, (s.start - Math.hypot(x - s.x, z - s.z)) * s.k));
+    }
     const h = s.base + ((s.axis === 'x' ? x : z) - s.start) * s.dir * s.k;
     return h < 0 ? 0 : h > s.top ? s.top : h;
 }
@@ -296,8 +300,13 @@ const Player = {
         if (!this.onGround && wasGround && this.vel.y <= 0 && p.y > 0) {
             snapDown(p, this, 0.45);
         }
-        if (p.y <= 0) {
-            p.y = 0;
+        // A room can have water to wade through: `dip(x, z)` is how far its floor lies under 0 there.
+        const floor = this.room.dip ? -this.room.dip(p.x, p.z) : 0;
+        if (floor < 0 && !this.onGround && wasGround && this.vel.y <= 0 && p.y - floor < 0.3) {
+            p.y = floor;
+        }
+        if (p.y <= floor) {
+            p.y = floor;
             this.vel.y = 0;
             this.onGround = true;
         }

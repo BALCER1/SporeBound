@@ -101,6 +101,17 @@ export default async function (t) {
         r.push(['a guest at the stall can, from the shared wallet', buy(2) && Spores.total === 1000 - price]);
         r.push(['but not the same item twice', !buy(3) && Spores.total === 1000 - price]);
 
+        const cave = T.key(T.node('treasure'));
+        G.room = cave;
+        G.pos.set(Hollow.AT[0] + 12, 0, Hollow.AT[1]);
+        const gift = q => {
+            Net.handlers.buy({ t: 'buy', q, w: 'treasure', r: cave }, 'G');
+            return T.msgs('to', 'buy').find(m => m.q === q).ok;
+        };
+        const far = gift(4);
+        G.pos.set(Hollow.AT[0] + 1, 0, Hollow.AT[1]);
+        r.push(['a guest takes one item from the treasure room, and only there', !far && gift(5) && !gift(6)]);
+
         Levels.reset();
         Levels.onKill({ type: 'shellcap', def: {} });
         r.push(['EXP is split between the players', Levels.total() === CONFIG.levels.exp.shellcap / 2]);

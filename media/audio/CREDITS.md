@@ -250,6 +250,20 @@ By StarNinjas. [CC0](https://creativecommons.org/publicdomain/zero/1.0/). <https
 | sword.6 | `pistols-hit-1` |
 | sword.8 | `pistols-hit-2` |
 
+## 40 CC0 water / splash / slime SFX
+
+By rubberduck. [CC0](https://creativecommons.org/publicdomain/zero/1.0/). <https://opengameart.org/content/40-cc0-water-splash-slime-sfx>
+
+| Original | Used as |
+|---|---|
+| splash_02 | `water-step-1` |
+| splash_04 | `water-plunge-1` |
+| splash_06 | `water-step-2` |
+| splash_08 | `water-step-3` |
+| splash_12 | `water-step-6` |
+| splash_13 | `water-step-4` |
+| splash_15 | `water-step-5` |
+
 ## 5 Pillager Sounds
 
 By StarNinjas. [CC0](https://creativecommons.org/publicdomain/zero/1.0/). <https://opengameart.org/content/5-pillager-sounds>

@@ -27,6 +27,7 @@ const Game = {
         Levels.init();
         Shop.init();
         UniqueRoom.init();
+        Hollow.init();
         Loadout.init();
         Twists.init();
         DevTwists.init();
@@ -225,6 +226,7 @@ const Game = {
         Levels.reset();
         Shop.reset();
         UniqueRoom.reset();
+        Hollow.reset();
         Twists.reset();
         Items.clear();
         Threat.start(difficulty || Settings.values.difficulty);
@@ -248,6 +250,8 @@ const Game = {
             RunMap.single('devitems');
         } else if (DevArena.isUnique(Rng.seed)) {
             RunMap.single('unique');
+        } else if (DevArena.isTreasure(Rng.seed)) {
+            RunMap.single('treasure');
         } else if (DevArena.isTwists(Rng.seed)) {
             RunMap.single('devtwists');
         } else if (Events.fromSeed(Rng.seed)) {
@@ -262,6 +266,7 @@ const Game = {
         }
         Loadout.reset(all);
         Hideout.preload();
+        Hollow.preload();
         Leaderboard.begin();
         this.openMap();
     },

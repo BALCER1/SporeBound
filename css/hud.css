@@ -2357,3 +2357,29 @@ html.reduce-motion #twistMeter.hot img {
     top: 0;
     font: 700 .7rem var(--font-num);
 }
+
+/* Goo on the screen after the treasure room's plant has burst (js/rooms/treasure.js). */
+.gooEye {
+    position: fixed;
+    pointer-events: none;
+    opacity: 0;
+    transform: rotate(var(--turn));
+    animation: gooEye 3.4s ease-in;
+}
+
+@keyframes gooEye {
+    0% { opacity: 0; transform: rotate(var(--turn)) scale(.2); }
+    3% { opacity: 1; transform: rotate(var(--turn)) scale(1.12); }
+    6% { transform: rotate(var(--turn)) scale(1); }
+    45% { opacity: 1; transform: translateY(2vh) rotate(var(--turn)); }
+    100% { opacity: 0; transform: translateY(34vh) rotate(var(--turn)); }
+}
+
+html.reduce-motion .gooEye {
+    animation-name: gooEyeStill;
+}
+
+@keyframes gooEyeStill {
+    0%, 40% { opacity: 1; }
+    100% { opacity: 0; }
+}

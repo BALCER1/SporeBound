@@ -87,6 +87,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
 | `js/rooms/room-kit.js` | `Rooms` registry, `Door`, `RoomKit` (procedural room pieces) |
 | `js/rooms/*.js` | One `Rooms.register(type, { build(b, node) })` per room type |
 | `js/rooms/start.js` | `Hideout`, `HideoutKit`, `MineCart` and the start room. See "Start room". Tunables in `CONFIG.startRoom`; pictures in `media/start/` |
+| `js/rooms/treasure.js` | `Hollow`, `HollowKit`, `RootDoor` and the treasure room, a neon mushroom cave. See "Treasure room". Tunables in `CONFIG.treasure`; pictures in `media/treasure/` |
 | `js/rooms/devarena.js` | `DevArena` and the `devarena` room: the DEV seed's test arena (see "DEV seed test arena"). Tunables in `CONFIG.devArena` |
 | `js/rooms/devtwists.js` | `DevTwists` and the `devtwists` room: every room twist on demand (see "DEV seed test arena"). Tunables in `CONFIG.devTwists` |
 | `js/rooms/events.js` | `Events`: registry of room events (`register`, `pick(node)`, `devSeed`, `fromSeed`), used by Event rooms and by the Boss room for chapter bosses. See "Event rooms and the Hoard King" |
@@ -146,7 +147,7 @@ All files are classic scripts loaded in order by `Proj.html`. They share one glo
   `_gfq`, `_gfm`, `_gfs`, `_gfc`, `_hdv`, `_hdv2` (hoardmane.js), and in thumpcap.js `TC`, `TC_PATTERNS`,
   `TC_PATTERN_NAMES`, `TC_GLOW`, `TC_EYE`, `TC_DROP`, `TC_POLE`, `TC_POLE_OUT`, `TC_POLE_FWD`, `TC_KNEE`, `TC_COLOR`, `_tcv`,
   `_tcv2`, `_tcv3`, `_tcv4`, `_tcv5`, `_tcq`, `_tcq2`, `_tcq3`, `_tcm`, `_tcs`, `ThumpcapKit`, `Thumpcap`, `ThumpcapMind`, `THUMPCAP_DEF`. Also `Events`, `BossBar`, `HKPile`, `_hkv`, `_hkv2`, `_hkc`, `_hkc2`, `HK`, `HKProp`, `HKPropMind`, `HoardKing`,
-  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Shade`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`, `RagKit`, `RagDoll`, `RagDollMind`, `Puppets`, `Loadout`, `PixelSkin`, `PixelTiles`, `WeaponModels`, `Stakes`, `Hideout`, `HideoutKit`, `MineCart`. A new
+  `HoardKingMind`, `HOARDKING_DEF`, `_hkq`, `_hkz`, `BossCam`, `_mdm`, `_mdq`, `_mdup`, `MeleeKit`, `Magic`, `Shade`, `Turrets`, `Inventory`, `Board`, `Spores`, `Shop`, `Levels`, `UniqueRoom`, `Twists`, `DevTwists`, `TwistKit`, `TwistRunnerMind`, `TwistFriendMind`, `Blood`, `RagKit`, `RagDoll`, `RagDollMind`, `Puppets`, `Loadout`, `PixelSkin`, `PixelTiles`, `WeaponModels`, `Stakes`, `Hideout`, `HideoutKit`, `MineCart`, `Hollow`, `HollowKit`, `RootDoor`. A new
   file that declares one of these with `const` breaks the page.
 - Enemy subclasses share `Enemy`'s fields, and `Enemies.spawn` writes some after the constructor
   (`spd`, `atk`: threat scaling numbers). A subclass that keeps its own data under one of those names
@@ -601,6 +602,38 @@ weapons").
 - What he says: plain things a person would say, another bubble each time somebody comes back or after 8 s, the first one by the run
   seed, and `line-cart` once the cart is ready. His voice is `man-talk` (five takes cut from real recordings, muffled by the mask): nobody gets a word of it,
   the bubble has it.
+
+## Treasure room
+
+`js/rooms/treasure.js` (`Hollow`): a cave full of neon mushrooms. No danger, no chest: a plant in the roof comes down as soon as
+anybody is `near`, drops an item on the pedestal, and goes up a little again. Dev: "Treasure room" in the dev start list.
+
+- Item: one each, `offer(key, id)`, a seeded stream of the run seed, room and player. Taking it is `Spores.spend('treasure', { r })` at no cost; the
+  host's `cost` refuses who is down, elsewhere, too far or had theirs (`taken`).
+- The plant can be shot once it has let go of the item (`userData.struck`, called by `Enemies.onHit` for anything in a room that wants to feel shots):
+  it flinches and swells (`poke`; quick weak shots count for less), and at about `burst` the host makes it swell and blow up (`pop`, `burst`):
+  purple goo that flies, sticks to rock, floor and steps (`splatter`) and lands on the screen of who is close (`smear`). The item is never lost.
+  Message `plant`: { r, x, z, p } somebody shot it, { r, b: 1 } it bursts.
+- Built with `HollowKit` (the start room's kit in the dark): one sheet for all pictures (`DRAWN` once per neon colour, `ONCE`). Each colour has its own
+  small mushroom (`HUES.kind`) and its own giant (`CAPS`, with a cap, underside and stalk picture each).
+- Nothing may float or stick in a wall: everything is fastened with `caster`, rays against the rock as it really is.
+  `giant` moves itself clear of the rock, `grow` pulls small ones inside and off the walls, `shelf` starts its stalks in the rock, vines and the
+  plant's roots (`crown`) hang from the real roof.
+- The mound is drawn in steps but is one smooth slope to walk on (`slope.axis` `'round'` in `colTop`), so the view does not jump.
+- Water: `b.dip(x, z)` is how far the floor lies under 0 (`Player.update` follows it in any room that has one). `wade` makes the splashes and rings,
+  for every player.
+- The pedestal (`pedestal`) wears one picture from the foot up. Its jewels are a picture of their own (`jewels`, three by two), each laid flat on the face
+  under it (`jewel`) and lifted until no part is under the gold. They are matte, close to the backpack's look. Its light lies flat on the floor round the foot.
+- Gold (`gold`, looks only): heaps (`HEAPS`) are flat pictures that turn to the player, like the man by the fire; loose coins (`COINS`) lie on the floor.
+  The coins are euros without signs or numbers (silver and gold ones and twos, gold and copper cents; plain middles, even ridges), at the user's wish. Shaded
+  like the user's own mushrooms (`media/start/draw/mushrooms.png`): one big light shape, a muted swoosh, thick dark brown outline, no two alike.
+- The backpack and shoes are two pictures with plain walls between them (`THINGS`, `SIDES`, `TONES`): a new drawing with another outline needs new points.
+- Budget: no more than the start room (10.6k room triangles on High, 8.6k on Low). Now 10.5k and 8.6k, 31 draw calls (the start room has 43).
+- Pictures (`media/treasure/<folder>/`, found by `Hollow.file`): all placeholders until the user redraws them. Drawn to look like the user's own: smooth round
+  marker strokes that swell and thin out, outlines in the thing's own colour (not black), a light swoosh on the left and a greyish one on the right, fat dots,
+  and one design (`bells`) with the pale rims a soft pen leaves.
+- The blue mushrooms (`HUES.blue`, `small` for the little ones) and the bucket by the water are the start room's own files in `media/start/draw/`. The bucket
+  (`BUCKET`) stands still: the whole picture, and across it only its body, so it has one handle.
 
 ## Room twists
 
@@ -1194,7 +1227,8 @@ proportions, rig points and springs in `TC`.
     the magic weapons (message `rg`, events `l` and `r`, wand and staff in `sh`); it was 37 for the symbol hands and the
     doll (events `y`, `i`, `c`, enemy type `ragdoll`); it was 38 since weapons are found (message `arm`, `buy` kind
     `weapon`, map layer 6 is elite); it was 39 for the rifle's stake (event `j`, sniper
-    mode `stake`; state bit 16, the old scope, is free); it is 40 since the start room became the hideout (its size and way out).
+    mode `stake`; state bit 16, the old scope, is free); it was 40 when the start room became the hideout (its size and way out); it is 41 since the treasure room (`buy` kind
+    `treasure`, message `plant`).
 - Model: the head is a `head` group (squash) holding `fleshG` (core and veins, bulges), five
   pairs of shell plates hinged on the dorsal ridge (`rotation.z` opens them like wing cases,
   `rotation.x` lifts them), belly scutes, the striking face (-z), crown and mandibles
@@ -1652,7 +1686,7 @@ rig's `stats.kick`. Throw numbers are in `throwT`.
   `Open sound picker.bat`, choices in `picks.json`). Its `tools/bake.mjs` cuts and levels the picks (each as loud as the old
   sound it replaced), `encode.py` makes the mp3s (needs `lameenc`; its info frame removes the 25 ms of silence mp3s start
   with, so shots are heard at once), `credits.mjs` writes the credits. Or just replace a file under the same name.
-  The `cart-*` and `man-talk` sounds and `music-mushrooms` were added by hand, not through the picker: running `credits.mjs` again drops their
+  The `cart-*`, `water-*` and `man-talk` sounds and `music-mushrooms` were added by hand, not through the picker: running `credits.mjs` again drops their
   lines from `CREDITS.md` and the Credits screen, so put them back.
 - Hoardmane and Hoard King effects: `hm-*` and `hk-*`. `Hoardmane.snd(name, pos)` plays its def's set (`def.sfx`: 'hm', or
   'hk' for the King, falling back to 'hm') with a little pitch variation, `def.earshot` x the distances. The King's steps,
@@ -1848,8 +1882,8 @@ cleared) and fastest win, each with country and username. Solo, co-op and every 
 - Main menu: a red DEV button in the top left (`#devBtn`) turns dev mode on and off (the same
   `Settings.values.devMode` as Settings > Dev, kept in step by `DevArena.syncMenu` from
   `Settings.apply`). While it is on, a list beside it (`#devStart`, built by `DevArena.initMenu`:
-  Normal run, Test arena, Item room, Unique room, Twist room, Weapon run, then every `Events.order` entry) picks the dev start,
-  saved as `Settings.values.devStart` (`''`, `'arena'`, `'items'`, `'unique'`, `'twists'`, `'weapons'` or an event id). There are no typed DEV codes any more.
+  Normal run, Test arena, Item room, Unique room, Treasure room, Twist room, Weapon run, then every `Events.order` entry) picks the dev start,
+  saved as `Settings.values.devStart` (`''`, `'arena'`, `'items'`, `'unique'`, `'treasure'`, `'twists'`, `'weapons'` or an event id). There are no typed DEV codes any more.
 - `js/rooms/devarena.js`. With dev mode on and Test arena picked, `Game.startRun` uses
   `DevArena.SEED` (`DevArena.startSeed()`) and `RunMap.single('devarena')`: a one-room map. With
   Normal run picked it uses the typed Run seed as before. In co-op the host's `Net.start` sends the

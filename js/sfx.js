@@ -39,6 +39,8 @@ const Sfx = {
             'hk-tear': 1, 'hk-whistle': 1, 'hk-whoosh': 2,
             // The start room's cart on its chain lift (js/rooms/start.js).
             'cart-catch': 1, 'cart-clack': 3, 'man-talk': 5,
+            // Wading through the treasure cave's water (js/rooms/treasure.js).
+            'water-step': 6, 'water-plunge': 1,
             // Room twists (js/twists.js): the card strip, then what the twists themselves need.
             'twist-tick': 2, 'twist-rise': 1, 'twist-bad': 1, 'twist-good': 1,
             'twist-acid': 1, 'twist-boom': 1, 'twist-bounce': 1, 'twist-coin': 1, 'twist-crack': 1, 'twist-dash': 1,

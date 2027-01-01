@@ -15,7 +15,7 @@ const CONFIG = {
     touch: { look: 2.2, stick: 60, dead: 0.12, sprint: 0.95 },
     stages: 12,
     version: '1.0',
-    netVersion: 40,
+    netVersion: 41,
     netRate: 20,
     travelCountdown: 15,
     loading: { syncWait: 3, warmFrames: 3, fade: 0.35, holdMax: 6 },
@@ -300,6 +300,11 @@ const CONFIG = {
         plinths: [[-5.5, 0.5], [0, -1.5], [5.5, 0.5]],
         range: 1.8
     },
+    // The treasure room (js/rooms/treasure.js): `near`: how close to the pedestal the plant in the roof comes down,
+    // `reach`: how close E takes the item, `luck`: added to the depth (0 to 1) its rarity is rolled at, so it is better
+    // than what a fight offers. Shot about `burst` times the plant
+    // bursts into goo.
+    treasure: { near: 7, reach: 2.4, luck: 0.35, burst: 14 },
     // Weapons found during the run (js/loadout.js). `layer` is the map layer (0 = first) that is an elite
     // room on every path and gives a weapon; `shopAt` is the shop's
     // weapon stall ([side, z], as `CONFIG.shop.stalls`).
